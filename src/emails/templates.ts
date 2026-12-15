@@ -25,6 +25,8 @@ export interface EmailService {
 export interface BookingEmailData {
   reference: string;
   venueName: string;
+  /** Slug public du salon, pour le lien « reprendre un rendez-vous ». */
+  venueSlug?: string | null;
   venueAddress: string;
   venueCity: string;
   venuePhone?: string | null;
@@ -164,33 +166,74 @@ export function renderBookingReminderEmail(data: BookingEmailData): RenderedEmai
   };
 }
 
-export function renderBookingCancellationEmail(input: {
-  clientName: string;
-  venueName: string;
-  reference: string;
+export type CancelledBy = "client" | "venue" | "platform";
+
+export interface CancellationEmailOptions {
+  cancelledBy: CancelledBy;
+  /** Motif saisi par la personne qui annule (jamais un libellé interne). */
   reason?: string | null;
   hadOnlinePayment: boolean;
-}): RenderedEmail {
-  const subject = `Rendez-vous annulé chez ${input.venueName}`;
+}
+
+function reasonCard(reason?: string | null): string {
+  return reason
+    ? emailCard(`<p style="margin:0;font-size:14px;line-height:1.5;color:${EMAIL_COLORS.text};"><strong>Motif :</strong> ${esc(reason)}</p>`)
+    : "";
+}
+
+const CLIENT_CANCELLATION_COPY: Record<CancelledBy, { heading: string; intro: (d: BookingEmailData) => string }> = {
+  client: {
+    heading: "Votre rendez-vous est annulé",
+    intro: (d) =>
+      `Bonjour ${esc(d.clientName)}, comme demandé, votre rendez-vous chez <strong>${esc(d.venueName)}</strong> du <strong>${esc(d.dateFormatted)}</strong> à <strong>${esc(d.timeFormatted)}</strong> est annulé.`,
+  },
+  venue: {
+    heading: "Le salon a dû annuler votre rendez-vous",
+    intro: (d) =>
+      `Bonjour ${esc(d.clientName)}, nous sommes désolés : <strong>${esc(d.venueName)}</strong> ne pourra pas vous recevoir le <strong>${esc(d.dateFormatted)}</strong> à <strong>${esc(d.timeFormatted)}</strong>. Votre rendez-vous est annulé.`,
+  },
+  platform: {
+    heading: "Votre rendez-vous a été annulé",
+    intro: (d) =>
+      `Bonjour ${esc(d.clientName)}, l'équipe Prestalinea a annulé votre rendez-vous chez <strong>${esc(d.venueName)}</strong> du <strong>${esc(d.dateFormatted)}</strong> à <strong>${esc(d.timeFormatted)}</strong>.`,
+  },
+};
+
+export function renderBookingCancellationEmail(data: BookingEmailData, opts: CancellationEmailOptions): RenderedEmail {
+  const copy = CLIENT_CANCELLATION_COPY[opts.cancelledBy];
+  const subject =
+    opts.cancelledBy === "client"
+      ? `Rendez-vous annulé chez ${data.venueName}`
+      : `Votre rendez-vous chez ${data.venueName} est annulé`;
+  const rebookHref = data.venueSlug ? appUrl(`/venue/${encodeURIComponent(data.venueSlug)}`) : appUrl("/search");
+
   const body = [
-    emailHeading("Votre rendez-vous est annulé"),
-    emailParagraph(
-      `Bonjour ${esc(input.clientName)}, votre rendez-vous <strong>${esc(input.reference)}</strong> chez <strong>${esc(input.venueName)}</strong> a bien été annulé.`
-    ),
-    input.reason
-      ? emailCard(`<p style="margin:0;font-size:14px;line-height:1.5;color:${EMAIL_COLORS.text};"><strong>Motif :</strong> ${esc(input.reason)}</p>`)
+    emailHeading(copy.heading),
+    emailParagraph(copy.intro(data)),
+    reasonCard(opts.reason),
+    appointmentRows(data),
+    opts.hadOnlinePayment
+      ? emailParagraph(
+          opts.cancelledBy === "client"
+            ? "Le montant réglé en ligne vous sera remboursé selon les conditions d'annulation du salon."
+            : "Le montant réglé en ligne vous sera intégralement remboursé.",
+          { muted: true, small: true }
+        )
       : "",
-    input.hadOnlinePayment
-      ? emailParagraph("Le montant réglé en ligne vous sera remboursé selon les conditions d'annulation du salon.", { muted: true, small: true })
+    emailButton(opts.cancelledBy === "client" ? "Reprendre un rendez-vous" : "Choisir un autre créneau", rebookHref),
+    opts.cancelledBy === "platform"
+      ? emailParagraph(
+          `Une question ? Répondez-nous à <a href="mailto:contact@prestalinea.com" style="color:${EMAIL_COLORS.plum};">contact@prestalinea.com</a>.`,
+          { muted: true, small: true }
+        )
       : "",
-    emailButton("Reprendre un rendez-vous", appUrl("/search")),
   ].join("");
 
   return {
     subject,
     html: renderEmailLayout({
       title: subject,
-      preheader: `Votre rendez-vous ${input.reference} chez ${input.venueName} est annulé.`,
+      preheader: `${data.venueName} — ${data.dateFormatted} à ${data.timeFormatted}. Référence ${data.reference}.`,
       body,
     }),
   };
@@ -270,6 +313,43 @@ export function renderProNewBookingEmail(data: BookingEmailData): RenderedEmail 
     html: renderEmailLayout({
       title: subject,
       preheader: `${data.clientName} — ${data.dateFormatted} à ${data.timeFormatted}.`,
+      body,
+      audience: "pro",
+    }),
+  };
+}
+
+const PRO_CANCELLATION_INTRO: Record<Exclude<CancelledBy, "venue">, string> = {
+  client: "Le client a annulé son rendez-vous depuis son espace.",
+  platform: "L'équipe Prestalinea a annulé ce rendez-vous.",
+};
+
+export function renderProCancellationEmail(
+  data: BookingEmailData,
+  opts: { cancelledBy: Exclude<CancelledBy, "venue">; reason?: string | null }
+): RenderedEmail {
+  const subject = `Rendez-vous annulé : ${data.clientName}, ${data.dateFormatted} à ${data.timeFormatted}`;
+  const clientLines = [
+    `<p style="margin:0 0 2px 0;font-size:16px;font-weight:700;color:${EMAIL_COLORS.ink};">${esc(data.clientName)}</p>`,
+    `<p style="margin:0;font-size:14px;color:${EMAIL_COLORS.muted};">${esc(data.clientPhone)}</p>`,
+  ].join("");
+
+  const body = [
+    emailHeading("Rendez-vous annulé"),
+    emailParagraph(`${PRO_CANCELLATION_INTRO[opts.cancelledBy]} Le créneau est de nouveau disponible à la réservation.`),
+    emailCard(clientLines, { accent: true }),
+    reasonCard(opts.reason),
+    appointmentRows(data),
+    emailSectionTitle("Prestations"),
+    servicesRows(data),
+    emailButton("Ouvrir l'agenda", appUrl("/pro/agenda")),
+  ].join("");
+
+  return {
+    subject,
+    html: renderEmailLayout({
+      title: subject,
+      preheader: `${data.clientName} — ${data.dateFormatted} à ${data.timeFormatted} : créneau libéré.`,
       body,
       audience: "pro",
     }),

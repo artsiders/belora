@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { BookingStatus, PaymentStatus, Role } from "@prisma/client";
 import { refundPaymentIntent } from "@/lib/stripe";
 import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
-import { sendBookingCancellationEmail } from "@/lib/email";
+import { sendCancellationEmails } from "@/lib/email";
 import {
   CreateReviewInput,
   UpdateCustomerProfileInput,
@@ -339,11 +339,8 @@ export async function cancelBookingByCustomer(
     },
   });
 
-  // Notification e-mail d'annulation via Resend
-  await sendBookingCancellationEmail(
-    booking.id,
-    reason || "Annulé par le client via l'espace Prestalinea"
-  );
+  // Confirmation au client + alerte au salon (créneau libéré)
+  await sendCancellationEmails(booking.id, { cancelledBy: "client", reason: reason?.trim() || null });
 
   const refundAmountEuros = refundSuccess ? booking.depositCents / 100 : 0;
   const message = isEligibleForRefund

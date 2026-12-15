@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { Role, VenueStatus, BookingStatus } from "@prisma/client";
+import { sendCancellationEmails } from "@/lib/email";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
@@ -965,6 +966,14 @@ export async function updateAdminBookingStatus(
       cancelledAt: isCancelling ? new Date() : null,
     },
   });
+
+  // Annulation par l'équipe Prestalinea : client et salon sont prévenus.
+  if (isCancelling && booking.status !== BookingStatus.CANCELLED) {
+    await sendCancellationEmails(updated.id, {
+      cancelledBy: "platform",
+      reason: input.cancellationReason?.trim() || null,
+    });
+  }
 
   return {
     id: updated.id,

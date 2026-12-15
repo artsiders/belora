@@ -13,6 +13,7 @@ import {
   renderBookingCancellationEmail,
   renderProNewBookingEmail,
   renderReceiptEmail,
+  renderProCancellationEmail,
   type BookingEmailData,
 } from "../src/emails/templates";
 import { sendEmail } from "../src/lib/email";
@@ -20,6 +21,7 @@ import { sendEmail } from "../src/lib/email";
 const booking: BookingEmailData = {
   reference: "PRS-4F82K",
   venueName: "L'Atelier Botanique",
+  venueSlug: "atelier-botanique-paris",
   venueAddress: "12 rue de Seine",
   venueCity: "Paris",
   venuePhone: "01 42 00 00 00",
@@ -42,13 +44,14 @@ const booking: BookingEmailData = {
 const emails = {
   "1-confirmation": renderBookingConfirmationEmail(booking),
   "2-rappel": renderBookingReminderEmail(booking),
-  "3-annulation": renderBookingCancellationEmail({
-    clientName: booking.clientName,
-    venueName: booking.venueName,
-    reference: booking.reference,
-    reason: "Annulé par le client",
+  "3a-annulation-par-client": renderBookingCancellationEmail(booking, { cancelledBy: "client", hadOnlinePayment: true }),
+  "3b-annulation-par-salon": renderBookingCancellationEmail(booking, {
+    cancelledBy: "venue",
+    reason: "Camille est malheureusement absente ce jour-là.",
     hadOnlinePayment: true,
   }),
+  "3c-annulation-par-prestalinea": renderBookingCancellationEmail(booking, { cancelledBy: "platform", hadOnlinePayment: false }),
+  "4b-pro-annulation-client": renderProCancellationEmail(booking, { cancelledBy: "client", reason: "Imprévu professionnel" }),
   "4-pro-nouveau-rdv": renderProNewBookingEmail(booking),
   "5-ticket": renderReceiptEmail({
     clientName: booking.clientName,

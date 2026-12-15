@@ -7,7 +7,9 @@ import {
   renderBookingReminderEmail,
   renderBookingCancellationEmail,
   renderReceiptEmail,
+  renderProCancellationEmail,
   type BookingEmailData,
+  type CancelledBy,
   type RenderedEmail,
 } from "@/emails/templates";
 
@@ -104,6 +106,7 @@ async function loadBookingEmailData(bookingId: string): Promise<BookingEmailData
   return {
     reference: booking.reference,
     venueName: booking.venue.name,
+    venueSlug: booking.venue.slug,
     venueAddress: booking.venue.address,
     venueCity: booking.venue.city,
     venuePhone: booking.venue.phone,
@@ -134,14 +137,9 @@ export async function sendBookingConfirmationEmail(bookingId: string): Promise<E
 }
 
 export async function sendProNewBookingNotificationEmail(bookingId: string): Promise<EmailResult> {
-  const venue = await db.booking.findUnique({
-    where: { id: bookingId },
-    select: { venue: { select: { email: true, owner: { select: { email: true } } } } },
-  });
-  const data = await loadBookingEmailData(bookingId);
-  if (!venue || !data) return { success: false, error: "Réservation introuvable" };
-  const proEmail = venue.venue.email || venue.venue.owner.email;
-  return sendEmail(proEmail, renderProNewBookingEmail(data), "pro_new_booking");
+  const [data, to] = await Promise.all([loadBookingEmailData(bookingId), loadProRecipient(bookingId)]);
+  if (!data) return { success: false, error: "Réservation introuvable" };
+  return sendEmail(to, renderProNewBookingEmail(data), "pro_new_booking");
 }
 
 /** Confirmation client + alerte pro, en parallèle. */
@@ -159,28 +157,59 @@ export async function sendBookingReminderEmail(bookingId: string): Promise<Email
   return sendEmail(data.clientEmail, renderBookingReminderEmail(data), "booking_reminder");
 }
 
-export async function sendBookingCancellationEmail(bookingId: string, reason?: string): Promise<EmailResult> {
-  const booking = await db.booking.findUnique({
+async function loadProRecipient(bookingId: string): Promise<string | null> {
+  const row = await db.booking.findUnique({
     where: { id: bookingId },
-    include: { venue: true, customer: true },
+    select: { venue: { select: { email: true, owner: { select: { email: true } } } } },
   });
-  if (!booking) return { success: false, error: "Réservation introuvable" };
+  return row ? row.venue.email || row.venue.owner.email : null;
+}
 
-  const clientName = booking.customer
-    ? `${booking.customer.firstName} ${booking.customer.lastName}`.trim() || booking.clientName
-    : booking.clientName;
+/** E-mail d'annulation au client, adapté à l'auteur de l'annulation. */
+export async function sendBookingCancellationEmail(
+  bookingId: string,
+  opts: { cancelledBy: CancelledBy; reason?: string | null }
+): Promise<EmailResult> {
+  const [data, booking] = await Promise.all([
+    loadBookingEmailData(bookingId),
+    db.booking.findUnique({ where: { id: bookingId }, select: { paymentStatus: true } }),
+  ]);
+  if (!data || !booking) return { success: false, error: "Réservation introuvable" };
 
+  const hadOnlinePayment =
+    booking.paymentStatus === PaymentStatus.SUCCEEDED || booking.paymentStatus === PaymentStatus.REFUNDED;
   return sendEmail(
-    booking.clientEmail || booking.customer?.email,
-    renderBookingCancellationEmail({
-      clientName,
-      venueName: booking.venue.name,
-      reference: booking.reference,
-      reason,
-      hadOnlinePayment: booking.paymentStatus === PaymentStatus.SUCCEEDED || booking.paymentStatus === PaymentStatus.REFUNDED,
-    }),
-    "booking_cancellation"
+    data.clientEmail,
+    renderBookingCancellationEmail(data, { ...opts, hadOnlinePayment }),
+    `booking_cancellation_${opts.cancelledBy}`
   );
+}
+
+/** Prévient le salon d'une annulation qu'il n'a pas faite lui-même. */
+export async function sendProCancellationEmail(
+  bookingId: string,
+  opts: { cancelledBy: Exclude<CancelledBy, "venue">; reason?: string | null }
+): Promise<EmailResult> {
+  const [data, to] = await Promise.all([loadBookingEmailData(bookingId), loadProRecipient(bookingId)]);
+  if (!data) return { success: false, error: "Réservation introuvable" };
+  return sendEmail(to, renderProCancellationEmail(data, opts), `pro_cancellation_${opts.cancelledBy}`);
+}
+
+/**
+ * Notifie toutes les personnes concernées par une annulation :
+ * le client, et le salon si ce n'est pas lui qui a annulé.
+ */
+export async function sendCancellationEmails(
+  bookingId: string,
+  opts: { cancelledBy: CancelledBy; reason?: string | null }
+) {
+  const [client, pro] = await Promise.all([
+    sendBookingCancellationEmail(bookingId, opts),
+    opts.cancelledBy === "venue"
+      ? Promise.resolve(null)
+      : sendProCancellationEmail(bookingId, { cancelledBy: opts.cancelledBy, reason: opts.reason }),
+  ]);
+  return { client, pro };
 }
 
 const PAYMENT_LABELS: Record<string, string> = {

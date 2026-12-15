@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
 import { BookingStatus, PaymentStatus } from "@prisma/client";
+import { sendCancellationEmails } from "@/lib/email";
 import {
   timeStringToMinutes,
   minutesToTimeString,
@@ -567,6 +568,14 @@ export async function updateProAppointment(
     });
   });
 
+  // Annulation par le salon : le client est prévenu (une seule fois, au passage à « annulé »).
+  if (booking.status !== BookingStatus.CANCELLED && updated.status === BookingStatus.CANCELLED) {
+    await sendCancellationEmails(updated.id, {
+      cancelledBy: "venue",
+      reason: input.cancellationReason?.trim() || null,
+    });
+  }
+
   const updatedItem = updated.items[0];
   const { date, time: startTimeStr } = formatUtcToLocalParts(updatedItem.startTime);
   const { time: endTimeStr } = formatUtcToLocalParts(updatedItem.endTime);
@@ -604,7 +613,6 @@ export async function deleteProAppointment(
   return updateProAppointment(appointmentId, {
     venueId,
     status: "cancelled",
-    cancellationReason: "Supprimé depuis l'Agenda Pro",
   }).then(() => ({ success: true, message: "Rendez-vous annulé avec succès." }));
 }
 

@@ -5,6 +5,7 @@ import {
   renderBookingReminderEmail,
   renderBookingCancellationEmail,
   renderReceiptEmail,
+  renderProCancellationEmail,
   type BookingEmailData,
 } from "@/emails/templates";
 import { normalizePhoneNumber, sendBookingReminderSms } from "@/lib/sms";
@@ -74,18 +75,45 @@ describe("Sprint 6 - Templates E-mails & Notifications SMS", () => {
     expect(html).not.toContain("demain");
   });
 
-  it("annulation : motif et mention de remboursement si paiement en ligne", () => {
-    const { subject, html } = renderBookingCancellationEmail({
-      clientName: "Claire Dumont",
-      venueName: "L’Atelier Botanique",
-      reference: "PRS-12345",
-      reason: "Imprévu professionnel",
+  it("annulation par le client : confirmation sobre, lien de nouvelle réservation", () => {
+    const { subject, html } = renderBookingCancellationEmail(
+      { ...sampleData, venueSlug: "atelier-botanique" },
+      { cancelledBy: "client", reason: "Imprévu professionnel", hadOnlinePayment: true }
+    );
+
+    expect(subject).toBe("Rendez-vous annulé chez L’Atelier Botanique");
+    expect(html).toContain("comme demandé");
+    expect(html).toContain("Imprévu professionnel");
+    expect(html).toContain("selon les conditions d'annulation");
+    expect(html).toContain("/venue/atelier-botanique");
+  });
+
+  it("annulation par le salon : excuses, remboursement intégral, autre créneau", () => {
+    const { subject, html } = renderBookingCancellationEmail(sampleData, {
+      cancelledBy: "venue",
       hadOnlinePayment: true,
     });
 
-    expect(subject).toBe("Rendez-vous annulé chez L’Atelier Botanique");
-    expect(html).toContain("Imprévu professionnel");
-    expect(html).toContain("remboursé");
+    expect(subject).toBe("Votre rendez-vous chez L’Atelier Botanique est annulé");
+    expect(html).toContain("Le salon a dû annuler votre rendez-vous");
+    expect(html).toContain("intégralement remboursé");
+    expect(html).toContain("Choisir un autre créneau");
+    expect(html).not.toContain("Motif");
+  });
+
+  it("annulation par Prestalinea : client informé avec contact support", () => {
+    const { html } = renderBookingCancellationEmail(sampleData, { cancelledBy: "platform", hadOnlinePayment: false });
+    expect(html).toContain("l'équipe Prestalinea a annulé");
+    expect(html).not.toContain("remboursé");
+  });
+
+  it("annulation côté pro : le salon est prévenu que le créneau est libéré", () => {
+    const { subject, html } = renderProCancellationEmail(sampleData, { cancelledBy: "client", reason: "Malade" });
+    expect(subject).toBe("Rendez-vous annulé : Claire Dumont, mardi 24 novembre 2026 à 14h00");
+    expect(html).toContain("Le client a annulé");
+    expect(html).toContain("de nouveau disponible");
+    expect(html).toContain("Malade");
+    expect(html).toContain("/pro/agenda");
   });
 
   it("ticket de caisse : lignes, total TTC et TVA", () => {
