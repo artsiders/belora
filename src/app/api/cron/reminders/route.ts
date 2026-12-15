@@ -1,96 +1,74 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { BookingStatus } from "@prisma/client";
-import { sendBookingReminderEmail } from "@/lib/email";
+import { formatInZone, sendBookingReminderEmail } from "@/lib/email";
 import { sendBookingReminderSms } from "@/lib/sms";
 
-const CRON_SECRET = process.env.CRON_SECRET || "belora-dev-cron-secret";
+/** Fenêtre d'envoi : rendez-vous qui commencent entre 3 h et 24 h à partir de maintenant. */
+const WINDOW_MIN_HOURS = 3;
+const WINDOW_MAX_HOURS = 24;
 
+/**
+ * Rappels J-1 (e-mail + SMS). Appelé toutes les heures par le cron du serveur.
+ * Chaque réservation n'est rappelée qu'une seule fois (reminderSentAt).
+ */
 export async function POST(request: Request) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) {
+    return NextResponse.json({ error: "Tâche planifiée non configurée." }, { status: 503 });
+  }
+  const token = request.headers.get("authorization")?.replace("Bearer ", "");
+  if (token !== secret) {
+    return NextResponse.json({ error: "Accès non autorisé." }, { status: 401 });
+  }
+
   try {
-    const authHeader = request.headers.get("authorization");
-    const token = authHeader?.replace("Bearer ", "");
-
-    if (token !== CRON_SECRET) {
-      return NextResponse.json(
-        { error: "Accès non autorisé à la tâche cron." },
-        { status: 401 }
-      );
-    }
-
-    const now = new Date();
-    const minNotice = new Date(now.getTime() + 20 * 60 * 60 * 1000); // dans 20 heures
-    const maxNotice = new Date(now.getTime() + 48 * 60 * 60 * 1000); // dans 48 heures
-
-    // Recherche des réservations confirmées dans la plage horaire
-    const upcomingBookings = await db.booking.findMany({
+    const now = Date.now();
+    const bookings = await db.booking.findMany({
       where: {
         status: BookingStatus.CONFIRMED,
+        reminderSentAt: null,
         items: {
           some: {
             startTime: {
-              gte: minNotice,
-              lte: maxNotice,
+              gte: new Date(now + WINDOW_MIN_HOURS * 3_600_000),
+              lte: new Date(now + WINDOW_MAX_HOURS * 3_600_000),
             },
           },
         },
       },
       include: {
         venue: true,
-        items: {
-          include: { staff: true },
-          orderBy: { startTime: "asc" },
-        },
+        items: { include: { staff: true }, orderBy: { startTime: "asc" } },
       },
     });
 
     const results = [];
+    for (const booking of bookings) {
+      const first = booking.items[0];
+      if (!first) continue;
+      const { day, time } = formatInZone(new Date(first.startTime), booking.venue.timezone);
 
-    for (const booking of upcomingBookings) {
-      const firstItem = booking.items[0];
-      const startTime = firstItem ? new Date(firstItem.startTime) : now;
-      const hours = String(startTime.getHours()).padStart(2, "0");
-      const minutes = String(startTime.getMinutes()).padStart(2, "0");
-
-      // 1. Envoi e-mail de rappel
-      const emailResult = await sendBookingReminderEmail(booking.id);
-
-      // 2. Envoi SMS de rappel
-      const smsResult = await sendBookingReminderSms({
+      const email = await sendBookingReminderEmail(booking.id);
+      const sms = await sendBookingReminderSms({
         recipientPhone: booking.clientPhone,
         venueName: booking.venue.name,
-        staffName: firstItem?.staff?.name || null,
-        dateText: "demain",
-        timeText: `${hours}h${minutes}`,
+        staffName: first.staff?.name || null,
+        dateText: `le ${day}`,
+        timeText: time,
         address: `${booking.venue.address}, ${booking.venue.city}`,
       });
 
-      results.push({
-        bookingId: booking.id,
-        reference: booking.reference,
-        emailSent: emailResult.success,
-        smsSent: smsResult.success,
-      });
+      // Marqué envoyé dès qu'un canal a fonctionné, pour ne jamais relancer le client en boucle.
+      if (email.success || (sms.success && !sms.isMock)) {
+        await db.booking.update({ where: { id: booking.id }, data: { reminderSentAt: new Date() } });
+      }
+      results.push({ reference: booking.reference, emailSent: email.success, smsSent: sms.success });
     }
 
-    return NextResponse.json({
-      success: true,
-      processedCount: results.length,
-      reminders: results,
-    });
-  } catch (err: any) {
-    if (
-      err &&
-      typeof err === "object" &&
-      "digest" in err &&
-      String((err as any).digest).startsWith("NEXT_PRERENDER")
-    ) {
-      throw err;
-    }
+    return NextResponse.json({ success: true, processedCount: results.length, reminders: results });
+  } catch (err) {
     console.error("Cron reminders error:", err);
-    return NextResponse.json(
-      { error: "Erreur lors du traitement des rappels automatiques." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Erreur lors du traitement des rappels." }, { status: 500 });
   }
 }

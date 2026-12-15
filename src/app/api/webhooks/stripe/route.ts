@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { stripe, isStripeConfigured } from "@/lib/stripe";
 import { db } from "@/lib/db";
 import { BookingStatus, PaymentStatus } from "@prisma/client";
-import { sendBookingConfirmationEmail, sendProNewBookingNotificationEmail } from "@/lib/email";
+import { sendNewBookingEmails } from "@/lib/email";
 import type Stripe from "stripe";
 import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
 import { markSubscriptionPastDue, syncStripeSubscription } from "@/modules/billing/subscription.service";
@@ -59,12 +59,7 @@ export async function POST(request: Request) {
             console.log(`Réservation confirmée via Stripe: ${booking.reference}`);
 
             // Envoi des notifications automatiques client et pro
-            sendBookingConfirmationEmail(bookingId).catch((err) =>
-              console.error("Erreur envoi email client webhook:", err)
-            );
-            sendProNewBookingNotificationEmail(bookingId).catch((err) =>
-              console.error("Erreur envoi email pro webhook:", err)
-            );
+            await sendNewBookingEmails(bookingId);
           }
         }
         break;

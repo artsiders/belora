@@ -1,10 +1,26 @@
 /**
- * Gabarits HTML des e-mails transactionnels Prestalinea.
- * Conforme aux règles d'AGENTS.md :
- * - Aucune utilisation d'émojis (Règle 5).
- * - Palette sobre et luxueuse (Figue signature #82385a, Marine #0f2238, Fond Lin #fcfaf7).
- * - Typographie propre et lisible sur tous les clients mails (Apple Mail, Gmail, Outlook).
+ * Gabarits des e-mails transactionnels Prestalinea.
+ * Chaque gabarit fournit le contenu ; l'en-tête et le pied de page viennent de layout.ts.
+ * Toutes les données saisies par les utilisateurs passent par esc().
  */
+import {
+  renderEmailLayout,
+  emailHeading,
+  emailParagraph,
+  emailButton,
+  emailCard,
+  emailRows,
+  emailSectionTitle,
+  esc,
+  appUrl,
+  EMAIL_COLORS,
+} from "./layout";
+
+export interface EmailService {
+  name: string;
+  durationMinutes: number;
+  priceCents: number;
+}
 
 export interface BookingEmailData {
   reference: string;
@@ -16,289 +32,246 @@ export interface BookingEmailData {
   clientName: string;
   clientEmail?: string | null;
   clientPhone: string;
-  dateFormatted: string; // Ex: "Mardi 24 novembre 2026"
-  timeFormatted: string; // Ex: "14h00"
-  services: { name: string; durationMinutes: number; priceEuros: number }[];
-  totalPriceEuros: number;
-  depositPaidEuros: number;
-  remainingToPayEuros: number;
+  /** Ex : "mardi 24 novembre 2026", dans le fuseau du salon. */
+  dateFormatted: string;
+  /** Ex : "14h00", dans le fuseau du salon. */
+  timeFormatted: string;
+  services: EmailService[];
+  totalPriceCents: number;
+  paidOnlineCents: number;
+  remainingCents: number;
+  cancellationDelayHours: number;
 }
 
-export function renderBookingConfirmationEmail(data: BookingEmailData): { subject: string; html: string } {
-  const subject = `Confirmation de votre rendez-vous chez ${data.venueName} (${data.reference})`;
-
-  const servicesHtml = data.services
-    .map(
-      (s) => `
-      <tr>
-        <td style="padding: 10px 0; border-bottom: 1px solid #f0eae1; font-size: 14px; color: #1e293b;">
-          <strong>${s.name}</strong> <span style="color: #64748b;">(${s.durationMinutes} min)</span>
-        </td>
-        <td style="padding: 10px 0; border-bottom: 1px solid #f0eae1; font-size: 14px; font-weight: 600; text-align: right; color: #0f172a;">
-          ${s.priceEuros} &euro;
-        </td>
-      </tr>`
-    )
-    .join("");
-
-  const totalHtml = `
-      <tr>
-        <td style="padding: 6px 0; font-size: 13px; color: #64748b;">Total des prestations :</td>
-        <td style="padding: 6px 0; font-size: 13px; font-weight: 600; text-align: right; color: #0f172a;">${data.totalPriceEuros} &euro;</td>
-      </tr>`;
-
-  const depositHtml =
-    data.depositPaidEuros > 0
-      ? `
-      <tr>
-        <td style="padding: 6px 0; font-size: 13px; color: #64748b;">Acompte r&eacute;gl&eacute; en ligne :</td>
-        <td style="padding: 6px 0; font-size: 13px; font-weight: 600; text-align: right; color: #0f172a;">${data.depositPaidEuros} &euro;</td>
-      </tr>`
-      : "";
-
-  const remainingHtml = `
-      <tr>
-        <td style="padding: 8px 0; font-size: 15px; font-weight: 700; color: #0f172a;">Total &agrave; r&eacute;gler au salon :</td>
-        <td style="padding: 8px 0; font-size: 15px; font-weight: 700; text-align: right; color: #82385a;">${data.remainingToPayEuros} &euro;</td>
-      </tr>`;
-
-  const html = `
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8" />
-  <title>${subject}</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #f7f5f2; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f7f5f2; padding: 32px 16px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" style="max-width: 580px; background-color: #ffffff; border-radius: 16px; border: 1px solid #e7dfd5; overflow: hidden;">
-          <!-- En-tête Prestalinea -->
-          <tr>
-            <td style="padding: 28px 32px; background-color: #0f172a; text-align: center;">
-              <span style="font-size: 20px; font-weight: 800; letter-spacing: 2px; color: #ffffff; text-transform: uppercase;">PRESTALINEA</span>
-            </td>
-          </tr>
-
-          <!-- Corps du message -->
-          <tr>
-            <td style="padding: 32px;">
-              <p style="margin: 0 0 8px 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: #82385a;">
-                R&Eacute;SERVATION SANCTUARIS&Eacute;E
-              </p>
-              <h1 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 700; color: #0f172a; line-height: 1.3;">
-                Bonjour ${data.clientName}, votre rendez-vous est confirm&eacute;
-              </h1>
-              <p style="margin: 0 0 24px 0; font-size: 15px; color: #475569; line-height: 1.6;">
-                La maison <strong>${data.venueName}</strong> aura le plaisir de vous accueillir le <strong>${data.dateFormatted}</strong> &agrave; <strong>${data.timeFormatted}</strong>.
-              </p>
-
-              <!-- Carte récapitulative -->
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #faf8f5; border: 1px solid #ede5da; border-radius: 12px; margin-bottom: 24px; padding: 20px;">
-                <tr>
-                  <td>
-                    <p style="margin: 0 0 4px 0; font-size: 16px; font-weight: 700; color: #0f172a;">${data.venueName}</p>
-                    <p style="margin: 0 0 12px 0; font-size: 14px; color: #64748b;">${data.venueAddress}, ${data.venueCity}</p>
-                    ${data.staffName ? `<p style="margin: 0 0 12px 0; font-size: 14px; color: #82385a; font-weight: 600;">Artisan d&eacute;di&eacute; : ${data.staffName}</p>` : ""}
-                    <p style="margin: 0; font-size: 13px; color: #94a3b8; font-family: monospace;">R&eacute;f&eacute;rence : ${data.reference}</p>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Détail des prestations -->
-              <h2 style="margin: 0 0 12px 0; font-size: 16px; font-weight: 700; color: #0f172a;">D&eacute;tail des soins</h2>
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom: 20px;">
-                ${servicesHtml}
-              </table>
-
-              <!-- Bilan financier -->
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f8fafc; border-radius: 10px; padding: 14px 18px; margin-bottom: 24px;">
-                ${totalHtml}
-                ${depositHtml}
-                ${remainingHtml}
-              </table>
-
-              <!-- Politique d'annulation -->
-              <p style="margin: 0 0 8px 0; font-size: 12px; color: #64748b; line-height: 1.5;">
-                Annulation ou modification sans frais possible jusqu'&agrave; 24 heures avant l'horaire pr&eacute;vu depuis votre espace personnel.
-              </p>
-            </td>
-          </tr>
-
-          <!-- Pied de page -->
-          <tr>
-            <td style="padding: 20px 32px; background-color: #faf8f5; border-top: 1px solid #ede5da; text-align: center;">
-              <p style="margin: 0; font-size: 12px; color: #94a3b8;">
-                Prestalinea &mdash; La plateforme des artisans de beaut&eacute; & de bien-&ecirc;tre d'exception.
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-
-  return { subject, html };
+export interface RenderedEmail {
+  subject: string;
+  html: string;
 }
 
-export function renderProNewBookingEmail(data: BookingEmailData): { subject: string; html: string } {
-  const subject = `Nouveau rendez-vous : ${data.clientName} le ${data.dateFormatted} (${data.reference})`;
-
-  const servicesText = data.services.map((s) => `${s.name} (${s.durationMinutes} min)`).join(", ");
-
-  const html = `
-<!DOCTYPE html>
-<html lang="fr">
-<head><meta charset="utf-8" /><title>${subject}</title></head>
-<body style="margin: 0; padding: 24px; background-color: #f7f5f2; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-  <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 14px; border: 1px solid #e7dfd5; padding: 28px;">
-    <span style="font-size: 12px; font-weight: 700; color: #82385a; text-transform: uppercase; letter-spacing: 1px;">ESPACE PRO PRESTALINEA</span>
-    <h1 style="margin: 8px 0 16px 0; font-size: 20px; color: #0f172a;">Nouvelle r&eacute;servation re&ccedil;ue</h1>
-    <p style="font-size: 14px; color: #475569; line-height: 1.6;">
-      Un nouveau rendez-vous a &eacute;t&eacute; programm&eacute; pour votre &eacute;tablissement <strong>${data.venueName}</strong>.
-    </p>
-
-    <div style="background: #faf8f5; border-radius: 10px; padding: 16px; margin: 20px 0; font-size: 14px;">
-      <p style="margin: 0 0 8px 0;"><strong>Client :</strong> ${data.clientName}</p>
-      <p style="margin: 0 0 8px 0;"><strong>T&eacute;l&eacute;phone :</strong> ${data.clientPhone}</p>
-      ${data.clientEmail ? `<p style="margin: 0 0 8px 0;"><strong>E-mail :</strong> ${data.clientEmail}</p>` : ""}
-      <p style="margin: 0 0 8px 0;"><strong>Date & Heure :</strong> ${data.dateFormatted} &agrave; ${data.timeFormatted}</p>
-      ${data.staffName ? `<p style="margin: 0 0 8px 0;"><strong>Collaborateur :</strong> ${data.staffName}</p>` : ""}
-      <p style="margin: 0 0 8px 0;"><strong>Soins :</strong> ${servicesText}</p>
-      <p style="margin: 0;"><strong>Montant &agrave; encaisser au salon :</strong> ${data.remainingToPayEuros} &euro;</p>
-    </div>
-
-    <p style="margin: 0; font-size: 12px; color: #94a3b8;">
-      Ce rendez-vous est d&eacute;j&agrave; synchronis&eacute; dans votre Agenda Pro Prestalinea.
-    </p>
-  </div>
-</body>
-</html>`;
-
-  return { subject, html };
+export function formatEuros(cents: number): string {
+  return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" })
+    .format(cents / 100)
+    .replace(/ | /g, "&nbsp;");
 }
 
-export function renderBookingReminderEmail(data: BookingEmailData): { subject: string; html: string } {
-  const subject = `Rappel : Votre rendez-vous demain chez ${data.venueName} à ${data.timeFormatted}`;
-
-  const html = `
-<!DOCTYPE html>
-<html lang="fr">
-<head><meta charset="utf-8" /><title>${subject}</title></head>
-<body style="margin: 0; padding: 24px; background-color: #f7f5f2; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-  <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 14px; border: 1px solid #e7dfd5; padding: 28px;">
-    <span style="font-size: 12px; font-weight: 700; color: #82385a; text-transform: uppercase; letter-spacing: 1px;">RAPPEL DE RENDEZ-VOUS</span>
-    <h1 style="margin: 8px 0 16px 0; font-size: 22px; color: #0f172a;">Bonjour ${data.clientName}, votre soin est pr&eacute;vu demain</h1>
-    <p style="font-size: 14px; color: #475569; line-height: 1.6;">
-      Nous vous rappelons votre rendez-vous chez <strong>${data.venueName}</strong> demain &agrave; <strong>${data.timeFormatted}</strong>.
-    </p>
-
-    <div style="background: #faf8f5; border-radius: 10px; padding: 16px; margin: 20px 0; font-size: 14px;">
-      <p style="margin: 0 0 6px 0; font-weight: 700; color: #0f172a;">${data.venueName}</p>
-      <p style="margin: 0 0 8px 0; color: #64748b;">${data.venueAddress}, ${data.venueCity}</p>
-      ${data.venuePhone ? `<p style="margin: 0; color: #64748b;">T&eacute;l&eacute;phone salon : ${data.venuePhone}</p>` : ""}
-    </div>
-
-    <p style="font-size: 13px; color: #64748b; line-height: 1.5;">
-      En cas d'impr&eacute;vu, merci de pr&eacute;venir le salon au plus t&ocirc;t.
-    </p>
-  </div>
-</body>
-</html>`;
-
-  return { subject, html };
+function formatDuration(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h} h ${String(m).padStart(2, "0")}` : `${h} h`;
 }
 
-export function renderBookingCancellationEmail(
-  clientName: string,
-  venueName: string,
-  reference: string,
-  reason?: string
-): { subject: string; html: string } {
-  const subject = `Annulation de votre rendez-vous chez ${venueName} (${reference})`;
-
-  const html = `
-<!DOCTYPE html>
-<html lang="fr">
-<head><meta charset="utf-8" /><title>${subject}</title></head>
-<body style="margin: 0; padding: 24px; background-color: #f7f5f2; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-  <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 14px; border: 1px solid #e7dfd5; padding: 28px;">
-    <span style="font-size: 12px; font-weight: 700; color: #dc2626; text-transform: uppercase; letter-spacing: 1px;">CONFIRMATION D'ANNULATION</span>
-    <h1 style="margin: 8px 0 16px 0; font-size: 20px; color: #0f172a;">Votre rendez-vous a &eacute;t&eacute; annul&eacute;</h1>
-    <p style="font-size: 14px; color: #475569; line-height: 1.6;">
-      Bonjour ${clientName}, votre rendez-vous r&eacute;f&eacute;renc&eacute; <strong>${reference}</strong> chez <strong>${venueName}</strong> est bien annul&eacute;.
-    </p>
-    ${reason ? `<p style="font-size: 13px; color: #64748b; background: #faf8f5; padding: 12px; border-radius: 8px;">Motif : ${reason}</p>` : ""}
-    <p style="font-size: 13px; color: #64748b;">
-      Si un acompte avait &eacute;t&eacute; pr&eacute;lev&eacute;, le remboursement est engag&eacute; conform&eacute;ment aux conditions d'annulation.
-    </p>
-  </div>
-</body>
-</html>`;
-
-  return { subject, html };
+function venueCard(data: BookingEmailData, extra = ""): string {
+  return emailCard(
+    `<p style="margin:0 0 2px 0;font-size:16px;font-weight:700;color:${EMAIL_COLORS.ink};">${esc(data.venueName)}</p>
+     <p style="margin:0;font-size:14px;line-height:1.5;color:${EMAIL_COLORS.muted};">${esc(data.venueAddress)}, ${esc(data.venueCity)}</p>
+     ${data.venuePhone ? `<p style="margin:4px 0 0 0;font-size:14px;color:${EMAIL_COLORS.muted};">${esc(data.venuePhone)}</p>` : ""}
+     ${extra}`,
+    { accent: true }
+  );
 }
 
-export function renderReceiptEmail(data: {
+function appointmentRows(data: BookingEmailData): string {
+  const rows = [
+    { label: "Date", value: esc(data.dateFormatted) },
+    { label: "Heure", value: esc(data.timeFormatted) },
+  ];
+  if (data.staffName) rows.push({ label: "Avec", value: esc(data.staffName) });
+  rows.push({ label: "Référence", value: esc(data.reference) });
+  return emailRows(rows, { separated: true });
+}
+
+function servicesRows(data: BookingEmailData): string {
+  return emailRows(
+    data.services.map((s) => ({
+      label: `${esc(s.name)} <span style="color:${EMAIL_COLORS.subtle};">&middot; ${formatDuration(s.durationMinutes)}</span>`,
+      value: formatEuros(s.priceCents),
+    })),
+    { separated: true }
+  );
+}
+
+function paymentRows(data: BookingEmailData): string {
+  const rows: { label: string; value: string; strong?: boolean; highlight?: boolean }[] = [
+    { label: "Total", value: formatEuros(data.totalPriceCents) },
+  ];
+  if (data.paidOnlineCents > 0) rows.push({ label: "Réglé en ligne", value: `&minus;${formatEuros(data.paidOnlineCents)}` });
+  rows.push({
+    label: data.remainingCents > 0 ? "À régler sur place" : "Reste à régler",
+    value: formatEuros(data.remainingCents),
+    strong: true,
+    highlight: true,
+  });
+  return emailRows(rows);
+}
+
+/* ---------------------------------------------------------------- Client */
+
+export function renderBookingConfirmationEmail(data: BookingEmailData): RenderedEmail {
+  const subject = `Rendez-vous confirmé chez ${data.venueName} le ${data.dateFormatted}`;
+  const body = [
+    emailHeading(`Votre rendez-vous est confirmé`),
+    emailParagraph(
+      `Bonjour ${esc(data.clientName)}, <strong>${esc(data.venueName)}</strong> vous attend le <strong>${esc(data.dateFormatted)}</strong> à <strong>${esc(data.timeFormatted)}</strong>.`
+    ),
+    venueCard(data),
+    appointmentRows(data),
+    emailSectionTitle("Vos prestations"),
+    servicesRows(data),
+    paymentRows(data),
+    emailButton("Gérer mon rendez-vous", appUrl("/account")),
+    emailParagraph(
+      `Annulation gratuite jusqu'à ${data.cancellationDelayHours} h avant le rendez-vous, depuis votre espace personnel.`,
+      { muted: true, small: true }
+    ),
+  ].join("");
+
+  return {
+    subject,
+    html: renderEmailLayout({
+      title: subject,
+      preheader: `${data.venueName} — ${data.dateFormatted} à ${data.timeFormatted}. Référence ${data.reference}.`,
+      body,
+    }),
+  };
+}
+
+export function renderBookingReminderEmail(data: BookingEmailData): RenderedEmail {
+  const subject = `Rappel : rendez-vous le ${data.dateFormatted} à ${data.timeFormatted} chez ${data.venueName}`;
+  const body = [
+    emailHeading(`À très vite, ${esc(data.clientName)}`),
+    emailParagraph(
+      `Petit rappel de votre rendez-vous chez <strong>${esc(data.venueName)}</strong> le <strong>${esc(data.dateFormatted)}</strong> à <strong>${esc(data.timeFormatted)}</strong>.`
+    ),
+    venueCard(data),
+    emailSectionTitle("Vos prestations"),
+    servicesRows(data),
+    paymentRows(data),
+    emailButton("Voir mon rendez-vous", appUrl("/account")),
+    emailParagraph(
+      `Un empêchement ? Merci de prévenir le salon au plus tôt${data.venuePhone ? ` au ${esc(data.venuePhone)}` : ""}, ou d'annuler depuis votre espace.`,
+      { muted: true, small: true }
+    ),
+  ].join("");
+
+  return {
+    subject,
+    html: renderEmailLayout({
+      title: subject,
+      preheader: `${data.dateFormatted} à ${data.timeFormatted} chez ${data.venueName}, ${data.venueAddress}.`,
+      body,
+    }),
+  };
+}
+
+export function renderBookingCancellationEmail(input: {
+  clientName: string;
+  venueName: string;
+  reference: string;
+  reason?: string | null;
+  hadOnlinePayment: boolean;
+}): RenderedEmail {
+  const subject = `Rendez-vous annulé chez ${input.venueName}`;
+  const body = [
+    emailHeading("Votre rendez-vous est annulé"),
+    emailParagraph(
+      `Bonjour ${esc(input.clientName)}, votre rendez-vous <strong>${esc(input.reference)}</strong> chez <strong>${esc(input.venueName)}</strong> a bien été annulé.`
+    ),
+    input.reason
+      ? emailCard(`<p style="margin:0;font-size:14px;line-height:1.5;color:${EMAIL_COLORS.text};"><strong>Motif :</strong> ${esc(input.reason)}</p>`)
+      : "",
+    input.hadOnlinePayment
+      ? emailParagraph("Le montant réglé en ligne vous sera remboursé selon les conditions d'annulation du salon.", { muted: true, small: true })
+      : "",
+    emailButton("Reprendre un rendez-vous", appUrl("/search")),
+  ].join("");
+
+  return {
+    subject,
+    html: renderEmailLayout({
+      title: subject,
+      preheader: `Votre rendez-vous ${input.reference} chez ${input.venueName} est annulé.`,
+      body,
+    }),
+  };
+}
+
+export interface ReceiptEmailData {
   clientName: string;
   venueName: string;
   venueAddress: string;
   venueCity: string;
   ticketNumber: string;
   date: string;
-  lines: { description: string; quantity: number; priceEuros: number }[];
-  totalTtcEuros: number;
-  vatAmountEuros: number;
+  lines: { description: string; quantity: number; priceCents: number }[];
+  totalTtcCents: number;
+  vatAmountCents: number;
   paymentMethodText: string;
-}): { subject: string; html: string } {
-  const subject = `Votre ticket de caisse chez ${data.venueName} (${data.ticketNumber})`;
+}
 
-  const linesHtml = data.lines
-    .map(
-      (l) => `
-      <tr>
-        <td style="padding: 6px 0; font-size: 13px; color: #1e293b;">${l.quantity}x ${l.description}</td>
-        <td style="padding: 6px 0; font-size: 13px; font-weight: 600; text-align: right; color: #0f172a;">${l.priceEuros} &euro;</td>
-      </tr>`
-    )
-    .join("");
+export function renderReceiptEmail(data: ReceiptEmailData): RenderedEmail {
+  const subject = `Votre ticket de caisse ${data.venueName} (${data.ticketNumber})`;
+  const body = [
+    emailHeading("Merci pour votre visite"),
+    emailParagraph(`Bonjour ${esc(data.clientName)}, voici le ticket de votre passage chez <strong>${esc(data.venueName)}</strong>.`),
+    emailCard(
+      `<p style="margin:0 0 2px 0;font-size:16px;font-weight:700;color:${EMAIL_COLORS.ink};">${esc(data.venueName)}</p>
+       <p style="margin:0;font-size:14px;color:${EMAIL_COLORS.muted};">${esc(data.venueAddress)}, ${esc(data.venueCity)}</p>
+       <p style="margin:6px 0 0 0;font-size:13px;color:${EMAIL_COLORS.subtle};">Ticket n° ${esc(data.ticketNumber)} &middot; ${esc(data.date)}</p>`,
+      { accent: true }
+    ),
+    emailRows(
+      data.lines.map((l) => ({
+        label: `${l.quantity > 1 ? `${l.quantity} &times; ` : ""}${esc(l.description)}`,
+        value: formatEuros(l.priceCents),
+      })),
+      { separated: true }
+    ),
+    emailRows([
+      { label: "Total TTC", value: formatEuros(data.totalTtcCents), strong: true, highlight: true },
+      { label: "Dont TVA", value: formatEuros(data.vatAmountCents) },
+      { label: "Règlement", value: esc(data.paymentMethodText) },
+    ]),
+  ].join("");
 
-  const html = `
-<!DOCTYPE html>
-<html lang="fr">
-<head><meta charset="utf-8" /><title>${subject}</title></head>
-<body style="margin: 0; padding: 24px; background-color: #f7f5f2; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-  <div style="max-width: 520px; margin: 0 auto; background: #ffffff; border-radius: 14px; border: 1px solid #e7dfd5; padding: 28px;">
-    <div style="text-align: center; border-bottom: 1px dashed #cbd5e1; padding-bottom: 16px; margin-bottom: 16px;">
-      <h1 style="margin: 0 0 4px 0; font-size: 20px; color: #0f172a;">${data.venueName}</h1>
-      <p style="margin: 0; font-size: 12px; color: #64748b;">${data.venueAddress}, ${data.venueCity}</p>
-      <p style="margin: 4px 0 0 0; font-size: 12px; color: #94a3b8; font-family: monospace;">Ticket n&deg; ${data.ticketNumber} &bull; ${data.date}</p>
-    </div>
+  return {
+    subject,
+    html: renderEmailLayout({
+      title: subject,
+      preheader: `Ticket ${data.ticketNumber} — ${data.venueName}.`,
+      body,
+    }),
+  };
+}
 
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom: 16px;">
-      ${linesHtml}
-    </table>
+/* ---------------------------------------------------------------- Pro */
 
-    <div style="border-top: 1px dashed #cbd5e1; padding-top: 12px; font-size: 14px;">
-      <div style="display: flex; justify-content: space-between; font-weight: 700; color: #0f172a; margin-bottom: 4px;">
-        <span>Total TTC :</span>
-        <span>${data.totalTtcEuros} &euro;</span>
-      </div>
-      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #64748b; margin-bottom: 4px;">
-        <span>Dont TVA :</span>
-        <span>${data.vatAmountEuros} &euro;</span>
-      </div>
-      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #64748b;">
-        <span>Mode de r&egrave;glement :</span>
-        <span>${data.paymentMethodText}</span>
-      </div>
-    </div>
-  </div>
-</body>
-</html>`;
+export function renderProNewBookingEmail(data: BookingEmailData): RenderedEmail {
+  const subject = `Nouveau rendez-vous : ${data.clientName}, ${data.dateFormatted} à ${data.timeFormatted}`;
+  const clientLines = [
+    `<p style="margin:0 0 2px 0;font-size:16px;font-weight:700;color:${EMAIL_COLORS.ink};">${esc(data.clientName)}</p>`,
+    `<p style="margin:0;font-size:14px;color:${EMAIL_COLORS.muted};">${esc(data.clientPhone)}</p>`,
+    data.clientEmail ? `<p style="margin:2px 0 0 0;font-size:14px;color:${EMAIL_COLORS.muted};">${esc(data.clientEmail)}</p>` : "",
+  ].join("");
 
-  return { subject, html };
+  const body = [
+    emailHeading("Nouveau rendez-vous"),
+    emailParagraph(`Un client vient de réserver chez <strong>${esc(data.venueName)}</strong>. Le rendez-vous est déjà dans votre agenda.`),
+    emailCard(clientLines, { accent: true }),
+    appointmentRows(data),
+    emailSectionTitle("Prestations"),
+    servicesRows(data),
+    paymentRows(data),
+    emailButton("Ouvrir l'agenda", appUrl("/pro/agenda")),
+  ].join("");
+
+  return {
+    subject,
+    html: renderEmailLayout({
+      title: subject,
+      preheader: `${data.clientName} — ${data.dateFormatted} à ${data.timeFormatted}.`,
+      body,
+      audience: "pro",
+    }),
+  };
 }

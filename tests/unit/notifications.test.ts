@@ -5,12 +5,13 @@ import {
   renderBookingReminderEmail,
   renderBookingCancellationEmail,
   renderReceiptEmail,
+  type BookingEmailData,
 } from "@/emails/templates";
 import { normalizePhoneNumber, sendBookingReminderSms } from "@/lib/sms";
 
 describe("Sprint 6 - Templates E-mails & Notifications SMS", () => {
-  const sampleData = {
-    reference: "#BEL-12345",
+  const sampleData: BookingEmailData = {
+    reference: "PRS-12345",
     venueName: "L’Atelier Botanique",
     venueAddress: "18 Rue de Turenne",
     venueCity: "Paris",
@@ -19,67 +20,75 @@ describe("Sprint 6 - Templates E-mails & Notifications SMS", () => {
     clientName: "Claire Dumont",
     clientEmail: "claire@example.com",
     clientPhone: "06 12 34 56 78",
-    dateFormatted: "Mardi 24 novembre 2026",
+    dateFormatted: "mardi 24 novembre 2026",
     timeFormatted: "14h00",
     services: [
-      { name: "Soin Végétal Profond", durationMinutes: 60, priceEuros: 85 },
-      { name: "Coupe Signature", durationMinutes: 30, priceEuros: 45 },
+      { name: "Soin Végétal Profond", durationMinutes: 60, priceCents: 8500 },
+      { name: "Coupe Signature", durationMinutes: 30, priceCents: 4550 },
     ],
-    totalPriceEuros: 130,
-    depositPaidEuros: 39,
-    remainingToPayEuros: 91,
+    totalPriceCents: 13050,
+    paidOnlineCents: 3900,
+    remainingCents: 9150,
+    cancellationDelayHours: 48,
   };
+  const noEmoji = /[\u{1F300}-\u{1F9FF}]/u;
 
-  it("renderBookingConfirmationEmail creates luxury email without emojis", () => {
+  it("confirmation : en-tête, pied de page, montants en centimes et délai d'annulation du salon", () => {
     const { subject, html } = renderBookingConfirmationEmail(sampleData);
 
-    expect(subject).toContain("Confirmation de votre rendez-vous chez L’Atelier Botanique");
-    expect(subject).toContain("#BEL-12345");
+    expect(subject).toBe("Rendez-vous confirmé chez L’Atelier Botanique le mardi 24 novembre 2026");
+    expect(html).toContain("/images/logos/prestalinea-email.png");
+    expect(html).toContain("contact@prestalinea.com");
     expect(html).toContain("Claire Dumont");
-    expect(html).toContain("18 Rue de Turenne");
     expect(html).toContain("Hélène de Valois");
-    expect(html).toContain("Soin Végétal Profond");
-    expect(html).toContain("130 &euro;");
-    expect(html).toContain("39 &euro;");
-    expect(html).toContain("91 &euro;");
-
-    // Règle 5 AGENTS.md : Aucun emoji
-    expect(html).not.toMatch(/[\u{1F300}-\u{1F9FF}]/u);
+    expect(html).toContain("85,00&nbsp;€");
+    expect(html).toContain("45,50&nbsp;€");
+    expect(html).toContain("130,50&nbsp;€");
+    expect(html).toContain("91,50&nbsp;€");
+    expect(html).toContain("jusqu'à 48 h avant");
+    expect(html).not.toMatch(noEmoji);
   });
 
-  it("renderProNewBookingEmail generates pro alert with all client details", () => {
+  it("échappe les données saisies par les clients", () => {
+    const { html } = renderBookingConfirmationEmail({ ...sampleData, clientName: '<script>alert("x")</script>' });
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+  });
+
+  it("alerte pro : coordonnées client et liens vers l'espace pro", () => {
     const { subject, html } = renderProNewBookingEmail(sampleData);
 
-    expect(subject).toContain("Nouveau rendez-vous : Claire Dumont");
-    expect(html).toContain("ESPACE PRO PRESTALINEA");
+    expect(subject).toBe("Nouveau rendez-vous : Claire Dumont, mardi 24 novembre 2026 à 14h00");
     expect(html).toContain("06 12 34 56 78");
     expect(html).toContain("claire@example.com");
-    expect(html).toContain("91 &euro;");
-    expect(html).not.toMatch(/[\u{1F300}-\u{1F9FF}]/u);
+    expect(html).toContain("/pro/agenda");
+    expect(html).toContain("vous gérez un établissement");
+    expect(html).not.toMatch(noEmoji);
   });
 
-  it("renderBookingReminderEmail generates appointment reminder", () => {
+  it("rappel : date explicite, jamais « demain » codé en dur", () => {
     const { subject, html } = renderBookingReminderEmail(sampleData);
 
-    expect(subject).toContain("Rappel : Votre rendez-vous demain chez L’Atelier Botanique");
-    expect(html).toContain("votre soin est pr&eacute;vu demain");
+    expect(subject).toBe("Rappel : rendez-vous le mardi 24 novembre 2026 à 14h00 chez L’Atelier Botanique");
     expect(html).toContain("18 Rue de Turenne");
+    expect(html).not.toContain("demain");
   });
 
-  it("renderBookingCancellationEmail creates cancellation receipt", () => {
-    const { subject, html } = renderBookingCancellationEmail(
-      "Claire Dumont",
-      "L’Atelier Botanique",
-      "#BEL-12345",
-      "Imprévu professionnel"
-    );
+  it("annulation : motif et mention de remboursement si paiement en ligne", () => {
+    const { subject, html } = renderBookingCancellationEmail({
+      clientName: "Claire Dumont",
+      venueName: "L’Atelier Botanique",
+      reference: "PRS-12345",
+      reason: "Imprévu professionnel",
+      hadOnlinePayment: true,
+    });
 
-    expect(subject).toContain("Annulation");
-    expect(html).toContain("Votre rendez-vous a &eacute;t&eacute; annul&eacute;");
+    expect(subject).toBe("Rendez-vous annulé chez L’Atelier Botanique");
     expect(html).toContain("Imprévu professionnel");
+    expect(html).toContain("remboursé");
   });
 
-  it("renderReceiptEmail generates valid POS receipt", () => {
+  it("ticket de caisse : lignes, total TTC et TVA", () => {
     const { subject, html } = renderReceiptEmail({
       clientName: "Claire Dumont",
       venueName: "L’Atelier Botanique",
@@ -87,18 +96,16 @@ describe("Sprint 6 - Templates E-mails & Notifications SMS", () => {
       venueCity: "Paris",
       ticketNumber: "T-2026-0001",
       date: "24 novembre 2026",
-      lines: [
-        { description: "Soin Végétal", quantity: 1, priceEuros: 85 },
-      ],
-      totalTtcEuros: 85,
-      vatAmountEuros: 14,
-      paymentMethodText: "Carte Bancaire",
+      lines: [{ description: "Soin Végétal", quantity: 1, priceCents: 8500 }],
+      totalTtcCents: 8500,
+      vatAmountCents: 1417,
+      paymentMethodText: "Carte bancaire",
     });
 
     expect(subject).toContain("T-2026-0001");
-    expect(html).toContain("Ticket n&deg; T-2026-0001");
-    expect(html).toContain("Total TTC :");
-    expect(html).toContain("85 &euro;");
+    expect(html).toContain("Ticket n° T-2026-0001");
+    expect(html).toContain("Total TTC");
+    expect(html).toContain("14,17&nbsp;€");
   });
 
   it("normalizePhoneNumber handles French numbers cleanly", () => {

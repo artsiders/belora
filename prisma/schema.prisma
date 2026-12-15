@@ -429,6 +429,7 @@ model Booking {
   notes                 String?       @db.Text
   cancellationReason    String?
   cancelledAt           DateTime?
+  reminderSentAt        DateTime? // Rappel J-1 envoyé (évite les doublons du cron)
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
 

@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { PaymentStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import {
   renderBookingConfirmationEmail,
@@ -6,67 +7,99 @@ import {
   renderBookingReminderEmail,
   renderBookingCancellationEmail,
   renderReceiptEmail,
-  BookingEmailData,
+  type BookingEmailData,
+  type RenderedEmail,
 } from "@/emails/templates";
 
-const resendApiKey = process.env.RESEND_API_KEY || "re_mock_belora_dev_key";
+const DEFAULT_FROM = process.env.EMAIL_FROM || "Prestalinea <noreply@prestalinea.com>";
 
-export const resend = new Resend(resendApiKey);
+/** Adresses générées quand le client n'a donné qu'un téléphone : jamais de vrai envoi. */
+const PLACEHOLDER_EMAIL_DOMAINS = ["@belora-client.fr", "@prestalinea-client.fr"];
+
+export type EmailResult =
+  | { success: true; id: string | null; isMock: boolean }
+  | { success: false; error: string };
 
 export const isResendConfigured = () => {
   const key = process.env.RESEND_API_KEY;
-  return Boolean(key && !key.includes("mock") && key.startsWith("re_"));
+  return Boolean(key && key.startsWith("re_") && !key.includes("mock"));
 };
 
-const DEFAULT_FROM = process.env.EMAIL_FROM || "Prestalinea <contact@prestalinea.com>";
-
-function formatDateFr(date: Date): string {
-  const days = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
-  const months = [
-    "janvier", "février", "mars", "avril", "mai", "juin",
-    "juillet", "août", "septembre", "octobre", "novembre", "décembre",
-  ];
-  return `${days[date.getDay()]} ${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+let client: Resend | null = null;
+function getResend(): Resend {
+  client ??= new Resend(process.env.RESEND_API_KEY);
+  return client;
 }
 
-function formatTimeFr(date: Date): string {
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${hours}h${minutes}`;
+/**
+ * Point d'envoi unique. Ne lève jamais : renvoie un résultat explicite et journalise les échecs.
+ * En test ou sans clé configurée, l'envoi est simulé.
+ */
+export async function sendEmail(to: string | null | undefined, email: RenderedEmail, tag: string): Promise<EmailResult> {
+  if (!to) return { success: false, error: "Destinataire manquant" };
+  if (PLACEHOLDER_EMAIL_DOMAINS.some((d) => to.toLowerCase().endsWith(d))) {
+    return { success: false, error: "Adresse e-mail non communiquée par le client" };
+  }
+
+  if (process.env.NODE_ENV === "test" || !isResendConfigured()) {
+    console.log(`[e-mail simulé] ${tag} → ${to} : ${email.subject}`);
+    return { success: true, id: null, isMock: true };
+  }
+
+  try {
+    const { data, error } = await getResend().emails.send({
+      from: DEFAULT_FROM,
+      to,
+      subject: email.subject,
+      html: email.html,
+      tags: [{ name: "type", value: tag }],
+    });
+    if (error) {
+      console.error(`[e-mail] échec ${tag} → ${to} :`, error.message);
+      return { success: false, error: error.message };
+    }
+    return { success: true, id: data?.id ?? null, isMock: false };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[e-mail] erreur ${tag} → ${to} :`, message);
+    return { success: false, error: message };
+  }
 }
 
-async function prepareBookingData(bookingId: string): Promise<BookingEmailData | null> {
+/* ------------------------------------------------------------ Formatage */
+
+/** Date et heure dans le fuseau du salon (le serveur tourne en UTC). */
+export function formatInZone(date: Date, timeZone: string) {
+  const day = new Intl.DateTimeFormat("fr-FR", {
+    timeZone,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+  const time = new Intl.DateTimeFormat("fr-FR", { timeZone, hour: "2-digit", minute: "2-digit" })
+    .format(date)
+    .replace(":", "h");
+  return { day, time };
+}
+
+async function loadBookingEmailData(bookingId: string): Promise<BookingEmailData | null> {
   const booking = await db.booking.findUnique({
     where: { id: bookingId },
     include: {
-      venue: {
-        include: { owner: true },
-      },
+      venue: true,
       customer: true,
-      items: {
-        include: {
-          service: true,
-          staff: true,
-        },
-      },
+      items: { include: { service: true, staff: true }, orderBy: { startTime: "asc" } },
     },
   });
-
   if (!booking) return null;
 
-  const firstItem = booking.items[0];
-  const staffName = firstItem?.staff?.name || null;
+  const first = booking.items[0];
+  const { day, time } = formatInZone(first ? new Date(first.startTime) : booking.createdAt, booking.venue.timezone);
+  const paidOnlineCents = booking.paymentStatus === PaymentStatus.SUCCEEDED ? booking.depositCents : 0;
   const clientName = booking.customer
-    ? `${booking.customer.firstName} ${booking.customer.lastName}`.trim()
+    ? `${booking.customer.firstName} ${booking.customer.lastName}`.trim() || booking.clientName
     : booking.clientName;
-
-  const services = booking.items.map((item) => ({
-    name: item.service.name,
-    durationMinutes: item.service.durationMinutes,
-    priceEuros: Math.round(item.priceCents / 100),
-  }));
-
-  const startTime = firstItem ? new Date(firstItem.startTime) : new Date();
 
   return {
     reference: booking.reference,
@@ -74,201 +107,118 @@ async function prepareBookingData(bookingId: string): Promise<BookingEmailData |
     venueAddress: booking.venue.address,
     venueCity: booking.venue.city,
     venuePhone: booking.venue.phone,
-    staffName,
+    staffName: first?.staff?.name ?? null,
     clientName,
     clientEmail: booking.clientEmail || booking.customer?.email,
     clientPhone: booking.clientPhone,
-    dateFormatted: formatDateFr(startTime),
-    timeFormatted: formatTimeFr(startTime),
-    services,
-    totalPriceEuros: Math.round(booking.totalPriceCents / 100),
-    depositPaidEuros: Math.round(booking.depositCents / 100),
-    remainingToPayEuros: Math.round(booking.remainingCents / 100),
+    dateFormatted: day,
+    timeFormatted: time,
+    services: booking.items.map((item) => ({
+      name: item.service.name,
+      durationMinutes: item.service.durationMinutes,
+      priceCents: item.priceCents,
+    })),
+    totalPriceCents: booking.totalPriceCents,
+    paidOnlineCents,
+    remainingCents: Math.max(0, booking.totalPriceCents - paidOnlineCents),
+    cancellationDelayHours: booking.venue.cancellationDelayHours,
   };
 }
 
-export async function sendBookingConfirmationEmail(bookingId: string) {
-  const data = await prepareBookingData(bookingId);
-  if (!data || !data.clientEmail) {
-    return { success: false, error: "Réservation ou e-mail client introuvable" };
-  }
+/* ------------------------------------------------------------ Envois */
 
-  const { subject, html } = renderBookingConfirmationEmail(data);
-
-  if (!isResendConfigured()) {
-    console.log(`[SIMULATION RESEND] Envoi e-mail confirmation à ${data.clientEmail} (${subject})`);
-    return { success: true, id: `mock_email_${Date.now()}`, isMock: true };
-  }
-
-  const result = await resend.emails.send({
-    from: DEFAULT_FROM,
-    to: data.clientEmail,
-    subject,
-    html,
-  });
-
-  return { success: true, id: result.data?.id, isMock: false };
+export async function sendBookingConfirmationEmail(bookingId: string): Promise<EmailResult> {
+  const data = await loadBookingEmailData(bookingId);
+  if (!data) return { success: false, error: "Réservation introuvable" };
+  return sendEmail(data.clientEmail, renderBookingConfirmationEmail(data), "booking_confirmation");
 }
 
-export async function sendProNewBookingNotificationEmail(bookingId: string) {
-  const booking = await db.booking.findUnique({
+export async function sendProNewBookingNotificationEmail(bookingId: string): Promise<EmailResult> {
+  const venue = await db.booking.findUnique({
     where: { id: bookingId },
-    include: {
-      venue: { include: { owner: true } },
-    },
+    select: { venue: { select: { email: true, owner: { select: { email: true } } } } },
   });
-
-  if (!booking) return { success: false, error: "Réservation introuvable" };
-
-  const data = await prepareBookingData(bookingId);
-  if (!data) return { success: false, error: "Données de réservation invalides" };
-
-  const proEmail = booking.venue.email || booking.venue.owner.email;
-  if (!proEmail) return { success: false, error: "E-mail professionnel introuvable" };
-
-  const { subject, html } = renderProNewBookingEmail(data);
-
-  if (!isResendConfigured()) {
-    console.log(`[SIMULATION RESEND] Envoi e-mail alerte pro à ${proEmail} (${subject})`);
-    return { success: true, id: `mock_pro_email_${Date.now()}`, isMock: true };
-  }
-
-  const result = await resend.emails.send({
-    from: DEFAULT_FROM,
-    to: proEmail,
-    subject,
-    html,
-  });
-
-  return { success: true, id: result.data?.id, isMock: false };
+  const data = await loadBookingEmailData(bookingId);
+  if (!venue || !data) return { success: false, error: "Réservation introuvable" };
+  const proEmail = venue.venue.email || venue.venue.owner.email;
+  return sendEmail(proEmail, renderProNewBookingEmail(data), "pro_new_booking");
 }
 
-export async function sendBookingReminderEmail(bookingId: string) {
-  const data = await prepareBookingData(bookingId);
-  if (!data || !data.clientEmail) {
-    return { success: false, error: "Réservation ou e-mail client introuvable" };
-  }
-
-  const { subject, html } = renderBookingReminderEmail(data);
-
-  if (!isResendConfigured()) {
-    console.log(`[SIMULATION RESEND] Envoi e-mail rappel à ${data.clientEmail} (${subject})`);
-    return { success: true, id: `mock_reminder_${Date.now()}`, isMock: true };
-  }
-
-  const result = await resend.emails.send({
-    from: DEFAULT_FROM,
-    to: data.clientEmail,
-    subject,
-    html,
-  });
-
-  return { success: true, id: result.data?.id, isMock: false };
+/** Confirmation client + alerte pro, en parallèle. */
+export async function sendNewBookingEmails(bookingId: string) {
+  const [client, pro] = await Promise.all([
+    sendBookingConfirmationEmail(bookingId),
+    sendProNewBookingNotificationEmail(bookingId),
+  ]);
+  return { client, pro };
 }
 
-export async function sendBookingCancellationEmail(bookingId: string, reason?: string) {
+export async function sendBookingReminderEmail(bookingId: string): Promise<EmailResult> {
+  const data = await loadBookingEmailData(bookingId);
+  if (!data) return { success: false, error: "Réservation introuvable" };
+  return sendEmail(data.clientEmail, renderBookingReminderEmail(data), "booking_reminder");
+}
+
+export async function sendBookingCancellationEmail(bookingId: string, reason?: string): Promise<EmailResult> {
   const booking = await db.booking.findUnique({
     where: { id: bookingId },
     include: { venue: true, customer: true },
   });
-
   if (!booking) return { success: false, error: "Réservation introuvable" };
 
-  const email = booking.clientEmail || booking.customer?.email;
-  if (!email) return { success: false, error: "E-mail client manquant" };
-
   const clientName = booking.customer
-    ? `${booking.customer.firstName} ${booking.customer.lastName}`.trim()
+    ? `${booking.customer.firstName} ${booking.customer.lastName}`.trim() || booking.clientName
     : booking.clientName;
 
-  const { subject, html } = renderBookingCancellationEmail(
-    clientName,
-    booking.venue.name,
-    booking.reference,
-    reason
+  return sendEmail(
+    booking.clientEmail || booking.customer?.email,
+    renderBookingCancellationEmail({
+      clientName,
+      venueName: booking.venue.name,
+      reference: booking.reference,
+      reason,
+      hadOnlinePayment: booking.paymentStatus === PaymentStatus.SUCCEEDED || booking.paymentStatus === PaymentStatus.REFUNDED,
+    }),
+    "booking_cancellation"
   );
-
-  if (!isResendConfigured()) {
-    console.log(`[SIMULATION RESEND] Envoi e-mail annulation à ${email} (${subject})`);
-    return { success: true, id: `mock_cancel_${Date.now()}`, isMock: true };
-  }
-
-  const result = await resend.emails.send({
-    from: DEFAULT_FROM,
-    to: email,
-    subject,
-    html,
-  });
-
-  return { success: true, id: result.data?.id, isMock: false };
 }
 
-export async function sendReceiptEmail(saleTicketId: string, clientEmail?: string) {
+const PAYMENT_LABELS: Record<string, string> = {
+  CARD_ONLINE: "Carte bancaire en ligne",
+  CARD_TERMINAL: "Carte bancaire (terminal)",
+  CASH: "Espèces",
+  MIXED: "Paiement combiné",
+};
+
+export async function sendReceiptEmail(saleTicketId: string, clientEmail?: string): Promise<EmailResult> {
   const ticket = await db.saleTicket.findUnique({
     where: { id: saleTicketId },
     include: {
       venue: true,
-      booking: {
-        include: {
-          items: {
-            include: { service: true },
-          },
-          customer: true,
-        },
-      },
+      booking: { include: { items: { include: { service: true } }, customer: true } },
     },
   });
-
   if (!ticket) return { success: false, error: "Ticket de caisse introuvable" };
 
   const email = clientEmail || ticket.booking?.clientEmail || ticket.booking?.customer?.email;
-  if (!email) return { success: false, error: "E-mail client manquant pour ce ticket" };
-
-  const paymentLabels: Record<string, string> = {
-    CARD_ONLINE: "Carte Bancaire en ligne",
-    CARD_TERMINAL: "Carte Bancaire (Terminal TPE)",
-    CASH: "Espèces",
-    MIXED: "Paiement Combiné",
-  };
-
   const lines = ticket.booking?.items.length
-    ? ticket.booking.items.map((it) => ({
-        description: it.service.name,
-        quantity: 1,
-        priceEuros: Math.round(it.priceCents / 100),
-      }))
-    : [
-        {
-          description: "Prestations & Soins Prestalinea",
-          quantity: 1,
-          priceEuros: Math.round(ticket.totalTtcCents / 100),
-        },
-      ];
+    ? ticket.booking.items.map((it) => ({ description: it.service.name, quantity: 1, priceCents: it.priceCents }))
+    : [{ description: "Prestations", quantity: 1, priceCents: ticket.totalTtcCents }];
 
-  const { subject, html } = renderReceiptEmail({
-    clientName: ticket.clientName,
-    venueName: ticket.venue.name,
-    venueAddress: ticket.venue.address,
-    venueCity: ticket.venue.city,
-    ticketNumber: ticket.ticketNumber,
-    date: formatDateFr(ticket.createdAt),
-    lines,
-    totalTtcEuros: Math.round(ticket.totalTtcCents / 100),
-    vatAmountEuros: Math.round(ticket.vatAmountCents / 100),
-    paymentMethodText: paymentLabels[ticket.paymentMethod] || "Carte Bancaire",
-  });
-
-  if (!isResendConfigured()) {
-    console.log(`[SIMULATION RESEND] Envoi ticket caisse à ${email} (${subject})`);
-    return { success: true, id: `mock_receipt_${Date.now()}`, isMock: true };
-  }
-
-  const result = await resend.emails.send({
-    from: DEFAULT_FROM,
-    to: email,
-    subject,
-    html,
-  });
-
-  return { success: true, id: result.data?.id, isMock: false };
+  return sendEmail(
+    email,
+    renderReceiptEmail({
+      clientName: ticket.clientName,
+      venueName: ticket.venue.name,
+      venueAddress: ticket.venue.address,
+      venueCity: ticket.venue.city,
+      ticketNumber: ticket.ticketNumber,
+      date: formatInZone(ticket.createdAt, ticket.venue.timezone).day,
+      lines,
+      totalTtcCents: ticket.totalTtcCents,
+      vatAmountCents: ticket.vatAmountCents,
+      paymentMethodText: PAYMENT_LABELS[ticket.paymentMethod] || "Carte bancaire",
+    }),
+    "receipt"
+  );
 }
