@@ -15,7 +15,9 @@ async function main() {
 
   // 1. Nettoyage ordonné des données existantes (pour idempotence du seed)
   await prisma.review.deleteMany();
+  await prisma.saleTicketLine.deleteMany();
   await prisma.saleTicket.deleteMany();
+  await prisma.product.deleteMany();
   await prisma.dailyClosing.deleteMany();
   await prisma.holdingLock.deleteMany();
   await prisma.bookingItem.deleteMany();
@@ -650,6 +652,11 @@ async function main() {
         venueId: venue.id,
         userId: explicitUserId || userRecord.id,
         ...restData,
+        // Dernière visite cohérente avec l'historique : plus le client est fidèle, plus elle est récente
+        lastVisitAt:
+          restData.totalVisits > 0
+            ? new Date(Date.now() - Math.max(3, 60 - restData.totalVisits * 5) * 24 * 3600 * 1000)
+            : null,
       },
     });
     createdCustomers.push(created);
@@ -697,14 +704,37 @@ async function main() {
       venueId: venue.id,
       bookingId: booking1.id,
       clientName: "Claire Dumont",
-      totalTtcCents: 9500,
-      subtotalHtCents: 7917,
-      vatAmountCents: 1583,
+      // Total encaissé au salon = prestation - acompte déjà payé en ligne
+      totalTtcCents: 6500,
+      subtotalHtCents: 5417,
+      vatAmountCents: 1083,
       paymentMethod: PaymentMethod.CARD_TERMINAL,
       cardAmountCents: 6500,
       cashAmountCents: 0,
       depositDeductedCents: 3000,
+      lines: {
+        create: {
+          type: "SERVICE",
+          label: "Coloration Végétale Botanique & Brushing",
+          serviceId: srvColoration.id,
+          staffId: staffHelene.id,
+          quantity: 1,
+          unitPriceCents: 9500,
+          vatRateBps: 2000,
+          totalTtcCents: 9500,
+        },
+      },
     },
+  });
+
+  // Produits de revente de l'atelier
+  await prisma.product.createMany({
+    data: [
+      { venueId: venue.id, name: "Huile Botanique Nourrissante 50 ml", brand: "Atelier Botanique", category: "Soin", priceCents: 3200, stock: 12 },
+      { venueId: venue.id, name: "Masque Capillaire Pureté Argile 200 ml", brand: "Atelier Botanique", category: "Soin", priceCents: 2800, stock: 8 },
+      { venueId: venue.id, name: "Cire Végétale Texturisante 75 ml", category: "Coiffage", priceCents: 2200, stock: 2 },
+      { venueId: venue.id, name: "Brume Rafraîchissante Lavande & Sauge", category: "Soin", priceCents: 2600, stock: null },
+    ],
   });
 
   // Réservation 2 : Marc Antoine à 11:30 avec Clément (Coupe)

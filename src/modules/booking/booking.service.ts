@@ -212,7 +212,7 @@ export async function createBookingTransaction(input: CreateBookingInput) {
           lastName,
           email: normalizedEmail,
           phone: normalizedPhone,
-          totalVisits: 1,
+          totalVisits: 0, // Comptée à l'encaissement
           totalSpentCents: 0,
         },
       });
@@ -220,7 +220,6 @@ export async function createBookingTransaction(input: CreateBookingInput) {
       await tx.customerCRM.update({
         where: { id: customer.id },
         data: {
-          totalVisits: { increment: 1 },
           userId: userId || customer.userId,
         },
       });

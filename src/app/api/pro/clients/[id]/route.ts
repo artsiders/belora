@@ -41,7 +41,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
 
     const client = await updateClientCRM(id, {
       ...parseResult.data,
-      venueId: parseResult.data.venueId || venueContext.venueId,
+      venueId: venueContext.venueId,
     });
 
     return NextResponse.json({ client }, { status: 200 });

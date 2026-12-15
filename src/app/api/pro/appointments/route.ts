@@ -51,7 +51,7 @@ export async function POST(request: Request) {
 
     const appointment = await createManualProAppointment({
       ...parseResult.data,
-      venueId: parseResult.data.venueId || venueContext.venueId,
+      venueId: venueContext.venueId,
     });
 
     return NextResponse.json({ appointment }, { status: 201 });

@@ -1,4 +1,5 @@
-import { NextResponse, after } from "next/server";
+import { NextResponse } from "next/server";
+import { runAfterResponse } from "@/lib/after-response";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { Role, VenueStatus } from "@prisma/client";
@@ -176,7 +177,7 @@ export async function POST(req: Request) {
     });
 
     // Bienvenue + lien de confirmation de l'adresse, envoyé après la réponse.
-    after(() => sendEmailVerification(newPro.user.id));
+    runAfterResponse(() => sendEmailVerification(newPro.user.id));
 
     return NextResponse.json(
       {

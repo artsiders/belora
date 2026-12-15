@@ -19,7 +19,7 @@ export async function POST(request: Request) {
 
     const result = await clockInStaffMember({
       ...parseResult.data,
-      venueId: parseResult.data.venueId || venueContext.venueId,
+      venueId: venueContext.venueId,
     });
 
     return NextResponse.json(result);

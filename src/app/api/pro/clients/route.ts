@@ -43,7 +43,7 @@ export async function POST(request: Request) {
 
     const client = await createClientCRM({
       ...parseResult.data,
-      venueId: parseResult.data.venueId || venueContext.venueId,
+      venueId: venueContext.venueId,
     });
 
     return NextResponse.json({ client }, { status: 201 });

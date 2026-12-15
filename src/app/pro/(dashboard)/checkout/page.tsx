@@ -5,7 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AlertCircle, RefreshCw } from "lucide-react";
-import { apiClient } from "@/lib/api-client";
+import { apiClient, type ApiErrorResponse } from "@/lib/api-client";
+import type { ProProduct } from "@/modules/pro/products.service";
 import { CheckoutTerminal } from "@/components/pro-dashboard/checkout/checkout-terminal";
 import { DailyClosingModal } from "@/components/pro-dashboard/checkout/daily-closing-modal";
 import {
@@ -36,6 +37,14 @@ function CheckoutContent() {
       return Array.isArray(res.data?.services) ? res.data.services : [];
     },
     staleTime: 300_000,
+  });
+
+  // 1 bis. Produits en vente
+  const { data: products = [], isLoading: isProductsLoading } = useQuery<ProProduct[]>({
+    queryKey: ["pro", "products", "active"],
+    queryFn: async () =>
+      (await apiClient.get<{ products: ProProduct[] }>("/pro/products", { params: { active: 1 } })).data.products,
+    staleTime: 30_000,
   });
 
   // 2. Requête Collaborateurs du salon
@@ -130,7 +139,7 @@ function CheckoutContent() {
 
   // Mutation création ticket de vente
   const createTicketMutation = useMutation({
-    mutationFn: async (payload: any) => {
+    mutationFn: async (payload: Parameters<NonNullable<React.ComponentProps<typeof CheckoutTerminal>["onValidateCheckoutAction"]>>[0]) => {
       const res = await apiClient.post<{ ticket: ProSaleTicket }>(
         "/pro/checkout/tickets",
         payload
@@ -141,11 +150,11 @@ function CheckoutContent() {
       queryClient.invalidateQueries({ queryKey: ["pro", "checkout"] });
       queryClient.invalidateQueries({ queryKey: ["pro", "appointments"] });
       queryClient.invalidateQueries({ queryKey: ["pro", "clients"] });
+      queryClient.invalidateQueries({ queryKey: ["pro", "products"] });
       toast.success(`Ticket #${newTicket.id} enregistré avec succès`);
     },
-    onError: (err: any) => {
-      const msg = err.response?.data?.error || err.message || "Erreur lors de l'encaissement.";
-      toast.error(msg);
+    onError: (err: ApiErrorResponse) => {
+      toast.error(err.error || "Erreur lors de l'encaissement.");
     },
   });
 
@@ -161,9 +170,8 @@ function CheckoutContent() {
       queryClient.invalidateQueries({ queryKey: ["pro", "checkout", "daily-summary"] });
       toast.success("Clôture journalière Z enregistrée");
     },
-    onError: (err: any) => {
-      const msg = err.response?.data?.error || err.message || "Erreur lors de la clôture de caisse.";
-      toast.error(msg);
+    onError: (err: ApiErrorResponse) => {
+      toast.error(err.error || "Erreur lors de la clôture de caisse.");
     },
   });
 
@@ -205,11 +213,17 @@ function CheckoutContent() {
     );
   }
 
+  // Tant que les données ne sont pas là, on n'affiche pas de faux « 0 prestation »
+  if (isServicesLoading || isStaffLoading || isClientsLoading || isAppointmentsLoading || isProductsLoading || isSummaryLoading) {
+    return <CheckoutSkeleton />;
+  }
+
   return (
     <div className="flex-1 flex min-h-0 overflow-hidden">
       {/* Terminal de Vente & Caisse POS avec Sidebar unifiée */}
       <CheckoutTerminal
         services={services}
+        products={products}
         staffList={staffList}
         clients={clients}
         appointments={displayAppointments}
@@ -242,15 +256,29 @@ function CheckoutContent() {
   );
 }
 
+function CheckoutSkeleton() {
+  return (
+    <div className="flex-1 flex gap-4 p-4 min-h-0" aria-busy="true" aria-label="Chargement de la caisse">
+      <div className="hidden lg:block w-64 rounded-xl bg-white border border-neutral-200/90 p-4 space-y-3">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="h-12 rounded-lg bg-neutral-100 animate-pulse" />
+        ))}
+      </div>
+      <div className="flex-1 rounded-xl bg-white border border-neutral-200/90 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 content-start">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="h-24 rounded-lg bg-neutral-100 animate-pulse" />
+        ))}
+      </div>
+      <div className="hidden lg:block w-80 xl:w-96 rounded-xl bg-white border border-neutral-200/90 p-4">
+        <div className="h-full rounded-lg bg-neutral-100 animate-pulse" />
+      </div>
+    </div>
+  );
+}
+
 export default function CheckoutPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex-1 flex items-center justify-center p-12 text-sm text-neutral-500">
-          Chargement de la caisse...
-        </div>
-      }
-    >
+    <Suspense fallback={<CheckoutSkeleton />}>
       <CheckoutContent />
     </Suspense>
   );

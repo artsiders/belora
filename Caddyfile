@@ -3,17 +3,17 @@
 # =============================================================================
 
 {
-    email admin@belora.com
+    email admin@prestalinea.com
     admin off
 }
 
 # Redirection www vers apex (ou inversement selon configuration)
-www.belora.com {
-    redir https://belora.com{uri} permanent
+www.prestalinea.com {
+    redir https://prestalinea.com{uri} permanent
 }
 
 # Domaine Principal Belora
-belora.com {
+prestalinea.com {
     # Encodage zstd et gzip
     encode zstd gzip
 

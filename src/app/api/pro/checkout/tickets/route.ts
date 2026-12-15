@@ -20,7 +20,7 @@ export async function POST(request: Request) {
 
     const ticket = await createSaleTicketTransaction({
       ...parseResult.data,
-      venueId: parseResult.data.venueId || venueContext.venueId,
+      venueId: venueContext.venueId,
     });
 
     return NextResponse.json({ ticket }, { status: 201 });

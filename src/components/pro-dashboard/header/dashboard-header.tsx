@@ -89,7 +89,7 @@ export function DashboardHeader() {
       active: pathname.startsWith("/pro/clients"),
     },
     {
-      label: "Admin",
+      label: "Réglages",
       href: "/pro/settings/services",
       icon: Settings,
       active: pathname.startsWith("/pro/settings"),

@@ -25,6 +25,7 @@ import {
 } from "@/lib/data/pro-mock-data";
 import { FormSelect } from "@/components/pro-dashboard/ui/form-controls";
 import { CheckoutSidebar } from "@/components/pro-dashboard/checkout/checkout-sidebar";
+import type { ProProduct } from "@/modules/pro/products.service";
 
 export interface CartItem {
   id: string;
@@ -33,37 +34,14 @@ export interface CartItem {
   price: number;
   quantity: number;
   staffId: string;
+  serviceId?: string;
+  productId?: string;
 }
 
-const RETAIL_PRODUCTS = [
-  {
-    id: "prd-1",
-    name: "Huile Botanique Nourrissante 50ml",
-    price: 32,
-    category: "Soin",
-  },
-  {
-    id: "prd-2",
-    name: "Masque Capillaire Pureté Argile 200ml",
-    price: 28,
-    category: "Soin",
-  },
-  {
-    id: "prd-3",
-    name: "Cire Végétale Texturisante 75ml",
-    price: 22,
-    category: "Coiffage",
-  },
-  {
-    id: "prd-4",
-    name: "Brume Rafraîchissante Lavande & Sauge",
-    price: 26,
-    category: "Soin",
-  },
-];
 
 interface CheckoutTerminalProps {
   services: ProService[];
+  products: ProProduct[];
   staffList: ProStaffMember[];
   clients: ProClient[];
   appointments: ProAppointment[];
@@ -77,7 +55,7 @@ interface CheckoutTerminalProps {
     bookingId?: string | null;
     clientId?: string | null;
     clientName: string;
-    items: Array<{ title: string; type: "service" | "product"; price: number; quantity: number; staffId?: string }>;
+    items: Array<{ title: string; type: "service" | "product"; price: number; quantity: number; staffId?: string; serviceId?: string; productId?: string }>;
     depositDeducted: number;
     discountPercent: number;
     paymentMethod: "card" | "cash" | "mixed";
@@ -88,6 +66,7 @@ interface CheckoutTerminalProps {
 
 export function CheckoutTerminal({
   services,
+  products,
   staffList,
   clients,
   appointments,
@@ -127,6 +106,7 @@ export function CheckoutTerminal({
         price: apt.price,
         quantity: 1,
         staffId: apt.staffId,
+        serviceId: apt.serviceId,
       },
     ]);
     setMobileTab("ticket");
@@ -146,6 +126,7 @@ export function CheckoutTerminal({
             price: apt.price,
             quantity: 1,
             staffId: apt.staffId,
+            serviceId: apt.serviceId,
           },
         ];
       }
@@ -192,9 +173,16 @@ export function CheckoutTerminal({
   const subtotalAfterDiscount = Math.max(0, rawSubtotal - discountAmount);
   const totalDue = Math.max(0, subtotalAfterDiscount - depositDeducted);
 
-  const vatRate = 0.2; // 20%
-  const subtotalHt = totalDue / (1 + vatRate);
-  const vatAmount = totalDue - subtotalHt;
+  // TVA estimée par ligne (le serveur recalcule le montant définitif)
+  const vatOf = (ttc: number, bps: number) => ttc - ttc / (1 + bps / 10000);
+  const vatAmount = Math.max(
+    0,
+    cart.reduce((acc, item) => {
+      const bps = item.productId ? products.find((p) => p.id === item.productId)?.vatRateBps ?? 2000 : 2000;
+      return acc + vatOf((item.price * item.quantity * (100 - discountPercent)) / 100, bps);
+    }, 0) - vatOf(Math.min(depositDeducted, subtotalAfterDiscount), 2000)
+  );
+  const subtotalHt = totalDue - vatAmount;
 
   // Monnaie à rendre si paiement espèces
   const cashGivenNum = parseFloat(cashGiven) || 0;
@@ -209,19 +197,28 @@ export function CheckoutTerminal({
   const handleAddItem = (
     title: string,
     type: "service" | "product",
-    price: number
+    price: number,
+    refId: string
   ) => {
-    setCart((prev) => [
-      ...prev,
-      {
-        id: `item-${Date.now()}-${Math.random()}`,
-        title,
-        type,
-        price,
-        quantity: 1,
-        staffId: staffList[0].id,
-      },
-    ]);
+    setCart((prev) => {
+      // Un produit déjà au ticket : on augmente la quantité plutôt que d'ajouter une ligne
+      const existing = type === "product" ? prev.find((i) => i.productId === refId) : undefined;
+      if (existing) {
+        return prev.map((i) => (i === existing ? { ...i, quantity: i.quantity + 1 } : i));
+      }
+      return [
+        ...prev,
+        {
+          id: `item-${Date.now()}-${Math.random()}`,
+          title,
+          type,
+          price,
+          quantity: 1,
+          staffId: staffList[0]?.id ?? "",
+          ...(type === "product" ? { productId: refId } : { serviceId: refId }),
+        },
+      ];
+    });
   };
 
   // Mettre à jour quantité
@@ -274,6 +271,8 @@ export function CheckoutTerminal({
         price: i.price,
         quantity: i.quantity,
         staffId: i.staffId,
+        serviceId: i.serviceId,
+        productId: i.productId,
       })),
       depositDeducted,
       discountPercent,
@@ -526,7 +525,7 @@ export function CheckoutTerminal({
                     : "text-neutral-600 hover:text-neutral-950"
                 }`}
               >
-                Produits de Revente ({RETAIL_PRODUCTS.length})
+                Produits ({products.length})
               </button>
             </div>
 
@@ -554,7 +553,7 @@ export function CheckoutTerminal({
                     key={srv.id}
                     type="button"
                     onClick={() =>
-                      handleAddItem(srv.name, "service", srv.priceEuros)
+                      handleAddItem(srv.name, "service", srv.priceEuros, srv.id)
                     }
                     className="p-3.5 rounded-lg border border-neutral-200/90 hover:border-primary-600/80 bg-white hover:bg-neutral-50/50 text-left transition-all flex flex-col justify-between gap-2 shadow-2xs cursor-pointer group"
                   >
@@ -578,16 +577,29 @@ export function CheckoutTerminal({
                   </button>
                 ))
             ) : (
-              RETAIL_PRODUCTS.filter((p) =>
+              products.length === 0 ? (
+                <div className="sm:col-span-2 py-10 text-center text-sm text-neutral-500">
+                  <ShoppingBag className="w-6 h-6 mx-auto text-neutral-300 mb-2" />
+                  <p>Aucun produit en vente pour le moment.</p>
+                  <a href="/pro/settings/products" className="text-primary-700 font-semibold underline underline-offset-2">
+                    Ajouter mes produits
+                  </a>
+                </div>
+              ) : (
+              products.filter((p) =>
                 p.name.toLowerCase().includes(searchCatalog.toLowerCase())
-              ).map((prd) => (
+              ).map((prd) => {
+                const inCart = cart.find((i) => i.productId === prd.id)?.quantity ?? 0;
+                const soldOut = prd.stock !== null && prd.stock - inCart <= 0;
+                return (
                 <button
                   key={prd.id}
                   type="button"
+                  disabled={soldOut}
                   onClick={() =>
-                    handleAddItem(prd.name, "product", prd.price)
+                    handleAddItem(prd.name, "product", prd.priceCents / 100, prd.id)
                   }
-                  className="p-3.5 rounded-lg border border-neutral-200/90 hover:border-primary-600/80 bg-white hover:bg-neutral-50/50 text-left transition-all flex flex-col justify-between gap-2 shadow-2xs cursor-pointer group"
+                  className="p-3.5 rounded-lg border border-neutral-200/90 hover:border-primary-600/80 bg-white hover:bg-neutral-50/50 text-left transition-all flex flex-col justify-between gap-2 shadow-2xs cursor-pointer group disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-neutral-200/90"
                 >
                   <div className="flex items-start gap-2">
                     <ShoppingBag className="w-4 h-4 text-neutral-400 mt-0.5 shrink-0" />
@@ -596,21 +608,27 @@ export function CheckoutTerminal({
                         {prd.name}
                       </h4>
                       <p className="text-sm text-neutral-500">
-                        {prd.category}
+                        {[prd.brand, prd.category].filter(Boolean).join(" · ")}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center justify-between pt-1 border-t border-neutral-100">
                     <span className="text-sm font-bold text-neutral-950 tabular-nums">
-                      {prd.price.toFixed(2)} €
+                      {(prd.priceCents / 100).toFixed(2)} €
                     </span>
+                    {prd.stock !== null && (
+                      <span className={`text-xs tabular-nums ${prd.isLowStock ? "text-amber-700 font-semibold" : "text-neutral-500"}`}>
+                        {soldOut ? "Rupture" : `${prd.stock - inCart} en stock`}
+                      </span>
+                    )}
                     <span className="text-xs font-semibold text-primary-700 flex items-center gap-1">
                       <Plus className="w-3.5 h-3.5" />
                       <span>Ajouter</span>
                     </span>
                   </div>
                 </button>
-              ))
+                );
+              }))
             )}
           </div>
         </div>
@@ -781,7 +799,7 @@ export function CheckoutTerminal({
                 Reste à régler au salon
               </span>
               <span className="text-xs text-neutral-400 font-medium">
-                dont TVA (20%) : {vatAmount.toFixed(2)} €
+                dont TVA : {vatAmount.toFixed(2)} €
               </span>
             </div>
             <span className="font-extrabold text-2xl sm:text-3xl tabular-nums text-neutral-950">

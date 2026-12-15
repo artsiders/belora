@@ -11,6 +11,7 @@ import {
   MessageSquare,
   HelpCircle,
   BadgeEuro,
+  ShoppingBag,
 } from "lucide-react";
 
 export function SettingsSidebar() {
@@ -19,6 +20,7 @@ export function SettingsSidebar() {
   const isServicesActive = pathname === "/pro/settings/services" || pathname === "/pro/settings";
   const isEstablishmentActive = pathname === "/pro/settings/establishment";
   const isTeamActive = pathname === "/pro/settings/team";
+  const isProductsActive = pathname === "/pro/settings/products";
   const isCashActive = pathname === "/pro/settings/cash-register";
   const isNotificationsActive = pathname === "/pro/settings/notifications";
   const isSubscriptionActive = pathname === "/pro/settings/subscription";
@@ -27,10 +29,10 @@ export function SettingsSidebar() {
     <aside className="w-64 sm:w-72 bg-white border-e border-neutral-200/90 flex flex-col shrink-0 overflow-y-auto custom-scrollbar select-none">
       <div className="p-4 border-b border-neutral-200/80">
         <h2 className="text-sm font-bold text-neutral-950 uppercase tracking-wider">
-          Configuration &bull; Admin
+          Réglages
         </h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          Paramètres opérationnels de l&apos;atelier
+          Votre établissement, votre équipe, votre caisse
         </p>
       </div>
 
@@ -69,6 +71,18 @@ export function SettingsSidebar() {
         >
           <Clock className="w-4 h-4 shrink-0" />
           <span>Gestion Temps de Travail</span>
+        </Link>
+
+        <Link
+          href="/pro/settings/products"
+          className={`flex items-center gap-2.5 p-2.5 rounded-lg transition-all duration-150 ${
+            isProductsActive
+              ? "bg-primary-600 text-white shadow-2xs font-bold"
+              : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100"
+          }`}
+        >
+          <ShoppingBag className="w-4 h-4 shrink-0" />
+          <span>Produits en vente</span>
         </Link>
 
         <Link

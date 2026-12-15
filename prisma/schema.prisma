@@ -236,6 +236,7 @@ model Venue {
   customers         CustomerCRM[]
   bookings          Booking[]
   saleTickets       SaleTicket[]
+  products          Product[]
   dailyClosings     DailyClosing[]
   reviews           Review[]
   subscription      VenueSubscription?
@@ -522,9 +523,59 @@ model SaleTicket {
 
   venue   Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
   booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  lines   SaleTicketLine[]
 
   @@index([venueId, createdAt])
   @@map("sale_tickets")
+}
+
+enum SaleLineType {
+  SERVICE
+  PRODUCT
+}
+
+// Détail d'un ticket : ce qui a été vendu, par qui, à quel prix et quel taux de TVA
+model SaleTicketLine {
+  id             String       @id @default(cuid())
+  ticketId       String
+  type           SaleLineType
+  label          String
+  serviceId      String?
+  productId      String?
+  staffId        String?
+  quantity       Int
+  unitPriceCents Int
+  vatRateBps     Int          // 2000 = 20 %
+  totalTtcCents  Int          // Après remise, avant déduction d'acompte
+
+  ticket  SaleTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  product Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId])
+  @@index([productId])
+  @@map("sale_ticket_lines")
+}
+
+// Produits de revente gérés par chaque établissement
+model Product {
+  id                String   @id @default(cuid())
+  venueId           String
+  name              String
+  brand             String?
+  category          String?
+  priceCents        Int
+  vatRateBps        Int      @default(2000)
+  stock             Int?     // null = stock non suivi
+  lowStockThreshold Int      @default(3)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  venue Venue            @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  lines SaleTicketLine[]
+
+  @@index([venueId, isActive])
+  @@map("products")
 }
 
 model DailyClosing {

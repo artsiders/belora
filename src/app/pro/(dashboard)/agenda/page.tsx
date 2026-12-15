@@ -388,6 +388,16 @@ function AgendaContent() {
       )}
 
       {/* Corps principal : Sidebar de filtres + Grille de planning */}
+      {isStaffLoading || isResourcesLoading ? (
+        <div className="flex-1 flex gap-4 p-4 overflow-hidden" aria-busy="true" aria-label="Chargement de l'agenda">
+          <div className="hidden md:block w-64 space-y-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="h-10 rounded-lg bg-neutral-200/70 animate-pulse" />
+            ))}
+          </div>
+          <div className="flex-1 rounded-xl bg-white border border-neutral-200/90 animate-pulse" />
+        </div>
+      ) : (
       <div className="flex-1 flex overflow-hidden">
         {isSidebarOpen && (
           <AgendaSidebar
@@ -417,6 +427,7 @@ function AgendaContent() {
           onSlotClick={handleSlotClick}
         />
       </div>
+      )}
 
       {/* Modale Détails RDV */}
       <AppointmentModal

@@ -23,6 +23,8 @@ interface ClientsSidebarProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onOpenNewClientModal: () => void;
+  /** Compteurs calculés par le serveur sur tout le fichier (indépendants du segment affiché) */
+  counts?: { all: number; vip: number; regulars: number; new: number; inactive: number };
 }
 
 export function ClientsSidebar({
@@ -32,19 +34,18 @@ export function ClientsSidebar({
   searchQuery,
   onSearchChange,
   onOpenNewClientModal,
+  counts,
 }: ClientsSidebarProps) {
-  // Calculs des compteurs par segment
-  const totalCount = clients.length;
-  const vipCount = clients.filter((c) => c.isVip).length;
-  const regularsCount = clients.filter((c) => c.totalVisits >= 4).length;
-  const newCount = clients.filter((c) => c.totalVisits <= 1).length;
-  const inactiveCount = clients.filter(
-    (c) => c.lastVisit.includes("2025") || c.totalVisits === 0
-  ).length;
+  // Compteurs par segment (serveur), avec repli local
+  const totalCount = counts?.all ?? clients.length;
+  const vipCount = counts?.vip ?? clients.filter((c) => c.isVip).length;
+  const regularsCount = counts?.regulars ?? clients.filter((c) => c.totalVisits >= 4).length;
+  const newCount = counts?.new ?? clients.filter((c) => c.totalVisits <= 1).length;
+  const inactiveCount = counts?.inactive ?? clients.filter((c) => c.totalVisits === 0).length;
 
   // Métriques financières globales
   const totalRevenue = clients.reduce((acc, c) => acc + c.totalSpent, 0);
-  const avgSpendPerClient = totalCount > 0 ? totalRevenue / totalCount : 0;
+  const avgSpendPerClient = clients.length > 0 ? totalRevenue / clients.length : 0;
   const retentionRate =
     totalCount > 0 ? Math.round((regularsCount / totalCount) * 100) : 0;
 

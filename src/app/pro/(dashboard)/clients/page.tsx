@@ -16,6 +16,19 @@ import {
 } from "@/components/pro-dashboard/clients/clients-sidebar";
 import { ProClient, ProAppointment } from "@/lib/data/pro-mock-data";
 
+
+/** « 2026-12-13 » → « 13 déc. 2026 » ; laisse les libellés (« Jamais venu ») tels quels. */
+function formatFrDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const [y, m, d] = value.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 function ClientsContent() {
   const searchParams = useSearchParams();
   const initialSearch = searchParams.get("search") || "";
@@ -172,7 +185,7 @@ function ClientsContent() {
                 )}
               </div>
               <span className="text-xs text-neutral-500 font-medium">
-                Inscrit le {client.createdAt}
+                Depuis le {formatFrDate(client.createdAt)}
               </span>
             </div>
           </div>
@@ -185,7 +198,7 @@ function ClientsContent() {
       render: (client) => (
         <div className="flex items-center gap-1.5 text-neutral-700 text-sm">
           <Phone className="w-3.5 h-3.5 text-neutral-400" />
-          <span className="tabular-nums font-medium">{client.phone}</span>
+          <span className="tabular-nums font-medium whitespace-nowrap">{client.phone}</span>
         </div>
       ),
     },
@@ -205,7 +218,7 @@ function ClientsContent() {
       sortable: true,
       render: (client) => (
         <span className="text-neutral-600 text-sm tabular-nums font-medium">
-          {client.lastVisit}
+          {formatFrDate(client.lastVisit)}
         </span>
       ),
     },
@@ -303,6 +316,7 @@ function ClientsContent() {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onOpenNewClientModal={() => setIsNewClientModalOpen(true)}
+        counts={clientsResponse?.counts}
       />
 
       {/* Zone Principale de Travail CRM */}
@@ -335,6 +349,13 @@ function ClientsContent() {
 
         {/* Tableau réutilisable DataTable */}
         <div className="flex-1">
+          {isClientsLoading ? (
+            <div className="rounded-xl bg-white border border-neutral-200 p-4 space-y-3" aria-busy="true">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="h-12 rounded-lg bg-neutral-100 animate-pulse" />
+              ))}
+            </div>
+          ) : (
           <DataTable<ProClient>
             data={clients}
             columns={columns}
@@ -348,6 +369,7 @@ function ClientsContent() {
             emptySubMessage="Essayez un autre segment ou créez une nouvelle fiche client."
             pageSize={9}
           />
+          )}
         </div>
       </div>
 

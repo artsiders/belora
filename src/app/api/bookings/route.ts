@@ -1,4 +1,5 @@
-import { NextResponse, after } from "next/server";
+import { NextResponse } from "next/server";
+import { runAfterResponse } from "@/lib/after-response";
 import { BookingStatus } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { createBookingSchema } from "@/lib/validations/booking.schema";
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
     // (Avec paiement, les e-mails partent à la confirmation Stripe, dans le webhook.)
     if (result.booking.status === BookingStatus.CONFIRMED && process.env.NODE_ENV !== "test") {
       const bookingId = result.booking.id;
-      after(() => sendNewBookingEmails(bookingId));
+      runAfterResponse(() => sendNewBookingEmails(bookingId));
     }
 
     return NextResponse.json(result, { status: 201 });

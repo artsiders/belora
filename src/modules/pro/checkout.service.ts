@@ -128,23 +128,63 @@ export async function createSaleTicketTransaction(
     throw new Error("Le panier de caisse ne peut pas être vide.");
   }
 
-  // 1. Calculs financiers en centimes
-  const rawSubtotalCents = items.reduce(
-    (acc, item) => acc + Math.round(item.price * 100) * item.quantity,
-    0
-  );
+  // 1. Prix et TVA des produits lus en base (jamais ceux envoyés par le navigateur)
+  const productIds = [...new Set(items.map((i) => i.productId).filter((id): id is string => Boolean(id)))];
+  const products = productIds.length
+    ? await db.product.findMany({ where: { id: { in: productIds }, venueId } })
+    : [];
+  const productById = new Map(products.map((p) => [p.id, p]));
 
+  const resolvedLines = items.map((item) => {
+    if (item.type === "product") {
+      const product = item.productId ? productById.get(item.productId) : undefined;
+      if (!product || !product.isActive) {
+        throw new Error(`Le produit « ${item.title} » n'est plus disponible.`);
+      }
+      return {
+        type: "PRODUCT" as const,
+        label: product.name,
+        productId: product.id,
+        serviceId: null,
+        staffId: item.staffId || null,
+        quantity: item.quantity,
+        unitPriceCents: product.priceCents,
+        vatRateBps: product.vatRateBps,
+      };
+    }
+    return {
+      type: "SERVICE" as const,
+      label: item.title,
+      productId: null,
+      serviceId: item.serviceId || null,
+      staffId: item.staffId || null,
+      quantity: item.quantity,
+      unitPriceCents: Math.round(item.price * 100),
+      vatRateBps: 2000,
+    };
+  });
+
+  const rawSubtotalCents = resolvedLines.reduce((acc, l) => acc + l.unitPriceCents * l.quantity, 0);
   const discountPercent = Math.min(100, Math.max(0, input.discountPercent || 0));
-  const discountAmountCents = Math.round((rawSubtotalCents * discountPercent) / 100);
-  const subtotalAfterDiscountCents = Math.max(0, rawSubtotalCents - discountAmountCents);
+  const lines = resolvedLines.map((l) => ({
+    ...l,
+    totalTtcCents: Math.round((l.unitPriceCents * l.quantity * (100 - discountPercent)) / 100),
+  }));
+  const subtotalAfterDiscountCents = lines.reduce((acc, l) => acc + l.totalTtcCents, 0);
 
-  const depositDeductedCents = Math.round((input.depositDeducted || 0) * 100);
-  const totalTtcCents = Math.max(0, subtotalAfterDiscountCents - depositDeductedCents);
+  const depositDeductedCents = Math.min(
+    Math.round((input.depositDeducted || 0) * 100),
+    subtotalAfterDiscountCents
+  );
+  const totalTtcCents = subtotalAfterDiscountCents - depositDeductedCents;
 
-  // TVA 20%
-  const vatRate = 0.2;
-  const subtotalHtCents = Math.round(totalTtcCents / (1 + vatRate));
-  const vatAmountCents = totalTtcCents - subtotalHtCents;
+  // TVA par ligne selon son taux ; l'acompte (prestation, 20 %) a déjà été facturé en ligne
+  const vatOf = (ttc: number, bps: number) => ttc - Math.round(ttc / (1 + bps / 10000));
+  const vatAmountCents = Math.max(
+    0,
+    lines.reduce((acc, l) => acc + vatOf(l.totalTtcCents, l.vatRateBps), 0) - vatOf(depositDeductedCents, 2000)
+  );
+  const subtotalHtCents = totalTtcCents - vatAmountCents;
 
   // Ventilation des montants réglés
   let cardAmountCents = 0;
@@ -171,17 +211,38 @@ export async function createSaleTicketTransaction(
 
   // 2. Numérotation séquentielle certifiée
   const currentYear = new Date().getFullYear();
-  const ticketCount = await db.saleTicket.count({ where: { venueId } });
-  const ticketNumber = `#TC-${currentYear}-${String(ticketCount + 1).padStart(4, "0")}`;
-
   const prismaPaymentMethod = mapPaymentMethodToPrisma(paymentMethod);
 
   // 3. Exécution transactionnelle
   const ticket = await db.$transaction(async (tx) => {
-    // A. Création du ticket de vente
+    // Verrou par établissement : deux encaissements simultanés n'obtiennent pas le même numéro
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${venueId}))`;
+    const ticketCount = await tx.saleTicket.count({ where: { venueId } });
+    const ticketNumber = `TC-${currentYear}-${venueId.slice(-4).toUpperCase()}-${String(ticketCount + 1).padStart(4, "0")}`;
+
+    if (input.bookingId) {
+      const alreadyPaid = await tx.saleTicket.count({ where: { bookingId: input.bookingId, venueId } });
+      if (alreadyPaid > 0) throw new Error("Ce rendez-vous a déjà été encaissé.");
+    }
+
+    // Stock : on refuse de vendre plus que ce qui reste en rayon
+    for (const line of lines) {
+      if (!line.productId) continue;
+      const updated = await tx.product.updateMany({
+        where: { id: line.productId, OR: [{ stock: null }, { stock: { gte: line.quantity } }] },
+        data: { stock: { decrement: line.quantity } },
+      });
+      if (updated.count === 0) {
+        throw new Error(`Stock insuffisant pour « ${line.label} ».`);
+      }
+    }
+    // Le décrément sur un stock non suivi (null) reste null : rien à corriger.
+
+    // A. Création du ticket de vente et de son détail
     const createdTicket = await tx.saleTicket.create({
       data: {
         ticketNumber,
+        lines: { create: lines },
         venueId,
         bookingId: input.bookingId || null,
         clientName: input.clientName,
@@ -197,18 +258,23 @@ export async function createSaleTicketTransaction(
 
     // B. Si lié à un RDV existant : passer son statut à COMPLETED
     if (input.bookingId) {
-      await tx.booking.update({
-        where: { id: input.bookingId },
+      const { count } = await tx.booking.updateMany({
+        where: { id: input.bookingId, venueId },
         data: {
           status: BookingStatus.COMPLETED,
           paymentStatus: PaymentStatus.SUCCEEDED,
           remainingCents: 0,
         },
       });
+      if (count === 0) throw new Error("Rendez-vous introuvable pour cet établissement.");
     }
 
-    // C. Si client CRM identifié : mettre à jour son CA cumulé et sa dernière visite
-    const targetClientId = input.clientId;
+    // C. Client identifié : CA cumulé, et une visite si au moins une prestation a été réalisée
+    const booking = input.bookingId
+      ? await tx.booking.findFirst({ where: { id: input.bookingId, venueId }, select: { customerId: true } })
+      : null;
+    const targetClientId = input.clientId || booking?.customerId || null;
+    const isVisit = lines.some((l) => l.type === "SERVICE");
     if (targetClientId) {
       const existingClient = await tx.customerCRM.findFirst({
         where: { id: targetClientId, venueId },
@@ -218,7 +284,7 @@ export async function createSaleTicketTransaction(
           where: { id: existingClient.id },
           data: {
             totalSpentCents: { increment: totalTtcCents + depositDeductedCents },
-            lastVisitAt: new Date(),
+            ...(isVisit ? { totalVisits: { increment: 1 }, lastVisitAt: new Date() } : {}),
           },
         });
       }
@@ -242,11 +308,11 @@ export async function createSaleTicketTransaction(
     clientName: ticket.clientName,
     staffId: items[0]?.staffId || "",
     staffName: "Artisan Prestalinea",
-    items: items.map((i) => ({
-      title: i.title,
-      type: i.type,
-      price: i.price,
-      quantity: i.quantity,
+    items: lines.map((l) => ({
+      title: l.label,
+      type: l.type === "PRODUCT" ? "product" : "service",
+      price: l.unitPriceCents / 100,
+      quantity: l.quantity,
     })),
     depositDeducted: ticket.depositDeductedCents / 100,
     subtotalHt: ticket.subtotalHtCents / 100,
@@ -276,6 +342,7 @@ export async function getDailySummary(venueId: string, dateStr?: string) {
       },
     },
     orderBy: { createdAt: "desc" },
+    include: { lines: true },
   });
 
   // Recherche d'une clôture journalière Z existante
@@ -296,6 +363,10 @@ export async function getDailySummary(venueId: string, dateStr?: string) {
   const totalDepositsCents = tickets.reduce((acc, t) => acc + t.depositDeductedCents, 0);
   const totalCardCents = tickets.reduce((acc, t) => acc + t.cardAmountCents, 0);
   const totalCashCents = tickets.reduce((acc, t) => acc + t.cashAmountCents, 0);
+  const productSalesCents = tickets.reduce(
+    (acc, t) => acc + t.lines.filter((l) => l.type === "PRODUCT").reduce((a, l) => a + l.totalTtcCents, 0),
+    0
+  );
 
   const mappedTickets: ProSaleTicket[] = tickets.map((t) => {
     const { date, time } = formatUtcToLocalParts(t.createdAt);
@@ -307,7 +378,12 @@ export async function getDailySummary(venueId: string, dateStr?: string) {
       clientName: t.clientName,
       staffId: "",
       staffName: "Artisan Prestalinea",
-      items: [],
+      items: t.lines.map((l) => ({
+        title: l.label,
+        type: l.type === "PRODUCT" ? ("product" as const) : ("service" as const),
+        price: l.unitPriceCents / 100,
+        quantity: l.quantity,
+      })),
       depositDeducted: t.depositDeductedCents / 100,
       subtotalHt: t.subtotalHtCents / 100,
       vatAmount: t.vatAmountCents / 100,
@@ -342,6 +418,7 @@ export async function getDailySummary(venueId: string, dateStr?: string) {
       totalCard: totalCardCents / 100,
       totalCash: totalCashCents / 100,
       ticketsCount: tickets.length,
+      productSales: productSalesCents / 100,
     },
     tickets: mappedTickets,
   };

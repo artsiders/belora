@@ -223,18 +223,16 @@ describe("Sprint 12 - Panneau Super-Admin Prestalinea Plateforme (/admin)", () =
     expect(body.venue.name).toBe("Salon Test Assisté Prestalinea");
     expect(body.venue.status).toBe(VenueStatus.PENDING_VALIDATION);
     expect(body.owner.email).toBe("assisted.pro.test@prestalinea.com");
-    expect(body.invitationToken).toBeDefined();
-    expect(body.invitationUrl).toContain(body.venue.id);
-    expect(body.invitationUrl).toContain(body.invitationToken);
+    // Le gérant reçoit un lien d'activation pour choisir son mot de passe
+    expect(body.invitationUrl).toContain("/reset-password?token=");
+    expect(typeof body.invitationEmailSent).toBe("boolean");
 
     testAssistedVenueId = body.venue.id;
 
-    // Vérification que le token est bien enregistré dans VerificationToken
-    const tokenRecord = await db.verificationToken.findFirst({
-      where: { identifier: `assisted_venue:${body.venue.id}` },
+    const invitation = await db.authToken.findFirst({
+      where: { user: { email: "assisted.pro.test@prestalinea.com" }, type: "PRO_INVITATION", usedAt: null },
     });
-    expect(tokenRecord).toBeDefined();
-    expect(tokenRecord?.token).toBe(body.invitationToken);
+    expect(invitation).not.toBeNull();
 
     // Vérification que les horaires par défaut ont été créés
     const openingHours = await db.venueOpeningHour.findMany({

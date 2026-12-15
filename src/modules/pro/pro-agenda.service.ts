@@ -319,18 +319,9 @@ export async function createManualProAppointment(
         lastName,
         phone: input.clientPhone,
         email: input.clientEmail || null,
-        totalVisits: 1,
-        totalSpentCents: priceCents,
-        lastVisitAt: startUtc,
-      },
-    });
-  } else {
-    await db.customerCRM.update({
-      where: { id: customer.id },
-      data: {
-        totalVisits: { increment: 1 },
-        totalSpentCents: { increment: priceCents },
-        lastVisitAt: startUtc,
+        // Visites, dépenses et dernière visite sont comptées à l'encaissement, pas à la réservation
+        totalVisits: 0,
+        totalSpentCents: 0,
       },
     });
   }

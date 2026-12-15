@@ -16,8 +16,8 @@ describe("Sprint 6 - Tâche Automatisée de Rappels (Worker Cron)", () => {
       throw new Error("Salon atelier-botanique-paris introuvable");
     }
 
-    // Création d'une réservation prévue dans 26 heures (dans la fenêtre 20-48h)
-    const startTime = new Date(Date.now() + 26 * 60 * 60 * 1000);
+    // Réservation prévue dans 20 heures (fenêtre de rappel : 3 à 24 h)
+    const startTime = new Date(Date.now() + 20 * 60 * 60 * 1000);
     const endTime = new Date(startTime.getTime() + 60 * 60 * 1000);
 
     const booking = await db.booking.create({

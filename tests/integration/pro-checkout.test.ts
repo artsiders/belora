@@ -12,6 +12,7 @@ describe("Sprint 8 - Espace Pro : Caisse Enregistreuse POS & Clôture Fiscale Z"
   let testCustomerId: string;
   let staffId: string;
   let serviceId: string;
+  let productId: string;
 
   const testEmail = "pos-test@prestalinea.com";
   const testPhone = "06 88 99 11 22";
@@ -21,6 +22,7 @@ describe("Sprint 8 - Espace Pro : Caisse Enregistreuse POS & Clôture Fiscale Z"
     await db.saleTicket.deleteMany({
       where: { clientName: "Juliette POS Test" },
     });
+    await db.product.deleteMany({ where: { name: "Huile Botanique POS Test" } });
     // Supprimer les fermetures journalières de test
     await db.dailyClosing.deleteMany({
       where: { venueId },
@@ -52,6 +54,11 @@ describe("Sprint 8 - Espace Pro : Caisse Enregistreuse POS & Clôture Fiscale Z"
     serviceId = venue!.services[0].id;
 
     await cleanupTestData();
+    productId = (
+      await db.product.create({
+        data: { venueId, name: "Huile Botanique POS Test", priceCents: 3000, stock: 5 },
+      })
+    ).id;
 
     // 1. Créer un client CRM
     const customer = await db.customerCRM.create({
@@ -136,7 +143,8 @@ describe("Sprint 8 - Espace Pro : Caisse Enregistreuse POS & Clôture Fiscale Z"
         {
           title: "Huile Botanique 50ml",
           type: "product",
-          price: 30,
+          productId,
+          price: 1, // Ignoré : le prix d'un produit est toujours lu en base (30 €)
           quantity: 1,
           staffId,
         },
@@ -147,7 +155,7 @@ describe("Sprint 8 - Espace Pro : Caisse Enregistreuse POS & Clôture Fiscale Z"
 
     const req = new Request("http://localhost:3000/api/pro/checkout/tickets", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-venue-id": venueId },
       body: JSON.stringify(payload),
     });
 
@@ -156,11 +164,28 @@ describe("Sprint 8 - Espace Pro : Caisse Enregistreuse POS & Clôture Fiscale Z"
 
     const data = await res.json();
     expect(data.ticket).toBeDefined();
-    expect(data.ticket.id).toMatch(/^#TC-2026-\d{4}$/); // Format séquentiel inaltérable
+    expect(data.ticket.id).toMatch(/^TC-\d{4}-[A-Z0-9]{4}-\d{4}$/); // Numérotation séquentielle par établissement
     expect(data.ticket.totalTtc).toBe(90); // 115 - 25 = 90 €
     expect(data.ticket.depositDeducted).toBe(25);
     expect(data.ticket.vatAmount).toBeCloseTo(15, 0); // TVA 20% sur 90€ = 15€
     expect(data.ticket.subtotalHt).toBeCloseTo(75, 0); // 90 - 15 = 75€ HT
+
+    // Détail du ticket et stock du produit
+    const lines = await db.saleTicketLine.findMany({ where: { ticket: { ticketNumber: data.ticket.id } } });
+    expect(lines.map((l) => [l.type, l.unitPriceCents])).toEqual(
+      expect.arrayContaining([["SERVICE", 8500], ["PRODUCT", 3000]])
+    );
+    expect((await db.product.findUniqueOrThrow({ where: { id: productId } })).stock).toBe(4);
+
+    // Un même rendez-vous ne peut pas être encaissé deux fois
+    const replay = await createTicketRoute(
+      new Request("http://localhost:3000/api/pro/checkout/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-venue-id": venueId },
+        body: JSON.stringify(payload),
+      })
+    );
+    expect(replay.status).toBe(400);
 
     // Vérification en base : réservation passée à COMPLETED
     const updatedBooking = await db.booking.findUnique({
@@ -199,7 +224,7 @@ describe("Sprint 8 - Espace Pro : Caisse Enregistreuse POS & Clôture Fiscale Z"
 
     const req = new Request("http://localhost:3000/api/pro/checkout/daily-closing", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-venue-id": venueId },
       body: JSON.stringify(payload),
     });
 
