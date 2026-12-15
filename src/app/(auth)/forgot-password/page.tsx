@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation } from "@tanstack/react-query";
-import { Mail, ArrowLeft, ArrowRight, CheckCircle2, KeyRound } from "lucide-react";
+import { Mail, ArrowRight, CheckCircle2, KeyRound } from "lucide-react";
 import { apiClient, type ApiErrorResponse } from "@/lib/api-client";
 import { Alert } from "@/components/ui/alert";
 
@@ -25,13 +25,6 @@ export default function ForgotPasswordPage() {
   return (
     <div className="w-full">
       <div className="mb-8">
-        <Link
-          href="/login"
-          className="inline-flex items-center gap-2 text-sm text-neutral-600 hover:text-neutral-900 transition-colors mb-6 group"
-        >
-          <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
-          <span>Retour à la connexion</span>
-        </Link>
 
         <div className="w-12 h-12 rounded-2xl bg-neutral-100 border border-neutral-200/80 flex items-center justify-center mb-4 text-primary-600">
           <KeyRound className="w-6 h-6 stroke-[1.75]" />
@@ -113,6 +106,16 @@ export default function ForgotPasswordPage() {
           </button>
 
           <p className="text-sm text-neutral-500 text-center pt-3">
+            Vous vous souvenez de votre mot de passe ?{" "}
+            <Link
+              href="/login"
+              className="text-neutral-900 font-semibold underline underline-offset-2 hover:text-primary-600 transition-colors"
+            >
+              Se connecter
+            </Link>
+          </p>
+
+          <p className="text-sm text-neutral-500 text-center">
             Vous n’avez plus accès à cet e-mail ?{" "}
             <Link
               href="/help"

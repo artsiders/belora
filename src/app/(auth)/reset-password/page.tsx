@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, KeyRound, LinkIcon } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, KeyRound, LinkIcon } from "lucide-react";
 import { apiClient, type ApiErrorResponse } from "@/lib/api-client";
 import { Alert } from "@/components/ui/alert";
 import { InlineSkeleton } from "@/components/ui/inline-skeleton";
@@ -68,13 +68,6 @@ function ResetPasswordForm() {
 
   const header = (
     <div className="mb-8">
-      <Link
-        href="/login"
-        className="inline-flex items-center gap-2 text-sm text-neutral-600 hover:text-neutral-900 transition-colors mb-6 group"
-      >
-        <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
-        <span>Retour à la connexion</span>
-      </Link>
       <div className="w-12 h-12 rounded-2xl bg-neutral-100 border border-neutral-200/80 flex items-center justify-center mb-4 text-primary-600">
         <KeyRound className="w-6 h-6 stroke-[1.75]" />
       </div>
@@ -200,6 +193,13 @@ function ResetPasswordForm() {
             </>
           )}
         </button>
+
+        <p className="text-sm text-neutral-500 text-center pt-3">
+          Vous vous souvenez de votre mot de passe ?{" "}
+          <Link href="/login" className="text-neutral-900 font-semibold underline underline-offset-2 hover:text-primary-600 transition-colors">
+            Se connecter
+          </Link>
+        </p>
       </form>
     </div>
   );
