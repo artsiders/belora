@@ -2,6 +2,8 @@ import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { Role, VenueStatus, BookingStatus } from "@prisma/client";
 import { sendCancellationEmails } from "@/lib/email";
+import { sendProInvitation } from "@/modules/auth/auth.service";
+import { appUrl } from "@/emails/layout";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
@@ -360,8 +362,10 @@ export interface AssistedVenueResult {
     email: string;
     name: string;
   };
-  invitationToken: string;
+  /** Lien d'activation (nouveau gérant) ou de connexion (compte existant). */
   invitationUrl: string;
+  /** E-mail d'invitation réellement envoyé au gérant. */
+  invitationEmailSent: boolean;
 }
 
 export async function createAssistedVenue(
@@ -391,6 +395,7 @@ export async function createAssistedVenue(
       where: { email: normalizedEmail },
     });
 
+    const createdOwner = !proUser;
     if (!proUser) {
       const salt = await bcrypt.genSalt(10);
       const tempHash = await bcrypt.hash(
@@ -458,19 +463,8 @@ export async function createAssistedVenue(
       await startTrial(tx, { venueId: venue.id, plan: signupPlan, interval: "MONTHLY" });
     }
 
-    // 5. Génération du jeton d'invitation
-    const token = crypto.randomBytes(32).toString("hex");
-    const expires = new Date(Date.now() + 7 * 24 * 3600 * 1000); // 7 jours
-
-    await tx.verificationToken.create({
-      data: {
-        identifier: `assisted_venue:${venue.id}`,
-        token,
-        expires,
-      },
-    });
-
     return {
+      createdOwner,
       venue: {
         id: venue.id,
         name: venue.name,
@@ -482,12 +476,17 @@ export async function createAssistedVenue(
         email: proUser.email,
         name: `${proUser.firstName} ${proUser.lastName}`.trim(),
       },
-      invitationToken: token,
-      invitationUrl: `/pro/claim?token=${token}&venueId=${venue.id}`,
     };
   });
 
-  return result;
+  // Nouveau gérant : e-mail d'invitation pour choisir son mot de passe.
+  // Compte existant : il se connecte avec ses identifiants habituels.
+  const { createdOwner, ...created } = result;
+  if (createdOwner) {
+    const invitation = await sendProInvitation(created.owner.id, created.venue.name);
+    return { ...created, invitationUrl: invitation.invitationUrl, invitationEmailSent: invitation.email.success };
+  }
+  return { ...created, invitationUrl: appUrl("/login"), invitationEmailSent: false };
 }
 
 // =============================================================================

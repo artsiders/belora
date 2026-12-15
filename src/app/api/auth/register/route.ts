@@ -1,16 +1,14 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { Role } from "@prisma/client";
 import { db } from "@/lib/db";
+import { passwordSchema } from "@/lib/validations/auth.schema";
+import { sendEmailVerification } from "@/modules/auth/auth.service";
 
 const registerSchema = z.object({
   email: z.string().email("Veuillez saisir une adresse e-mail valide"),
-  password: z
-    .string()
-    .min(8, "Le mot de passe doit comporter au moins 8 caractères")
-    .regex(/[A-Z]/, "Le mot de passe doit contenir au moins une lettre majuscule")
-    .regex(/[0-9]/, "Le mot de passe doit contenir au moins un chiffre"),
+  password: passwordSchema,
   firstName: z.string().min(2, "Le prénom doit comporter au moins 2 caractères"),
   lastName: z.string().min(2, "Le nom doit comporter au moins 2 caractères"),
   phone: z.string().optional().nullable(),
@@ -53,7 +51,6 @@ export async function POST(req: Request) {
         lastName: lastName.trim(),
         phone: phone?.trim() || null,
         role: Role.CUSTOMER,
-        emailVerified: new Date(),
       },
       select: {
         id: true,
@@ -65,6 +62,9 @@ export async function POST(req: Request) {
         createdAt: true,
       },
     });
+
+    // E-mail de bienvenue avec lien de confirmation, envoyé après la réponse.
+    after(() => sendEmailVerification(newUser.id));
 
     return NextResponse.json(
       {

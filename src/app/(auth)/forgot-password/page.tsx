@@ -2,21 +2,24 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useMutation } from "@tanstack/react-query";
 import { Mail, ArrowLeft, ArrowRight, CheckCircle2, KeyRound } from "lucide-react";
+import { apiClient, type ApiErrorResponse } from "@/lib/api-client";
+import { Alert } from "@/components/ui/alert";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+
+  const request = useMutation({
+    mutationFn: async (value: string) => (await apiClient.post("/auth/forgot-password", { email: value })).data,
+  });
+  const isLoading = request.isPending;
+  const submitted = request.isSuccess;
+  const error = request.error as ApiErrorResponse | null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
-
-    setTimeout(() => {
-      setIsLoading(false);
-      setSubmitted(true);
-    }, 700);
+    request.mutate(email.trim());
   };
 
   return (
@@ -34,9 +37,6 @@ export default function ForgotPasswordPage() {
           <KeyRound className="w-6 h-6 stroke-[1.75]" />
         </div>
 
-        <span className="text-sm font-semibold uppercase tracking-wider text-primary-700 block mb-1">
-          Sécurité du compte
-        </span>
         <h1 className="font-display text-3xl sm:text-4xl text-neutral-950 tracking-tight font-normal">
           Mot de passe oublié
         </h1>
@@ -56,9 +56,10 @@ export default function ForgotPasswordPage() {
               Vérifiez votre boîte de réception
             </h3>
             <p className="text-sm text-neutral-600 leading-relaxed">
-              Un e-mail contenant les instructions de réinitialisation vient d’être
-              adressé à <span className="font-semibold text-neutral-900">{email}</span>. Ce
-              lien expirera dans 60 minutes.
+              Si un compte existe pour{" "}
+              <span className="font-semibold text-neutral-900">{email}</span>, vous allez
+              recevoir un lien pour choisir un nouveau mot de passe. Il est valable 1 heure.
+              Pensez à vérifier vos courriers indésirables.
             </p>
           </div>
           <div className="pt-2">
@@ -73,6 +74,7 @@ export default function ForgotPasswordPage() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4.5">
+          {error && <Alert variant="error" description={error.error} />}
           <div>
             <label
               htmlFor="forgot-email"
@@ -104,7 +106,7 @@ export default function ForgotPasswordPage() {
               <span className="inline-block w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
             ) : (
               <>
-                <span>Transmettre le lien</span>
+                <span>Recevoir le lien</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}

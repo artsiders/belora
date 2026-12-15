@@ -110,8 +110,31 @@ model User {
   staffProfiles StaffMember[]
   crmProfiles   CustomerCRM[]
   reviews       Review[]
+  authTokens    AuthToken[]
 
   @@map("users")
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+  PRO_INVITATION
+}
+
+/// Jetons à usage unique envoyés par e-mail. Seul le hash SHA-256 est stocké.
+model AuthToken {
+  id        String        @id @default(cuid())
+  userId    String
+  type      AuthTokenType
+  tokenHash String        @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("auth_tokens")
 }
 
 model Account {

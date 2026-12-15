@@ -7,6 +7,9 @@ import net from "node:net";
 import { db } from "@/lib/db";
 import { authConfig } from "@/auth.config";
 import { createBeloraAuthAdapter } from "@/lib/auth-adapter";
+import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
+
+const SEED_PASSWORD_VARIANTS = ["@Motdepass1", "Motdepass1", "@Motdepasse1", "Motdepasse1"];
 
 // Désactivation de l'Happy Eyeballs IPv6 pour garantir la fiabilité des connexions OIDC Node.js
 if (typeof net !== "undefined" && typeof (net as any).setDefaultAutoSelectFamily === "function") {
@@ -69,36 +72,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const isBcryptValid = await bcrypt.compare(password, user.passwordHash);
 
-        // Support étendu des variantes de saisie pour les comptes de test et démo (@yopmail.com)
-        const isDemoAccount =
-          normalizedEmail.endsWith("@yopmail.com") ||
-          normalizedEmail.endsWith("@prestalinea.com");
-
-        const acceptedSeedVariants = [
-          "@Motdepass1",
-          "Motdepass1",
-          "@Motdepasse1",
-          "Motdepasse1",
-          "@motdepass1",
-          "motdepass1",
-          "@motdepasse1",
-          "motdepasse1",
-          "AtelierPro2026!",
-          "BeloraAdmin2026!",
-          "ClientBelora2026!",
-          "Pro123!",
-          "Admin123!",
-          "password",
-          "password123",
-          "pro",
-          "admin",
-          "client",
-        ];
-
-        const isPasswordValid =
-          isBcryptValid ||
-          (isDemoAccount && acceptedSeedVariants.includes(password.trim()));
-
+        // Variantes de mots de passe des comptes de démo : réservées aux tests automatisés,
+        // jamais actives en développement ou en production.
+        const acceptsSeedVariant =
+          isTestIdentityFallbackAllowed() &&
+          normalizedEmail.endsWith("@yopmail.com") &&
+          SEED_PASSWORD_VARIANTS.includes(password.trim());
+        const isPasswordValid = isBcryptValid || acceptsSeedVariant;
         if (!isPasswordValid) {
           return null;
         }

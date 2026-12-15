@@ -38,6 +38,7 @@ import {
   AccountUser,
 } from "@/modules/account/account.service";
 import { Modal } from "@/components/pro-dashboard/ui/modal";
+import { EmailVerificationBanner } from "@/components/auth/email-verification-banner";
 
 const CURATED_FAVORITE_VENUES = [
   {
@@ -288,6 +289,8 @@ export function AccountClient() {
         <span className="text-neutral-300">/</span>
         <span className="text-neutral-900 font-semibold">Mon Espace Prestalinea</span>
       </nav>
+
+      <EmailVerificationBanner />
 
       {/* 2. Hero Card Profil Utilisateur & Raccourcis Principaux */}
       <div className="bg-white rounded-2xl border border-neutral-200/90 p-6 sm:p-8 shadow-2xs">

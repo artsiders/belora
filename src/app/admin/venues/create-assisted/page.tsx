@@ -31,8 +31,8 @@ interface CreateAssistedResponse {
     email: string;
     name: string;
   };
-  invitationToken: string;
   invitationUrl: string;
+  invitationEmailSent: boolean;
 }
 
 export default function CreateAssistedVenuePage() {
@@ -92,8 +92,7 @@ export default function CreateAssistedVenuePage() {
 
   const handleCopyLink = () => {
     if (!createdResult) return;
-    const fullUrl = `${window.location.origin}${createdResult.invitationUrl}`;
-    navigator.clipboard.writeText(fullUrl);
+    navigator.clipboard.writeText(createdResult.invitationUrl);
     setCopied(true);
     toast.success("Lien d'invitation copié !");
     setTimeout(() => setCopied(false), 3000);
@@ -140,7 +139,15 @@ export default function CreateAssistedVenuePage() {
                 Salon &laquo; {createdResult.venue.name} &raquo; créé avec succès
               </h3>
               <p className="text-xs text-emerald-700 mt-0.5">
-                Le compte professionnel pour <strong>{createdResult.owner.email}</strong> a été initialisé.
+                {createdResult.invitationEmailSent ? (
+                  <>
+                    Un e-mail d&apos;activation a été envoyé à <strong>{createdResult.owner.email}</strong>.
+                  </>
+                ) : (
+                  <>
+                    Compte de <strong>{createdResult.owner.email}</strong> rattaché. Transmettez-lui le lien ci-dessous.
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -153,11 +160,7 @@ export default function CreateAssistedVenuePage() {
               <input
                 type="text"
                 readOnly
-                value={
-                  typeof window !== "undefined"
-                    ? `${window.location.origin}${createdResult.invitationUrl}`
-                    : createdResult.invitationUrl
-                }
+                value={createdResult.invitationUrl}
                 className="flex-1 px-3 py-2 text-xs font-mono bg-neutral-50 border border-neutral-300 rounded-lg text-neutral-800"
               />
               <button

@@ -21,6 +21,7 @@ export async function GET(request: Request) {
         phone: true,
         role: true,
         image: true,
+        emailVerified: true,
         createdAt: true,
         ownedVenues: {
           select: {
@@ -78,6 +79,7 @@ export async function GET(request: Request) {
         phone: user.phone,
         role: user.role,
         image: user.image,
+        emailVerified: Boolean(user.emailVerified),
         venueId,
         venueSlug,
         venueName,

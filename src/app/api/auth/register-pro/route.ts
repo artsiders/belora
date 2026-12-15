@@ -1,18 +1,16 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { Role, VenueStatus } from "@prisma/client";
 import { db } from "@/lib/db";
+import { passwordSchema } from "@/lib/validations/auth.schema";
+import { sendEmailVerification } from "@/modules/auth/auth.service";
 import { resolveSignupPlan } from "@/modules/billing/plan.service";
 import { startTrial } from "@/modules/billing/subscription.service";
 
 const registerProSchema = z.object({
   email: z.string().email("Veuillez saisir une adresse e-mail professionnelle valide"),
-  password: z
-    .string()
-    .min(8, "Le mot de passe doit comporter au moins 8 caractères")
-    .regex(/[A-Z]/, "Le mot de passe doit contenir au moins une lettre majuscule")
-    .regex(/[0-9]/, "Le mot de passe doit contenir au moins un chiffre"),
+  password: passwordSchema,
   firstName: z.string().min(2, "Le prénom doit comporter au moins 2 caractères"),
   lastName: z.string().min(2, "Le nom doit comporter au moins 2 caractères"),
   phone: z.string().min(8, "Numéro de téléphone requis"),
@@ -99,7 +97,6 @@ export async function POST(req: Request) {
           lastName: lastName.trim(),
           phone: phone.trim(),
           role: Role.PRO,
-          emailVerified: new Date(),
         },
       });
 
@@ -177,6 +174,9 @@ export async function POST(req: Request) {
 
       return { user, venue, staff };
     });
+
+    // Bienvenue + lien de confirmation de l'adresse, envoyé après la réponse.
+    after(() => sendEmailVerification(newPro.user.id));
 
     return NextResponse.json(
       {

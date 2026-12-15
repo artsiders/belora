@@ -94,8 +94,8 @@ interface LayoutOptions {
   /** Texte d'aperçu affiché dans la boîte de réception. */
   preheader: string;
   body: string;
-  /** Destinataire professionnel : liens du pied de page vers l'espace pro. */
-  audience?: "client" | "pro";
+  /** Liens et mention du pied de page : client (réservation), pro, ou compte (sécurité). */
+  audience?: "client" | "pro" | "account";
 }
 
 export function renderEmailLayout({ title, preheader, body, audience = "client" }: LayoutOptions): string {
@@ -116,10 +116,11 @@ export function renderEmailLayout({ title, preheader, body, audience = "client" 
   const linksHtml = links
     .map((l) => `<a href="${esc(l.href)}" style="color:${c.muted};text-decoration:underline;">${l.label}</a>`)
     .join(`<span style="color:${c.subtle};">&nbsp;&nbsp;&middot;&nbsp;&nbsp;</span>`);
-  const reason =
-    audience === "pro"
-      ? "Vous recevez cet e-mail car vous gérez un établissement sur Prestalinea."
-      : "Vous recevez cet e-mail suite à une réservation effectuée sur Prestalinea.";
+  const reason = {
+    pro: "Vous recevez cet e-mail car vous gérez un établissement sur Prestalinea.",
+    client: "Vous recevez cet e-mail suite à une réservation effectuée sur Prestalinea.",
+    account: "Vous recevez cet e-mail car une action a été effectuée sur votre compte Prestalinea.",
+  }[audience];
 
   return `<!DOCTYPE html>
 <html lang="fr">

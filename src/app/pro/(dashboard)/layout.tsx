@@ -2,6 +2,7 @@ import React from "react";
 import { DashboardHeader } from "@/components/pro-dashboard/header/dashboard-header";
 import { EstablishmentProvider } from "@/contexts/pro-establishment-context";
 import { SubscriptionBanner } from "@/components/pro-dashboard/subscription/subscription-banner";
+import { EmailVerificationBanner } from "@/components/auth/email-verification-banner";
 
 export const metadata = {
   title: "Prestalinea Pro - Espace de Gestion",
@@ -19,6 +20,7 @@ export default function ProDashboardLayout({
         {/* Header Permanent Pro */}
         <DashboardHeader />
         <SubscriptionBanner />
+        <EmailVerificationBanner className="mx-4 mt-3 sm:mx-6 shrink-0" />
 
         {/* Main Content Area */}
         {/* Hauteur restante sous l'en-tête : chaque page gère son propre défilement */}
