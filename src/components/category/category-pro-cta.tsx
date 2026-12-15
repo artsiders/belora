@@ -33,7 +33,7 @@ export function CategoryProCta({ category }: CategoryProCtaProps) {
           >
             Vous dirigez un salon de {category.shortName.toLowerCase()} ?{" "}
             <span className="block text-primary-500 font-bold">
-              Rejoignez l&apos;élite Belora Pro.
+              Rejoignez l&apos;élite Prestalinea Pro.
             </span>
           </h2>
 

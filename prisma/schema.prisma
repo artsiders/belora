@@ -1,4 +1,4 @@
-// Belora Prisma Schema - PostgreSQL
+// Prestalinea Prisma Schema - PostgreSQL
 
 generator client {
   provider = "prisma-client-js"
@@ -41,7 +41,7 @@ enum PaymentStatus {
 }
 
 enum BookingChannel {
-  MARKETPLACE // Réservation trouvée via la recherche / les pages Belora
+  MARKETPLACE // Réservation trouvée via la recherche / les pages Prestalinea
   DIRECT_LINK // Lien direct du salon (site, réseaux sociaux, QR code)
   IN_SALON    // Rendez-vous saisi par le salon dans son agenda
 }
@@ -423,7 +423,7 @@ model Booking {
   channel               BookingChannel @default(MARKETPLACE)
   isNewClient           Boolean       @default(false)
   commissionRate        Float         @default(0)
-  commissionCents       Int           @default(0) // Commission Belora totale due
+  commissionCents       Int           @default(0) // Commission Prestalinea totale due
   commissionCollectedCents Int        @default(0) // Part prélevée automatiquement au paiement en ligne
   paymentFeeCents       Int           @default(0) // Frais de paiement plateforme
   notes                 String?       @db.Text
@@ -549,7 +549,7 @@ model Review {
 }
 
 // -----------------------------------------------------------------------------
-// PARAMÈTRES PLATEFORME BELORA
+// PARAMÈTRES PLATEFORME PRESTALINEA
 // -----------------------------------------------------------------------------
 
 model PlatformSetting {
@@ -615,7 +615,7 @@ model VenueSubscription {
   trialEndsAt          DateTime?
   currentPeriodEnd     DateTime?
   cancelAtPeriodEnd    Boolean            @default(false)
-  isComplimentary      Boolean            @default(false) // Offert par l'équipe Belora (pas de facturation)
+  isComplimentary      Boolean            @default(false) // Offert par l'équipe Prestalinea (pas de facturation)
   stripeCustomerId     String?
   stripeSubscriptionId String?            @unique
   createdAt            DateTime           @default(now())

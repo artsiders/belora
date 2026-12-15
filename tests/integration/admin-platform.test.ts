@@ -12,7 +12,7 @@ import {
 import { GET as getReviewsRoute } from "@/app/api/admin/reviews/route";
 import { DELETE as deleteReviewRoute } from "@/app/api/admin/reviews/[id]/route";
 
-describe("Sprint 12 - Panneau Super-Admin Belora Plateforme (/admin)", () => {
+describe("Sprint 12 - Panneau Super-Admin Prestalinea Plateforme (/admin)", () => {
   const adminEmail = "admin@yopmail.com";
   const clientEmail = "client@yopmail.com";
 
@@ -36,7 +36,7 @@ describe("Sprint 12 - Panneau Super-Admin Belora Plateforme (/admin)", () => {
     const testVenues = await db.venue.findMany({
       where: {
         OR: [
-          { email: "assisted.pro.test@belora.fr" },
+          { email: "assisted.pro.test@prestalinea.com" },
           { slug: { startsWith: "salon-test-assiste" } },
         ],
       },
@@ -49,7 +49,7 @@ describe("Sprint 12 - Panneau Super-Admin Belora Plateforme (/admin)", () => {
         where: { identifier: `assisted_venue:${v.id}` },
       });
       await db.venue.delete({ where: { id: v.id } });
-      await db.user.deleteMany({ where: { id: v.ownerId, email: "assisted.pro.test@belora.fr" } });
+      await db.user.deleteMany({ where: { id: v.ownerId, email: "assisted.pro.test@prestalinea.com" } });
     }
 
     // 3. Restaurer les paramètres de monétisation
@@ -201,8 +201,8 @@ describe("Sprint 12 - Panneau Super-Admin Belora Plateforme (/admin)", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: "Salon Test Assisté Belora",
-          proEmail: "assisted.pro.test@belora.fr",
+          name: "Salon Test Assisté Prestalinea",
+          proEmail: "assisted.pro.test@prestalinea.com",
           proFirstName: "Sophie",
           proLastName: "Gautier",
           proPhone: "01 40 20 30 40",
@@ -220,9 +220,9 @@ describe("Sprint 12 - Panneau Super-Admin Belora Plateforme (/admin)", () => {
     const body = await res.json();
 
     expect(body.venue).toBeDefined();
-    expect(body.venue.name).toBe("Salon Test Assisté Belora");
+    expect(body.venue.name).toBe("Salon Test Assisté Prestalinea");
     expect(body.venue.status).toBe(VenueStatus.PENDING_VALIDATION);
-    expect(body.owner.email).toBe("assisted.pro.test@belora.fr");
+    expect(body.owner.email).toBe("assisted.pro.test@prestalinea.com");
     expect(body.invitationToken).toBeDefined();
     expect(body.invitationUrl).toContain(body.venue.id);
     expect(body.invitationUrl).toContain(body.invitationToken);
@@ -288,7 +288,7 @@ describe("Sprint 12 - Panneau Super-Admin Belora Plateforme (/admin)", () => {
         reference: "#TEST-SP12-MODERATION",
         venueId: atelierVenueId,
         clientName: "Test Modération Client",
-        clientEmail: "moderation.test@belora.fr",
+        clientEmail: "moderation.test@prestalinea.com",
         clientPhone: "06 12 34 56 78",
         status: BookingStatus.COMPLETED,
         totalPriceCents: 6500,

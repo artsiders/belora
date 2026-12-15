@@ -54,7 +54,7 @@ describe("Money Utilities (Minor Units / Centimes)", () => {
     expect(calculateDeposit(0, 30)).toBe(0);
   });
 
-  it("calculates Belora platform commission (1.8%) correctly", () => {
+  it("calculates Prestalinea platform commission (1.8%) correctly", () => {
     // Sur 100.00 € (10000 cents), commission 1.8% = 1.80 € (180 cents)
     expect(calculatePlatformCommission(10000, 0.018)).toBe(180);
     // Sur 50.00 € (5000 cents), commission 1.8% = 0.90 € (90 cents)

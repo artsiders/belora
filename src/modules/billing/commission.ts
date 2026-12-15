@@ -1,7 +1,7 @@
 import type { BookingChannel, CommissionBase, CommissionMode } from "@prisma/client";
 
 /**
- * Règles de commission Belora — fonctions pures, sans accès base, testables unitairement.
+ * Règles de commission Prestalinea — fonctions pures, sans accès base, testables unitairement.
  *
  * Principe : l'abonnement rémunère le logiciel, la commission rémunère l'acquisition.
  * Une réservation n'est commissionnée que si elle vient de la marketplace et, selon le mode,

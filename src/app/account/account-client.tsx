@@ -81,7 +81,7 @@ const SIGNATURE_CATEGORIES = [
   { label: "Soins du Visage", href: "/category/facial" },
   { label: "Onglerie d'Art", href: "/category/nails" },
   { label: "Barbier Traditionnel", href: "/category/barber" },
-  { label: "Assistance Belora", href: "/help" },
+  { label: "Assistance Prestalinea", href: "/help" },
 ];
 
 export function AccountClient() {
@@ -286,7 +286,7 @@ export function AccountClient() {
           Accueil
         </Link>
         <span className="text-neutral-300">/</span>
-        <span className="text-neutral-900 font-semibold">Mon Espace Belora</span>
+        <span className="text-neutral-900 font-semibold">Mon Espace Prestalinea</span>
       </nav>
 
       {/* 2. Hero Card Profil Utilisateur & Raccourcis Principaux */}
@@ -314,7 +314,7 @@ export function AccountClient() {
                     {role === "ADMIN"
                       ? "Super-Administrateur"
                       : role === "PRO"
-                      ? "Partenaire Belora Pro"
+                      ? "Partenaire Prestalinea Pro"
                       : "Membre Privilège"}
                   </span>
                 </span>
@@ -442,7 +442,7 @@ export function AccountClient() {
           ) : (
             <div>
               <p className="text-2xl font-bold text-neutral-950">{counts.total}</p>
-              <p className="text-xs text-neutral-500">Créneaux réservés sur Belora</p>
+              <p className="text-xs text-neutral-500">Créneaux réservés sur Prestalinea</p>
             </div>
           )}
         </div>
@@ -464,7 +464,7 @@ export function AccountClient() {
         </div>
       </div>
 
-      {/* 4. Raccourcis Rapides vers les Univers Belora */}
+      {/* 4. Raccourcis Rapides vers les Univers Prestalinea */}
       <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Compass className="w-4 h-4 text-primary-700 shrink-0" />
@@ -817,7 +817,7 @@ export function AccountClient() {
                         </span>
                       </div>
                       <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-                        Avis vérifié Belora
+                        Avis vérifié Prestalinea
                       </span>
                     </div>
 
@@ -848,7 +848,7 @@ export function AccountClient() {
         <div className="space-y-4 container mx-auto">
           <div className="p-4 rounded-xl bg-primary-50/50 border border-primary-100 text-xs sm:text-sm text-primary-900 flex items-center justify-between">
             <span>
-              Maisons d&apos;artisanat d&apos;art sélectionnées pour l&apos;excellence de leurs rituels et leur charte d&apos;accueil Belora.
+              Maisons d&apos;artisanat d&apos;art sélectionnées pour l&apos;excellence de leurs rituels et leur charte d&apos;accueil Prestalinea.
             </span>
             <Link href="/search" className="font-semibold underline ml-3 shrink-0">
               Voir tout l&apos;annuaire
@@ -977,7 +977,7 @@ export function AccountClient() {
                     className="input w-full bg-neutral-100 text-neutral-500 cursor-not-allowed"
                   />
                   <span className="text-xs text-neutral-400 mt-1 block">
-                    Votre adresse e-mail constitue votre identifiant unique de compte Belora.
+                    Votre adresse e-mail constitue votre identifiant unique de compte Prestalinea.
                   </span>
                 </div>
 
@@ -1249,7 +1249,7 @@ export function AccountClient() {
                 className="input w-full"
               />
               <span className="text-xs text-neutral-400 mt-1 block">
-                Votre avis sera certifié &laquo; Avis vérifié Belora &raquo; car il est rattaché à un créneau honoré.
+                Votre avis sera certifié &laquo; Avis vérifié Prestalinea &raquo; car il est rattaché à un créneau honoré.
               </span>
             </div>
           </form>

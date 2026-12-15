@@ -319,7 +319,7 @@ export async function createBookingTransaction(input: CreateBookingInput) {
         bookingId: booking.id,
         venueId: venue.id,
         customerEmail: normalizedEmail,
-        description: `Acompte Belora ${reference} - ${venue.name}`,
+        description: `Acompte Prestalinea ${reference} - ${venue.name}`,
       });
 
       stripeClientSecret = intent.clientSecret;

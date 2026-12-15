@@ -53,7 +53,7 @@ export function ProPricingSection({ pricing, isLoading, hasError, onRetry }: Pro
           <div>
             <h2 id="pricing-heading" className="text-xl sm:text-2xl lg:text-3xl font-bold text-neutral-950">
               Un abonnement pour le logiciel,{" "}
-              <span className="text-primary-600">une commission seulement quand Belora vous apporte un client.</span>
+              <span className="text-primary-600">une commission seulement quand Prestalinea vous apporte un client.</span>
             </h2>
             <div className="mt-2 text-sm sm:text-base text-neutral-600">
               {isLoading ? (

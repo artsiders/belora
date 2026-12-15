@@ -13,20 +13,20 @@ export function ProNav({ onStartDemo, showNavLinks = true }: ProNavProps) {
   return (
     <header className="sticky top-0 z-40 w-full border-b border-neutral-200/80 bg-white/95 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 h-16 sm:h-18 flex items-center justify-between">
-        {/* 1. Logo Belora Pro officiel */}
+        {/* 1. Logo Prestalinea Pro officiel */}
         <div className="flex items-end gap-3">
           <Link
             href="/"
             className="flex items-center gap-2 group"
-            aria-label="Belora - Retour à la marketplace"
+            aria-label="Prestalinea - Retour à la marketplace"
           >
             <Image
-              src="/images/logos/belora.svg"
-              alt="Belora"
-              width={182}
-              height={80}
+              src="/images/logos/prestalinea.svg"
+              alt="Prestalinea"
+              width={227}
+              height={20}
               priority
-              className="object-contain h-7 w-auto"
+              className="object-contain h-5 w-auto"
             />
             <span className="text-sx font-bold tracking-widest text-primary-700 uppercase">
               Pro

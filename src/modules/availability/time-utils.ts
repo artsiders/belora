@@ -1,5 +1,5 @@
 /**
- * Utilitaires de manipulation temporelle pour le moteur de disponibilités Belora.
+ * Utilitaires de manipulation temporelle pour le moteur de disponibilités Prestalinea.
  * Toutes les comparaisons en base sont en UTC, et les conversions horaires tiennent compte
  * du fuseau de l'établissement (par défaut Europe/Paris).
  */

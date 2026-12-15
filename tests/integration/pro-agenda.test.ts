@@ -24,7 +24,7 @@ describe("Sprint 7 - Espace Pro : Agenda Dynamique & Pointage Présences", () =>
   let createdAppointmentId: string;
 
   const testPhone = "06 99 00 11 22";
-  const testEmail = "pro-agenda-test@belora.fr";
+  const testEmail = "pro-agenda-test@prestalinea.com";
 
   const cleanupTestData = async () => {
     await db.bookingItem.deleteMany({

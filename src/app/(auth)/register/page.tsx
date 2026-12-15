@@ -169,7 +169,7 @@ function RegisterFormContent() {
           Inscription
         </span>
         <h1 className="font-display text-3xl sm:text-4xl text-neutral-950 tracking-tight font-normal">
-          Rejoindre Belora
+          Rejoindre Prestalinea
         </h1>
         <p className="text-sm sm:text-base text-neutral-600 mt-2 font-normal leading-relaxed">
           Choisissez l’expérience qui vous correspond pour débuter votre parcours.
@@ -264,7 +264,7 @@ function RegisterFormContent() {
           </div>
           <div className="space-y-1">
             <h3 className="text-xl text-neutral-950 font-medium">
-              Bienvenue dans la Maison Belora
+              Bienvenue dans la Maison Prestalinea
             </h3>
             <p className="text-sm text-neutral-600">
               Votre compte a été créé avec succès. Connexion et redirection en cours…
@@ -564,7 +564,7 @@ function RegisterFormContent() {
 
           <div className="mt-8 pt-6 border-t border-neutral-200/80 text-center">
             <p className="text-sm text-neutral-600">
-              Déjà membre de la Maison Belora ?{" "}
+              Déjà membre de la Maison Prestalinea ?{" "}
               <Link
                 href="/login"
                 className="font-semibold text-primary-600 hover:text-primary-700 hover:underline"

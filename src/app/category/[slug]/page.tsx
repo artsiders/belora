@@ -30,15 +30,15 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
 
   if (!category) {
     return {
-      title: "Catégorie non trouvée | Belora",
+      title: "Catégorie non trouvée | Prestalinea",
     };
   }
 
   return {
-    title: `${category.heroTitle} | Belora International`,
-    description: `${category.heroSubtitle} Découvrez les meilleurs salons et artisans à Paris, New York, Londres, Tokyo et Milan sur Belora.`,
+    title: `${category.heroTitle} | Prestalinea International`,
+    description: `${category.heroSubtitle} Découvrez les meilleurs salons et artisans à Paris, New York, Londres, Tokyo et Milan sur Prestalinea.`,
     openGraph: {
-      title: `${category.name} | Belora`,
+      title: `${category.name} | Prestalinea`,
       description: category.heroSubtitle,
       images: [category.story.image],
     },

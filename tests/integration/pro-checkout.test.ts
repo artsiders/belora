@@ -13,7 +13,7 @@ describe("Sprint 8 - Espace Pro : Caisse Enregistreuse POS & Clôture Fiscale Z"
   let staffId: string;
   let serviceId: string;
 
-  const testEmail = "pos-test@belora.fr";
+  const testEmail = "pos-test@prestalinea.com";
   const testPhone = "06 88 99 11 22";
 
   const cleanupTestData = async () => {

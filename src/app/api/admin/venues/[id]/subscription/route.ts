@@ -8,7 +8,7 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-/** Attribution manuelle d'un forfait à un établissement par l'équipe Belora. */
+/** Attribution manuelle d'un forfait à un établissement par l'équipe Prestalinea. */
 export async function PUT(request: Request, { params }: RouteParams) {
   try {
     const admin = await getAdminContext(request);

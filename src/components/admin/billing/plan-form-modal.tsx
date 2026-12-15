@@ -323,7 +323,7 @@ export function PlanFormModal({ isOpen, onClose, plan, nextOrder }: PlanFormModa
           />
           <ToggleSwitch
             label="Affiché sur la page tarifs"
-            description="Masqué : forfait attribuable uniquement par l'équipe Belora"
+            description="Masqué : forfait attribuable uniquement par l'équipe Prestalinea"
             checked={form.isPublic}
             onChange={(v) => set("isPublic", v)}
           />

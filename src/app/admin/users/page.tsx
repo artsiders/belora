@@ -162,7 +162,7 @@ export default function AdminUsersPage() {
           Gestion des Utilisateurs
         </h1>
         <p className="text-sm text-neutral-500 mt-1">
-          Supervisez, éditez les privilèges et gérez les comptes de la communauté Belora.
+          Supervisez, éditez les privilèges et gérez les comptes de la communauté Prestalinea.
         </p>
       </div>
 
@@ -454,7 +454,7 @@ export default function AdminUsersPage() {
             <form onSubmit={handleSaveEdit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                  Rôle & Privilèges Belora
+                  Rôle & Privilèges Prestalinea
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {(["CUSTOMER", "PRO", "ADMIN"] as const).map((r) => (

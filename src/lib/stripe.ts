@@ -49,7 +49,7 @@ export async function createBookingPaymentIntent({
     amount: amountCents,
     currency: currency.toLowerCase(),
     receipt_email: customerEmail,
-    description: description || `Acompte réservation Belora #${bookingId}`,
+    description: description || `Acompte réservation Prestalinea #${bookingId}`,
     metadata: {
       bookingId,
       venueId,

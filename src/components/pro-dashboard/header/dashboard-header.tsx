@@ -104,15 +104,15 @@ export function DashboardHeader() {
           <Link
             href="/pro/agenda"
             className="flex items-center gap-2 group"
-            aria-label="Belora Pro - Accueil planning"
+            aria-label="Prestalinea Pro - Accueil planning"
           >
             <Image
-              src="/images/logos/belora.svg"
-              alt="Belora"
-              width={100}
-              height={32}
+              src="/images/logos/prestalinea.svg"
+              alt="Prestalinea"
+              width={227}
+              height={20}
               priority
-              className="h-5 sm:h-6 w-auto object-contain"
+              className="h-4 sm:h-5 w-auto object-contain"
             />
             <span className="text-sm font-bold uppercase tracking-wider text-primary-700 bg-primary-50 px-1.5 py-0.5 rounded">
               Pro
@@ -323,7 +323,7 @@ export function DashboardHeader() {
             <Link
               href={`/venue/${currentEstablishment.slug}`}
               target="_blank"
-              title="Consulter ma fiche en ligne sur Belora"
+              title="Consulter ma fiche en ligne sur Prestalinea"
               className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 text-sm font-semibold transition-colors"
             >
               <span>Fiche publique</span>
@@ -388,7 +388,7 @@ export function DashboardHeader() {
                       </div>
                       <div className="mt-2.5 pt-2 border-t border-neutral-200/60 flex items-center justify-between text-xs">
                         <span className="text-neutral-500 truncate">
-                          {currentEstablishment?.name || "Atelier Belora"}
+                          {currentEstablishment?.name || "Atelier Prestalinea"}
                         </span>
                         <span className="font-semibold text-primary-700 bg-primary-50 px-2 py-0.5 rounded-md border border-primary-200/50 shrink-0">
                           {userRoleLabel}
@@ -466,7 +466,7 @@ export function DashboardHeader() {
                       >
                         <HelpCircle className="w-4 h-4 text-neutral-500 shrink-0" />
                         <div className="truncate">
-                          <div>Assistance & support Belora</div>
+                          <div>Assistance & support Prestalinea</div>
                           <span className="text-xs text-neutral-400 font-normal block">
                             Guides pro et contact équipe
                           </span>

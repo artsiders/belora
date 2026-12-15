@@ -80,7 +80,7 @@ export function CategoryEditorial({ category }: CategoryEditorialProps) {
               {story.caption && (
                 <div className="absolute bottom-4 left-4 right-4 p-3 rounded-xl bg-neutral-950/80 backdrop-blur-xs text-white text-sm">
                   <span className="text-primary-300 block text-sm uppercase font-bold tracking-wider mb-0.5">
-                    Engagement Belora
+                    Engagement Prestalinea
                   </span>
                   <p className="font-normal text-white/90">{story.caption}</p>
                 </div>

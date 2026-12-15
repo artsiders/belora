@@ -51,7 +51,7 @@ export function LeafletMap({
     const map = L.map(mapContainerRef.current, {
       center: [initialCenter.lat, initialCenter.lng],
       zoom: initialZoom,
-      zoomControl: false, // On utilise nos commandes sur-mesure Belora
+      zoomControl: false, // On utilise nos commandes sur-mesure Prestalinea
       attributionControl: false, // Attribution discrète customisée
     });
 
@@ -81,7 +81,7 @@ export function LeafletMap({
     });
   }, [initialCenter.lat, initialCenter.lng, initialZoom]);
 
-  // Création des icônes de marqueurs personnalisés Belora
+  // Création des icônes de marqueurs personnalisés Prestalinea
   const createMarkerIcon = useCallback(
     (venue: Venue, isHighlighted: boolean) => {
       return L.divIcon({

@@ -30,7 +30,7 @@ export default function ProPage() {
   const commission = pricing?.commission;
   const commissionShort = commission
     ? commissionHeadline(commission)
-    : "Commission uniquement sur les nouveaux clients apportés par Belora";
+    : "Commission uniquement sur les nouveaux clients apportés par Prestalinea";
   const trialDays = commission?.defaultTrialDays ?? null;
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [selectedArtisanTab, setSelectedArtisanTab] = useState<"all" | "helene" | "marc" | "nour">("all");
@@ -55,7 +55,7 @@ export default function ProPage() {
       number: "03",
       title: "Clientèle valorisant le geste",
       description:
-        "Votre établissement apparaît dans la recherche Belora, avec vos prestations, vos tarifs, votre équipe et les avis vérifiés de vos clients.",
+        "Votre établissement apparaît dans la recherche Prestalinea, avec vos prestations, vos tarifs, votre équipe et les avis vérifiés de vos clients.",
     },
     {
       icon: Wallet,
@@ -92,7 +92,7 @@ export default function ProPage() {
     {
       topic: "Accompagnement & Support technique",
       traditional: "Serveur vocal impersonnel ou ticket sans suivi",
-      belora: "Une équipe Belora joignable directement par e-mail",
+      belora: "Une équipe Prestalinea joignable directement par e-mail",
     },
   ];
 
@@ -106,10 +106,10 @@ export default function ProPage() {
       question: "Prenez-vous une commission sur les réservations de mes clients habituels ?",
       answer: commission
         ? commission.mode === "DISABLED"
-          ? "Non. Belora ne prélève aucune commission sur vos rendez-vous : seul votre forfait est facturé."
+          ? "Non. Prestalinea ne prélève aucune commission sur vos rendez-vous : seul votre forfait est facturé."
           : commission.mode === "NEW_CLIENTS_ONLY"
-            ? "Non. Un client déjà présent dans votre fichier n'est jamais commissionné, et les rendez-vous pris via votre propre lien de réservation ou saisis dans votre agenda non plus. La commission ne concerne que la première réservation d'un nouveau client qui vous a trouvé sur Belora."
-            : "Les rendez-vous pris via votre propre lien de réservation ou saisis dans votre agenda ne sont jamais commissionnés. La commission ne concerne que les réservations faites depuis la recherche Belora."
+            ? "Non. Un client déjà présent dans votre fichier n'est jamais commissionné, et les rendez-vous pris via votre propre lien de réservation ou saisis dans votre agenda non plus. La commission ne concerne que la première réservation d'un nouveau client qui vous a trouvé sur Prestalinea."
+            : "Les rendez-vous pris via votre propre lien de réservation ou saisis dans votre agenda ne sont jamais commissionnés. La commission ne concerne que les réservations faites depuis la recherche Prestalinea."
         : "Le détail des conditions de commission figure dans la section tarifs ci-dessus.",
     },
     {
@@ -120,7 +120,7 @@ export default function ProPage() {
     {
       question: "Quel matériel informatique est nécessaire dans mon atelier ?",
       answer:
-        "Aucun boîtier dédié n'est requis. Belora Pro fonctionne avec une fluidité instantanée sur iPad, Mac, PC, tablette Android et smartphone directement depuis votre navigateur web habituel.",
+        "Aucun boîtier dédié n'est requis. Prestalinea Pro fonctionne avec une fluidité instantanée sur iPad, Mac, PC, tablette Android et smartphone directement depuis votre navigateur web habituel.",
     },
     {
       question: "L'essai gratuit nécessite-t-il une carte bancaire ?",
@@ -143,7 +143,7 @@ export default function ProPage() {
           <div className="absolute inset-0 z-0">
             <Image
               src="/images/pro/pro-hero.jpg"
-              alt="Artisan d'exception dans son salon partenaire Belora"
+              alt="Artisan d'exception dans son salon partenaire Prestalinea"
               fill
               priority
               sizes="100vw"
@@ -160,7 +160,7 @@ export default function ProPage() {
               </Link>
               <span>/</span>
               <span className="text-primary-300 font-semibold uppercase tracking-wider text-sm">
-                Belora Pro &bull; Maisons & Salons
+                Prestalinea Pro &bull; Maisons & Salons
               </span>
             </div>
 
@@ -174,7 +174,7 @@ export default function ProPage() {
               </h1>
 
               <p className="text-base sm:text-lg text-neutral-200/95 leading-relaxed font-normal max-w-2xl text-pretty">
-                Libérez-vous de la gestion administrative. Belora Pro réunit l’agenda de votre équipe, la caisse, le fichier clients et la réservation en ligne, avec acompte et rappels automatiques.
+                Libérez-vous de la gestion administrative. Prestalinea Pro réunit l’agenda de votre équipe, la caisse, le fichier clients et la réservation en ligne, avec acompte et rappels automatiques.
               </p>
             </div>
 
@@ -402,7 +402,7 @@ export default function ProPage() {
                         </span>
                       </div>
                       <p className="text-sm text-neutral-600">
-                        Camille D. &bull; Client régulier Belora
+                        Camille D. &bull; Client régulier Prestalinea
                       </p>
                       <div className="flex items-center gap-1.5 text-sm text-neutral-600 font-medium pt-1">
                         <Clock className="w-3.5 h-3.5 text-neutral-400" />
@@ -538,7 +538,7 @@ export default function ProPage() {
                         </span>
                       </div>
                       <p className="text-sm text-neutral-600">
-                        Thomas V. &bull; Nouveau client Belora
+                        Thomas V. &bull; Nouveau client Prestalinea
                       </p>
                       <div className="flex items-center gap-1.5 text-sm text-neutral-600 font-medium pt-1">
                         <Clock className="w-3.5 h-3.5 text-neutral-400" />
@@ -565,7 +565,7 @@ export default function ProPage() {
         </section>
 
         {/* =========================================================================
-            3. LES 4 PILIERS BELORA PRO (Inspiration CategoryEditorial)
+            3. LES 4 PILIERS PRESTALINEA PRO (Inspiration CategoryEditorial)
             ========================================================================= */}
         <section
           className="py-12 sm:py-16 lg:py-20 bg-white border-b border-primary-200/80"
@@ -576,7 +576,7 @@ export default function ProPage() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 sm:mb-10 pb-4 border-b border-neutral-200/80">
               <div>
                 <span className="eyebrow text-neutral-500 font-semibold block mb-1">
-                  Piliers d&apos;Excellence &bull; Belora Pro
+                  Piliers d&apos;Excellence &bull; Prestalinea Pro
                 </span>
                 <h2
                   id="pillars-heading"
@@ -584,7 +584,7 @@ export default function ProPage() {
                 >
                   Pourquoi les plus beaux havres{" "}
                   <span className="text-primary-600 font-bold">
-                    choisissent Belora Pro.
+                    choisissent Prestalinea Pro.
                   </span>
                 </h2>
                 <p className="mt-1 text-sm sm:text-base text-neutral-600 font-normal">
@@ -657,7 +657,7 @@ export default function ProPage() {
                   </span>
                 </h2>
                 <p className="mt-1 text-sm sm:text-base text-neutral-600 font-normal">
-                  Un abonnement clair pour le logiciel, une commission seulement quand Belora vous apporte un nouveau client.
+                  Un abonnement clair pour le logiciel, une commission seulement quand Prestalinea vous apporte un nouveau client.
                 </p>
               </div>
 
@@ -699,7 +699,7 @@ export default function ProPage() {
                   </ul>
                 </div>
 
-                {/* Colonne Droite : Le standard Belora Pro */}
+                {/* Colonne Droite : Le standard Prestalinea Pro */}
                 <div className="md:col-span-6 p-6 sm:p-8 space-y-6 bg-white">
                   <div className="flex items-center gap-2 pb-4 border-b border-primary-200/80">
                     <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center shrink-0">
@@ -707,7 +707,7 @@ export default function ProPage() {
                     </div>
                     <div>
                       <h3 className="text-sm sm:text-base font-bold text-neutral-950">
-                        Le Standard Belora Pro
+                        Le Standard Prestalinea Pro
                       </h3>
                       <p className="text-sm text-primary-700 font-medium">
                         Abonnement clair, commission limitée aux nouveaux clients
@@ -826,7 +826,7 @@ export default function ProPage() {
           <div className="absolute inset-0 z-0">
             <Image
               src="/images/heroes/hero-hair.jpg"
-              alt="Atelier d'exception partenaire Belora"
+              alt="Atelier d'exception partenaire Prestalinea"
               fill
               sizes="100vw"
               className="object-cover object-center opacity-40"
@@ -843,7 +843,7 @@ export default function ProPage() {
               >
                 Vous dirigez un salon ou un institut ?{" "}
                 <span className="block text-primary-300 font-normal">
-                  Rejoignez les salons Belora Pro.
+                  Rejoignez les salons Prestalinea Pro.
                 </span>
               </h2>
 

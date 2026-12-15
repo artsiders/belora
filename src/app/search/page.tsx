@@ -5,7 +5,7 @@ import { Footer } from "@/components/layout/footer";
 import { SearchClient } from "./search-client";
 
 export const metadata: Metadata = {
-  title: "Rechercher un havre ou un artisan de soin | Belora",
+  title: "Rechercher un havre ou un artisan de soin | Prestalinea",
   description:
     "Explorez et réservez instantanément les salons de coiffure, instituts de manucure, spas et barbiers d'exception à Paris, Londres, Milan, Rome et Genève.",
 };

@@ -163,7 +163,7 @@ export const CATEGORIES_DATA: Record<string, CategoryData> = {
     ],
     story: {
       title: "L'artisanat du soin, l'avènement des sanctuaires urbains.",
-      lead: "Belora réunit les ateliers et artisans indépendants qui hissent la beauté et le bien-être au rang d'art.",
+      lead: "Prestalinea réunit les ateliers et artisans indépendants qui hissent la beauté et le bien-être au rang d'art.",
       paragraphs: [
         "De Paris à Tokyo, nos maisons partenaires célèbrent le geste précis, les formules botaniques pures et l'hospitalité bienveillante dans des espaces conçus comme de véritables havres de déconnexion.",
       ],
@@ -188,7 +188,7 @@ export const CATEGORIES_DATA: Record<string, CategoryData> = {
       ],
     },
     guide: {
-      mainTitle: "Comment choisir votre havre de soin sur Belora ?",
+      mainTitle: "Comment choisir votre havre de soin sur Prestalinea ?",
       intro: "Chaque maison référencée répond à des critères d'audit rigoureux pour garantir une expérience irréprochable.",
       sections: [
         {
@@ -203,11 +203,11 @@ export const CATEGORIES_DATA: Record<string, CategoryData> = {
     },
     pro: {
       title: "Vous dirigez un établissement de beauté d'exception ?",
-      description: "Rejoignez l'élite Belora Pro pour attirer une clientèle locale et internationale sans commissions abusives.",
-      ctaText: "Rejoindre Belora Pro",
+      description: "Rejoignez l'élite Prestalinea Pro pour attirer une clientèle locale et internationale sans commissions abusives.",
+      ctaText: "Rejoindre Prestalinea Pro",
       ctaHref: "/pro",
       image: "/images/editorial/pro-manager.jpg",
-      imageAlt: "Responsable d'établissement utilisant Belora Pro",
+      imageAlt: "Responsable d'établissement utilisant Prestalinea Pro",
     },
   },
   nails: {
@@ -282,11 +282,11 @@ export const CATEGORIES_DATA: Record<string, CategoryData> = {
     },
     pro: {
       title: "Vous dirigez un nail bar d'exception ?",
-      description: "Rejoignez Belora Pro pour attirer une clientèle locale et internationale sans commissions abusives.",
-      ctaText: "Rejoindre Belora Pro",
+      description: "Rejoignez Prestalinea Pro pour attirer une clientèle locale et internationale sans commissions abusives.",
+      ctaText: "Rejoindre Prestalinea Pro",
       ctaHref: "/pro",
       image: "/images/editorial/pro-nails.jpg",
-      imageAlt: "Gérante d'institut de beauté utilisant l'espace Belora Pro",
+      imageAlt: "Gérante d'institut de beauté utilisant l'espace Prestalinea Pro",
     },
   },
   hair: {
@@ -362,10 +362,10 @@ export const CATEGORIES_DATA: Record<string, CategoryData> = {
     pro: {
       title: "Vous dirigez un salon de coiffure d'exception ?",
       description: "Valorisez vos créations et vos coloristes auprès d'une communauté sensible à l'excellence.",
-      ctaText: "Rejoindre Belora Pro",
+      ctaText: "Rejoindre Prestalinea Pro",
       ctaHref: "/pro",
       image: "/images/editorial/pro-hair.jpg",
-      imageAlt: "Responsable de salon gérant ses rendez-vous sur Belora Pro",
+      imageAlt: "Responsable de salon gérant ses rendez-vous sur Prestalinea Pro",
     },
   },
   facial: {
@@ -441,10 +441,10 @@ export const CATEGORIES_DATA: Record<string, CategoryData> = {
     pro: {
       title: "Vous dirigez un institut de soin ou clinique esthétique ?",
       description: "Offrez à vos rituels dermo-esthétiques une visibilité de prestige auprès d'une clientèle ciblée.",
-      ctaText: "Rejoindre Belora Pro",
+      ctaText: "Rejoindre Prestalinea Pro",
       ctaHref: "/pro",
       image: "/images/editorial/pro-facial.jpg",
-      imageAlt: "Praticienne en institut utilisant les outils Belora Pro",
+      imageAlt: "Praticienne en institut utilisant les outils Prestalinea Pro",
     },
   },
   massage: {
@@ -520,10 +520,10 @@ export const CATEGORIES_DATA: Record<string, CategoryData> = {
     pro: {
       title: "Vous êtes praticien indépendant ou gérant de spa ?",
       description: "Optimisez votre planning et fidélisez une clientèle en quête de ressourcement haut de gamme.",
-      ctaText: "Rejoindre Belora Pro",
+      ctaText: "Rejoindre Prestalinea Pro",
       ctaHref: "/pro",
       image: "/images/editorial/pro-massage.jpg",
-      imageAlt: "Espace spa partenaire Belora Pro",
+      imageAlt: "Espace spa partenaire Prestalinea Pro",
     },
   },
   barber: {
@@ -598,11 +598,11 @@ export const CATEGORIES_DATA: Record<string, CategoryData> = {
     },
     pro: {
       title: "Vous possédez un barbershop de renom ?",
-      description: "Rejoignez le réseau Belora pour accueillir une clientèle fidèle locale et voyageuse.",
-      ctaText: "Rejoindre Belora Pro",
+      description: "Rejoignez le réseau Prestalinea pour accueillir une clientèle fidèle locale et voyageuse.",
+      ctaText: "Rejoindre Prestalinea Pro",
       ctaHref: "/pro",
       image: "/images/editorial/pro-barber.jpg",
-      imageAlt: "Barbier professionnel utilisant l'application Belora Pro",
+      imageAlt: "Barbier professionnel utilisant l'application Prestalinea Pro",
     },
   },
   home: {
@@ -678,10 +678,10 @@ export const CATEGORIES_DATA: Record<string, CategoryData> = {
     pro: {
       title: "Vous êtes artisan ou praticien mobile ?",
       description: "Organisez vos déplacements avec notre agenda intelligent et touchez une clientèle privée exigeante.",
-      ctaText: "Rejoindre Belora Pro",
+      ctaText: "Rejoindre Prestalinea Pro",
       ctaHref: "/pro",
       image: "/images/editorial/pro-home.jpg",
-      imageAlt: "Praticien itinérant planifiant ses déplacements sur Belora Pro",
+      imageAlt: "Praticien itinérant planifiant ses déplacements sur Prestalinea Pro",
     },
   },
 };

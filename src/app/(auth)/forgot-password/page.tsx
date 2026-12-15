@@ -41,7 +41,7 @@ export default function ForgotPasswordPage() {
           Mot de passe oublié
         </h1>
         <p className="text-sm sm:text-base text-neutral-600 mt-2 font-normal leading-relaxed">
-          Saisissez l’adresse e-mail associée à votre compte Belora. Nous vous
+          Saisissez l’adresse e-mail associée à votre compte Prestalinea. Nous vous
           enverrons un lien sécurisé à usage unique pour en définir un nouveau.
         </p>
       </div>
@@ -116,7 +116,7 @@ export default function ForgotPasswordPage() {
               href="/help"
               className="text-neutral-900 font-semibold underline underline-offset-2 hover:text-primary-600 transition-colors"
             >
-              Contacter l’assistance Belora
+              Contacter l’assistance Prestalinea
             </Link>
           </p>
         </form>

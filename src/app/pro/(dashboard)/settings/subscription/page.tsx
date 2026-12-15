@@ -87,7 +87,7 @@ export default function SubscriptionSettingsPage() {
       <div className="pb-4 border-b border-neutral-200">
         <h1 className="text-xl sm:text-2xl font-bold text-neutral-950">Abonnement</h1>
         <p className="text-sm sm:text-base text-neutral-500 mt-0.5">
-          Votre forfait Belora Pro, son utilisation et les conditions de commission.
+          Votre forfait Prestalinea Pro, son utilisation et les conditions de commission.
         </p>
       </div>
 

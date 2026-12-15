@@ -18,7 +18,7 @@ export const isResendConfigured = () => {
   return Boolean(key && !key.includes("mock") && key.startsWith("re_"));
 };
 
-const DEFAULT_FROM = process.env.EMAIL_FROM || "Belora <contact@belora.fr>";
+const DEFAULT_FROM = process.env.EMAIL_FROM || "Prestalinea <contact@prestalinea.com>";
 
 function formatDateFr(date: Date): string {
   const days = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
@@ -239,7 +239,7 @@ export async function sendReceiptEmail(saleTicketId: string, clientEmail?: strin
       }))
     : [
         {
-          description: "Prestations & Soins Belora",
+          description: "Prestations & Soins Prestalinea",
           quantity: 1,
           priceEuros: Math.round(ticket.totalTtcCents / 100),
         },

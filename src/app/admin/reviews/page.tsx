@@ -385,7 +385,7 @@ export default function AdminReviewsPage() {
                   &laquo; {review.comment} &raquo;
                 </p>
 
-                {/* Réponse de l'établissement ou médiation Belora */}
+                {/* Réponse de l'établissement ou médiation Prestalinea */}
                 {review.reply && (
                   <div className="mt-3 pl-4 border-l-2 border-primary-500 bg-primary-50/40 p-3 rounded-r-lg">
                     <p className="text-xs font-bold text-primary-900 flex items-center gap-1.5">
@@ -409,7 +409,7 @@ export default function AdminReviewsPage() {
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-neutral-900">
-                Note officielle de modération Belora
+                Note officielle de modération Prestalinea
               </h3>
               <button
                 type="button"

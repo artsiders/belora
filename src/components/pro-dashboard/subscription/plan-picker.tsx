@@ -68,7 +68,7 @@ export function PlanPicker({ pricing, subscription, isLoading, hasError, onRetry
 
       {subscription && !subscription.billingAvailable && (
         <p className="text-sm text-neutral-600">
-          Le paiement en ligne de l&apos;abonnement n&apos;est pas encore ouvert. Contactez l&apos;équipe Belora pour activer votre forfait.
+          Le paiement en ligne de l&apos;abonnement n&apos;est pas encore ouvert. Contactez l&apos;équipe Prestalinea pour activer votre forfait.
         </p>
       )}
 

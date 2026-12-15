@@ -88,7 +88,7 @@ export function ReassuranceBanner() {
                 <div className="absolute bottom-0 left-0 w-80 xl:w-96 h-80 xl:h-96">
                   <Image
                     src="/images/heroes/reassurance-salon.jpg"
-                    alt="Salons et professionnels de confiance Belora"
+                    alt="Salons et professionnels de confiance Prestalinea"
                     fill
                     sizes="(max-width: 1280px) 320px, 384px"
                     className="object-cover object-center"

@@ -241,7 +241,7 @@ export async function createSaleTicketTransaction(
     clientId: input.clientId || "anonymous",
     clientName: ticket.clientName,
     staffId: items[0]?.staffId || "",
-    staffName: "Artisan Belora",
+    staffName: "Artisan Prestalinea",
     items: items.map((i) => ({
       title: i.title,
       type: i.type,
@@ -306,7 +306,7 @@ export async function getDailySummary(venueId: string, dateStr?: string) {
       clientId: "client",
       clientName: t.clientName,
       staffId: "",
-      staffName: "Artisan Belora",
+      staffName: "Artisan Prestalinea",
       items: [],
       depositDeducted: t.depositDeductedCents / 100,
       subtotalHt: t.subtotalHtCents / 100,

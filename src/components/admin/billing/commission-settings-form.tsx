@@ -108,7 +108,7 @@ export function CommissionSettingsForm({ settings, plans }: CommissionSettingsFo
     >
       <Card
         title="Commission d'acquisition"
-        description="Rémunère Belora lorsqu'un client est apporté par la marketplace. Un taux négocié par établissement ou un taux de forfait reste prioritaire."
+        description="Rémunère Prestalinea lorsqu'un client est apporté par la marketplace. Un taux négocié par établissement ou un taux de forfait reste prioritaire."
       >
         <div className="space-y-3">
           {MODES.map((mode) => (

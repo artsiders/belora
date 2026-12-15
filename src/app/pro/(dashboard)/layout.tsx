@@ -4,7 +4,7 @@ import { EstablishmentProvider } from "@/contexts/pro-establishment-context";
 import { SubscriptionBanner } from "@/components/pro-dashboard/subscription/subscription-banner";
 
 export const metadata = {
-  title: "Belora Pro - Espace de Gestion",
+  title: "Prestalinea Pro - Espace de Gestion",
   description: "Logiciel d'agenda, caisse et relation client pour salons et spas d'exception.",
 };
 

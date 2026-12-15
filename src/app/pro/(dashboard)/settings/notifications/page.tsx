@@ -91,7 +91,7 @@ export default function NotificationsSettingsPage() {
     .replace("{service_name}", "Coupe Signature")
     .replace("{date}", "Mardi 24 Oct.")
     .replace("{time}", "14h00")
-    .replace("{link}", "belora.com/r/b9f2");
+    .replace("{link}", "prestalinea.com/r/b9f2");
 
   const hasError = isError || Boolean(error);
 
@@ -245,7 +245,7 @@ export default function NotificationsSettingsPage() {
                     {previewSms}
                   </div>
                   <div className="text-right text-sm text-neutral-400 mt-1.5 font-medium">
-                    Expéditeur : Belora &bull; Aujourd&apos;hui à 10:42
+                    Expéditeur : Prestalinea &bull; Aujourd&apos;hui à 10:42
                   </div>
                 </div>
               </div>

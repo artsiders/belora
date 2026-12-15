@@ -804,7 +804,7 @@ export async function getProStaffMembers(venueId: string): Promise<ProStaffMembe
       id: s.id,
       name: s.name,
       role: s.role,
-      email: s.user?.email || "collaborateur@belora.com",
+      email: s.user?.email || "collaborateur@prestalinea.com",
       phone: s.user?.phone || "",
       avatar: s.avatarUrl || "/images/artisans/artisan-1.jpg",
       color: s.color || "#82385a",

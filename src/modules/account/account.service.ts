@@ -196,8 +196,8 @@ export async function getCustomerBookings(
       venueName: b.venue.name,
       venueSlug: b.venue.slug,
       venueImage: "/images/venues/atelier-botanique.jpg",
-      serviceName: primaryItem?.service.name || "Soin & Rituel Belora",
-      artisanName: primaryItem?.staff.name || "Artisan Belora",
+      serviceName: primaryItem?.service.name || "Soin & Rituel Prestalinea",
+      artisanName: primaryItem?.staff.name || "Artisan Prestalinea",
       date: dateFormatted.charAt(0).toUpperCase() + dateFormatted.slice(1),
       time: timeFormatted,
       rawDate: startTime.toISOString(),
@@ -342,7 +342,7 @@ export async function cancelBookingByCustomer(
   // Notification e-mail d'annulation via Resend
   await sendBookingCancellationEmail(
     booking.id,
-    reason || "Annulé par le client via l'espace Belora"
+    reason || "Annulé par le client via l'espace Prestalinea"
   );
 
   const refundAmountEuros = refundSuccess ? booking.depositCents / 100 : 0;

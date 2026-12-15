@@ -3,10 +3,10 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import type { Adapter, AdapterUser } from "next-auth/adapters";
 
 /**
- * Adaptateur Prisma sur-mesure pour NextAuth v5 dans Belora.
+ * Adaptateur Prisma sur-mesure pour NextAuth v5 dans Prestalinea.
  * 
  * Cet adaptateur assure la compatibilité transparente entre le schéma NextAuth
- * (qui attend un champ `name`) et le schéma PostgreSQL Belora (qui stocke `firstName`
+ * (qui attend un champ `name`) et le schéma PostgreSQL Prestalinea (qui stocke `firstName`
  * et `lastName` obligatoires, sans champ `name` brut).
  */
 export function createBeloraAuthAdapter(prisma: PrismaClient): Adapter {
@@ -32,12 +32,12 @@ export function createBeloraAuthAdapter(prisma: PrismaClient): Adapter {
     async createUser(data: AdapterUser): Promise<AdapterUser> {
       const rawName = (data.name || "").trim();
       let firstName = "Client";
-      let lastName = "Belora";
+      let lastName = "Prestalinea";
 
       if (rawName) {
         const parts = rawName.split(/\s+/);
         firstName = parts[0] || "Client";
-        lastName = parts.slice(1).join(" ") || parts[0] || "Belora";
+        lastName = parts.slice(1).join(" ") || parts[0] || "Prestalinea";
       }
 
       const email = (data.email || "").toLowerCase().trim();

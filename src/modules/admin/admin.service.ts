@@ -28,7 +28,7 @@ export type AdminContextResult =
   | { error: string; status: number };
 
 /**
- * Vérifie que l'utilisateur connecté possède les privilèges Administrateur Belora.
+ * Vérifie que l'utilisateur connecté possède les privilèges Administrateur Prestalinea.
  */
 export async function getAdminContext(
   request: Request
@@ -344,7 +344,7 @@ export async function updateAdminVenue(
 }
 
 // =============================================================================
-// CRÉATION ASSISTÉE D'ÉTABLISSEMENT (ONBOARDING BELORA)
+// CRÉATION ASSISTÉE D'ÉTABLISSEMENT (ONBOARDING PRESTALINEA)
 // =============================================================================
 
 export interface AssistedVenueResult {
@@ -960,7 +960,7 @@ export async function updateAdminBookingStatus(
     data: {
       status: input.status,
       cancellationReason: isCancelling
-        ? input.cancellationReason || "Annulé par l'administrateur Belora"
+        ? input.cancellationReason || "Annulé par l'administrateur Prestalinea"
         : null,
       cancelledAt: isCancelling ? new Date() : null,
     },

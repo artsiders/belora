@@ -115,20 +115,20 @@ export function MainNav() {
     <>
       <header className="sticky top-0 z-40 w-full border-b border-neutral-200/80 bg-white/95 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 h-16 sm:h-18 flex items-center justify-between">
-          {/* 1. Logo Belora officiel */}
+          {/* 1. Logo Prestalinea officiel */}
           <Link
             href="/"
             onClick={closeMenu}
             className="flex items-center"
-            aria-label="Belora - Accueil"
+            aria-label="Prestalinea - Accueil"
           >
             <Image
-              src="/images/logos/belora.svg"
-              alt="Belora"
-              width={182}
-              height={80}
+              src="/images/logos/prestalinea.svg"
+              alt="Prestalinea"
+              width={227}
+              height={20}
               priority
-              className="object-contain h-7 w-auto"
+              className="object-contain h-5 w-auto"
             />
           </Link>
 
@@ -203,8 +203,8 @@ export function MainNav() {
                           {role === "ADMIN"
                             ? "Administrateur"
                             : role === "PRO"
-                            ? "Professionnel Belora"
-                            : "Membre Belora"}
+                            ? "Professionnel Prestalinea"
+                            : "Membre Prestalinea"}
                         </span>
                       </div>
 
@@ -330,14 +330,14 @@ export function MainNav() {
               >
                 {/* Barre supérieure avec Logo et bouton de fermeture rond élégant */}
                 <div className="h-16 px-5 sm:px-8 border-b border-neutral-200/80 flex items-center justify-between shrink-0 bg-white">
-                  <Link href="/" onClick={closeMenu} aria-label="Belora - Accueil">
+                  <Link href="/" onClick={closeMenu} aria-label="Prestalinea - Accueil">
                     <Image
-                      src="/images/logos/belora.svg"
-                      alt="Belora"
-                      width={182}
-                      height={80}
+                      src="/images/logos/prestalinea.svg"
+                      alt="Prestalinea"
+                      width={227}
+                      height={20}
                       priority
-                      className="object-contain h-7 w-auto"
+                      className="object-contain h-5 w-auto"
                     />
                   </Link>
 
@@ -411,7 +411,7 @@ export function MainNav() {
                     </div>
                   </div>
 
-                  {/* Section inférieure : Belora Pro & Authentification */}
+                  {/* Section inférieure : Prestalinea Pro & Authentification */}
                   <div className="space-y-4 pt-6 border-t border-neutral-200/80">
                     {status === "authenticated" && user ? (
                       <div className="space-y-3">
@@ -431,7 +431,7 @@ export function MainNav() {
                                 ? "Administrateur"
                                 : role === "PRO"
                                 ? "Professionnel"
-                                : "Client Belora"}
+                                : "Client Prestalinea"}
                             </span>
                           </div>
                         </div>
@@ -489,7 +489,7 @@ export function MainNav() {
                       </div>
                     ) : (
                       <>
-                        {/* Carte raffinée Belora Pro */}
+                        {/* Carte raffinée Prestalinea Pro */}
                         <Link
                           href="/pro/join"
                           onClick={closeMenu}
@@ -500,7 +500,7 @@ export function MainNav() {
                               Espace Professionnel
                             </span>
                             <span className="text-sm font-semibold text-neutral-50">
-                              Développer votre salon avec Belora Pro
+                              Développer votre salon avec Prestalinea Pro
                             </span>
                           </div>
                           <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0">

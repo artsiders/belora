@@ -103,10 +103,10 @@ export function AdminSidebar() {
           <Link
             href="/admin/dashboard"
             className="flex items-center justify-center group"
-            title="Belora Admin"
+            title="Prestalinea Admin"
           >
             <div className="w-9 h-9 rounded-xl bg-neutral-900 border border-neutral-700/80 flex items-center justify-center font-bold text-white text-base shadow-xs group-hover:border-secondary-500 transition-colors">
-              B
+              P
             </div>
           </Link>
         ) : (
@@ -115,15 +115,15 @@ export function AdminSidebar() {
             <Link
               href="/admin/dashboard"
               className="flex items-center gap-2"
-              aria-label="Belora Admin"
+              aria-label="Prestalinea Admin"
             >
               <Image
-                src="/images/logos/belora.svg"
-                alt="Belora"
-                width={100}
-                height={26}
+                src="/images/logos/prestalinea.svg"
+                alt="Prestalinea"
+                width={227}
+                height={20}
                 priority
-                className="object-contain h-5 sm:h-6 w-auto brightness-0 invert"
+                className="object-contain h-4 sm:h-5 w-auto brightness-0 invert"
               />
             </Link>
             <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-300 bg-secondary-950/80 border border-secondary-600/40 px-1.5 py-0.5 rounded">
@@ -182,10 +182,10 @@ export function AdminSidebar() {
 
       {/* Footer Navigation épuré (Pas de doublon de Déconnexion car gérée dans le profil) */}
       <div className="p-3 border-t border-neutral-800/80 space-y-2">
-        {/* Lien Retour sur Belora.com */}
+        {/* Lien Retour sur Prestalinea.com */}
         <Link
           href="/"
-          title={isCollapsed ? "Retour sur Belora.com" : undefined}
+          title={isCollapsed ? "Retour sur Prestalinea.com" : undefined}
           className={`flex items-center text-xs font-medium text-neutral-400 hover:text-white hover:bg-neutral-900 rounded-xl transition-colors ${
             isCollapsed
               ? "justify-center p-2.5"

@@ -8,13 +8,13 @@ import { BookingStatus, PaymentStatus } from "@prisma/client";
 describe("Sprint 5 - Tunnel de Réservation & Flux Financier Stripe Connect", () => {
   const cleanupTestData = async () => {
     await db.bookingItem.deleteMany({
-      where: { booking: { clientEmail: "eleonore@test-belora.fr" } },
+      where: { booking: { clientEmail: "eleonore@test-prestalinea.com" } },
     });
     await db.booking.deleteMany({
-      where: { clientEmail: "eleonore@test-belora.fr" },
+      where: { clientEmail: "eleonore@test-prestalinea.com" },
     });
     await db.customerCRM.deleteMany({
-      where: { email: "eleonore@test-belora.fr" },
+      where: { email: "eleonore@test-prestalinea.com" },
     });
   };
 
@@ -55,7 +55,7 @@ describe("Sprint 5 - Tunnel de Réservation & Flux Financier Stripe Connect", ()
       startTime: futureDate.toISOString(),
       clientName: "Éléonore Da Silva",
       clientPhone: "06 99 88 77 66",
-      clientEmail: "eleonore@test-belora.fr",
+      clientEmail: "eleonore@test-prestalinea.com",
       notes: "Soin doux pour cuir chevelu sensible",
     };
 
@@ -78,7 +78,7 @@ describe("Sprint 5 - Tunnel de Réservation & Flux Financier Stripe Connect", ()
 
     // 2. Vérification CRM
     const customer = await db.customerCRM.findFirst({
-      where: { email: "eleonore@test-belora.fr" },
+      where: { email: "eleonore@test-prestalinea.com" },
     });
     expect(customer).toBeDefined();
     expect(customer!.firstName).toBe("Éléonore");

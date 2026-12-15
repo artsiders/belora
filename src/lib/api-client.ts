@@ -7,7 +7,7 @@ export interface ApiErrorResponse {
 }
 
 /**
- * Instance Axios préconfigurée pour Belora (Directive .agents/AGENTS.md Règle 17).
+ * Instance Axios préconfigurée pour Prestalinea (Directive .agents/AGENTS.md Règle 17).
  * Centralise les appels vers les API Routes (/api/...) avec normalisation des erreurs.
  */
 export const apiClient: AxiosInstance = axios.create({

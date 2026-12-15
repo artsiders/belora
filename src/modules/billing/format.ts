@@ -71,7 +71,7 @@ export function commissionHeadline(commission: PublicPricing["commission"], rate
     case "DISABLED":
       return "Aucune commission sur vos réservations";
     case "NEW_CLIENTS_ONLY":
-      return `0 % sur vos habitués, ${formatRate(rate)} uniquement sur les nouveaux clients apportés par Belora`;
+      return `0 % sur vos habitués, ${formatRate(rate)} uniquement sur les nouveaux clients apportés par Prestalinea`;
     case "ALL_MARKETPLACE":
       return `${formatRate(rate)} sur les réservations issues de la marketplace, 0 % via votre lien de réservation`;
   }
@@ -80,13 +80,13 @@ export function commissionHeadline(commission: PublicPricing["commission"], rate
 /** Explication détaillée des règles (page tarifs, FAQ, espace pro). */
 export function commissionDetails(commission: PublicPricing["commission"]): string[] {
   if (commission.mode === "DISABLED") {
-    return ["Belora ne prélève aucune commission sur les rendez-vous : seul l'abonnement est facturé."];
+    return ["Prestalinea ne prélève aucune commission sur les rendez-vous : seul l'abonnement est facturé."];
   }
   const lines: string[] = [];
   lines.push(
     commission.mode === "NEW_CLIENTS_ONLY"
-      ? "La commission ne s'applique qu'à la première réservation d'un client qui n'est pas encore dans votre fichier et qui vous a trouvé sur Belora."
-      : "La commission s'applique aux réservations faites depuis la recherche et les pages Belora."
+      ? "La commission ne s'applique qu'à la première réservation d'un client qui n'est pas encore dans votre fichier et qui vous a trouvé sur Prestalinea."
+      : "La commission s'applique aux réservations faites depuis la recherche et les pages Prestalinea."
   );
   lines.push(
     "Les rendez-vous pris via votre propre lien de réservation (site, réseaux sociaux) ou saisis dans votre agenda ne sont jamais commissionnés."
@@ -118,6 +118,6 @@ export function commissionDetails(commission: PublicPricing["commission"]): stri
 export function planCommissionLine(plan: PublicPlan, mode: PublicPricing["commission"]["mode"]): string | null {
   if (mode === "DISABLED" || plan.commissionRate <= 0) return "Aucune commission sur vos réservations";
   return mode === "NEW_CLIENTS_ONLY"
-    ? `Commission de ${formatRate(plan.commissionRate)} sur les nouveaux clients Belora uniquement`
+    ? `Commission de ${formatRate(plan.commissionRate)} sur les nouveaux clients Prestalinea uniquement`
     : `Commission de ${formatRate(plan.commissionRate)} sur les réservations de la marketplace`;
 }

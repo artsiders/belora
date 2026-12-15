@@ -56,7 +56,7 @@ export async function startTrial(
   });
 }
 
-/** Attribution manuelle par l'équipe Belora (offert, prolongation d'essai, changement de forfait). */
+/** Attribution manuelle par l'équipe Prestalinea (offert, prolongation d'essai, changement de forfait). */
 export async function setVenueSubscriptionByAdmin(venueId: string, input: AdminVenueSubscriptionInput) {
   const plan = await db.subscriptionPlan.findUnique({ where: { id: input.planId } });
   if (!plan) throw new Error("Forfait introuvable.");
@@ -162,7 +162,7 @@ export async function venueAcceptsOnlineBookings(venueId: string): Promise<boole
 function assertBillingAvailable() {
   if (!isStripeConfigured()) {
     throw new BillingUnavailableError(
-      "Le paiement en ligne de l'abonnement n'est pas encore disponible. Contactez l'équipe Belora pour activer votre forfait."
+      "Le paiement en ligne de l'abonnement n'est pas encore disponible. Contactez l'équipe Prestalinea pour activer votre forfait."
     );
   }
 }
@@ -170,7 +170,7 @@ function assertBillingAvailable() {
 async function ensureStripeProduct(plan: SubscriptionPlan): Promise<string> {
   if (plan.stripeProductId) return plan.stripeProductId;
   const product = await stripe.products.create({
-    name: `Belora Pro - ${plan.name}`,
+    name: `Prestalinea Pro - ${plan.name}`,
     metadata: { planId: plan.id },
   });
   await db.subscriptionPlan.update({ where: { id: plan.id }, data: { stripeProductId: product.id } });

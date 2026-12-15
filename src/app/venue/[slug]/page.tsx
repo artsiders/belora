@@ -155,7 +155,7 @@ async function VenueContent({ params }: VenuePageProps) {
         name: m.name,
         role: m.role,
         avatar: m.avatarUrl || "/images/artisans/artisan-1.jpg",
-        bio: "Artisan qualifié de la Maison Belora.",
+        bio: "Artisan qualifié de la Maison Prestalinea.",
       }))
     : mockVenue!.team;
 
@@ -499,7 +499,7 @@ async function VenueContent({ params }: VenuePageProps) {
                 <div className="p-3.5 rounded-xl bg-neutral-100/70 text-sm text-neutral-600 space-y-1.5 border border-primary-200/60">
                   <div className="flex items-center gap-1.5 font-semibold text-neutral-800">
                     <ShieldCheck className="w-4 h-4 text-primary-600" />
-                    <span>Garantie Sanctuaire Belora</span>
+                    <span>Garantie Sanctuaire Prestalinea</span>
                   </div>
                   <p className="leading-snug">
                     Salon audité par nos équipes. Horaires strictement respectés et

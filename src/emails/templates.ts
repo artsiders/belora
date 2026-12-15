@@ -1,5 +1,5 @@
 /**
- * Gabarits HTML des e-mails transactionnels Belora.
+ * Gabarits HTML des e-mails transactionnels Prestalinea.
  * Conforme aux règles d'AGENTS.md :
  * - Aucune utilisation d'émojis (Règle 5).
  * - Palette sobre et luxueuse (Figue signature #82385a, Marine #0f2238, Fond Lin #fcfaf7).
@@ -74,10 +74,10 @@ export function renderBookingConfirmationEmail(data: BookingEmailData): { subjec
     <tr>
       <td align="center">
         <table role="presentation" width="100%" style="max-width: 580px; background-color: #ffffff; border-radius: 16px; border: 1px solid #e7dfd5; overflow: hidden;">
-          <!-- En-tête Belora -->
+          <!-- En-tête Prestalinea -->
           <tr>
             <td style="padding: 28px 32px; background-color: #0f172a; text-align: center;">
-              <span style="font-size: 20px; font-weight: 800; letter-spacing: 2px; color: #ffffff; text-transform: uppercase;">BELORA</span>
+              <span style="font-size: 20px; font-weight: 800; letter-spacing: 2px; color: #ffffff; text-transform: uppercase;">PRESTALINEA</span>
             </td>
           </tr>
 
@@ -130,7 +130,7 @@ export function renderBookingConfirmationEmail(data: BookingEmailData): { subjec
           <tr>
             <td style="padding: 20px 32px; background-color: #faf8f5; border-top: 1px solid #ede5da; text-align: center;">
               <p style="margin: 0; font-size: 12px; color: #94a3b8;">
-                Belora &mdash; La plateforme des artisans de beaut&eacute; & de bien-&ecirc;tre d'exception.
+                Prestalinea &mdash; La plateforme des artisans de beaut&eacute; & de bien-&ecirc;tre d'exception.
               </p>
             </td>
           </tr>
@@ -155,7 +155,7 @@ export function renderProNewBookingEmail(data: BookingEmailData): { subject: str
 <head><meta charset="utf-8" /><title>${subject}</title></head>
 <body style="margin: 0; padding: 24px; background-color: #f7f5f2; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
   <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 14px; border: 1px solid #e7dfd5; padding: 28px;">
-    <span style="font-size: 12px; font-weight: 700; color: #82385a; text-transform: uppercase; letter-spacing: 1px;">ESPACE PRO BELORA</span>
+    <span style="font-size: 12px; font-weight: 700; color: #82385a; text-transform: uppercase; letter-spacing: 1px;">ESPACE PRO PRESTALINEA</span>
     <h1 style="margin: 8px 0 16px 0; font-size: 20px; color: #0f172a;">Nouvelle r&eacute;servation re&ccedil;ue</h1>
     <p style="font-size: 14px; color: #475569; line-height: 1.6;">
       Un nouveau rendez-vous a &eacute;t&eacute; programm&eacute; pour votre &eacute;tablissement <strong>${data.venueName}</strong>.
@@ -172,7 +172,7 @@ export function renderProNewBookingEmail(data: BookingEmailData): { subject: str
     </div>
 
     <p style="margin: 0; font-size: 12px; color: #94a3b8;">
-      Ce rendez-vous est d&eacute;j&agrave; synchronis&eacute; dans votre Agenda Pro Belora.
+      Ce rendez-vous est d&eacute;j&agrave; synchronis&eacute; dans votre Agenda Pro Prestalinea.
     </p>
   </div>
 </body>

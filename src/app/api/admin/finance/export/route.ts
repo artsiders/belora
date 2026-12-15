@@ -24,7 +24,7 @@ export async function GET(request: Request) {
       "Client",
       "Montant Total TTC (EUR)",
       "Acompte En Ligne (EUR)",
-      "Commission Belora (EUR)",
+      "Commission Prestalinea (EUR)",
       "Statut",
       "Stripe Payment Intent",
       "Date",

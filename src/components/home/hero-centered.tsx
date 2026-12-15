@@ -77,7 +77,7 @@ export function HeroCentered() {
       <div className="absolute inset-0 z-0">
         <Image
           src="/images/heroes/people-collage-design.webp"
-          alt="Belora - Beauté, bien-être et communauté"
+          alt="Prestalinea - Beauté, bien-être et communauté"
           fill
           priority
           sizes="100vw"

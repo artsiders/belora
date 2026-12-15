@@ -220,7 +220,7 @@ export function ProJoinFlow() {
                 Programme Partenaires
               </span>
               <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl text-neutral-950 font-normal tracking-tight text-balance">
-                Devenir partenaire Belora Pro
+                Devenir partenaire Prestalinea Pro
               </h1>
               <p className="text-sm sm:text-base text-neutral-600 font-normal leading-relaxed max-w-md mx-auto text-pretty">
                 Rejoignez le premier cercle d’artisans et maisons du soin.
@@ -291,7 +291,7 @@ export function ProJoinFlow() {
                 href="/login"
                 className="font-semibold text-neutral-900 hover:text-primary-700 underline underline-offset-4"
               >
-                Connexion Belora Pro
+                Connexion Prestalinea Pro
               </Link>
             </p>
           </div>
@@ -323,7 +323,7 @@ export function ProJoinFlow() {
             {/* Tag marque épuré */}
             <div className="inline-flex items-center gap-2">
               <span className="text-sm font-bold uppercase tracking-widest text-primary-300">
-                Belora Pro
+                Prestalinea Pro
               </span>
             </div>
 

@@ -14,7 +14,7 @@ export default function AuthLayout({
         {/* Photographie d’ambiance haute définition */}
         <Image
           src="/images/auth/auth-editorial.jpg"
-          alt="Ambiance feutrée d'un sanctuaire de soin Belora"
+          alt="Ambiance feutrée d'un sanctuaire de soin Prestalinea"
           fill
           priority
           sizes="(min-width: 1024px) 45vw, 100vw"
@@ -27,20 +27,20 @@ export default function AuthLayout({
           aria-hidden="true"
         />
 
-        {/* En-tête : Logo Belora & Retour accueil */}
+        {/* En-tête : Logo Prestalinea & Retour accueil */}
         <div className="relative z-10 flex items-center justify-between">
         <Link
           href="/"
           className="flex items-center gap-2 group"
-          aria-label="Belora - Retour à l'accueil"
+          aria-label="Prestalinea - Retour à l'accueil"
         >
           <Image
-            src="/images/logos/belora.svg"
-            alt="Belora"
-            width={182}
-            height={80}
+            src="/images/logos/prestalinea.svg"
+            alt="Prestalinea"
+            width={227}
+            height={20}
             priority
-            className="object-contain h-7 w-auto brightness-0 invert"
+            className="object-contain h-5 w-auto brightness-0 invert"
           />
         </Link>
 
@@ -86,15 +86,15 @@ export default function AuthLayout({
           <Link
             href="/"
             className="lg:hidden flex items-center"
-            aria-label="Belora - Accueil"
+            aria-label="Prestalinea - Accueil"
           >
             <Image
-              src="/images/logos/belora.svg"
-              alt="Belora"
-              width={182}
-              height={80}
+              src="/images/logos/prestalinea.svg"
+              alt="Prestalinea"
+              width={227}
+              height={20}
               priority
-              className="object-contain h-7 w-auto"
+              className="object-contain h-5 w-auto"
             />
           </Link>
 
@@ -116,7 +116,7 @@ export default function AuthLayout({
 
         {/* Pied de page sobre */}
         <div className="pt-8 mt-8 border-t border-neutral-200/80 text-center sm:flex sm:items-center sm:justify-between text-sm text-neutral-500">
-          <p>© 2026 Belora · Tous droits réservés.</p>
+          <p>© 2026 Prestalinea · Tous droits réservés.</p>
           <div className="flex items-center justify-center gap-4 mt-2 sm:mt-0">
             <Link href="/privacy" className="hover:text-neutral-900 transition-colors">
               Confidentialité

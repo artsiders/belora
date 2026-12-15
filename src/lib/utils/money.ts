@@ -1,6 +1,6 @@
 /**
  * Utilitaires financiers pour la manipulation monétaire stricte en centimes (minor units).
- * Règle d'or Belora : aucun flottant n'est persisté ou manipulé dans les calculs monétaires.
+ * Règle d'or Prestalinea : aucun flottant n'est persisté ou manipulé dans les calculs monétaires.
  */
 
 /**
@@ -46,7 +46,7 @@ export function calculateDeposit(totalTtcCents: number, percentage: number = 30)
 }
 
 /**
- * Calcule la commission prélevée par la plateforme Belora (ex: 1.8%)
+ * Calcule la commission prélevée par la plateforme Prestalinea (ex: 1.8%)
  */
 export function calculatePlatformCommission(
   totalTtcCents: number,

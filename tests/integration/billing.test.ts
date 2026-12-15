@@ -7,7 +7,7 @@ import { POST as createBookingRoute } from "@/app/api/bookings/route";
 import { assertWithinPlanLimit, PlanLimitError } from "@/modules/billing/subscription.service";
 
 const adminEmail = "admin@yopmail.com";
-const testEmails = ["billing.new@test-belora.fr", "billing.direct@test-belora.fr"];
+const testEmails = ["billing.new@test-prestalinea.com", "billing.direct@test-prestalinea.com"];
 
 describe("Forfaits, limites et commission d'acquisition", () => {
   let venueId: string;

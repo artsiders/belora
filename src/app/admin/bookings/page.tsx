@@ -430,7 +430,7 @@ export default function AdminBookingsPage() {
                   <span>{selectedBooking.remainingEuros.toFixed(2)} €</span>
                 </div>
                 <div className="pt-2 border-t border-neutral-200 flex justify-between font-bold text-neutral-900">
-                  <span>Commission Belora ({(selectedBooking.commissionRate * 100).toFixed(1)}%)</span>
+                  <span>Commission Prestalinea ({(selectedBooking.commissionRate * 100).toFixed(1)}%)</span>
                   <span>{selectedBooking.commissionEuros.toFixed(2)} €</span>
                 </div>
               </div>
@@ -540,7 +540,7 @@ export default function AdminBookingsPage() {
                   updateStatusMutation.mutate({
                     id: cancelModalBooking.id,
                     status: "CANCELLED",
-                    cancellationReason: cancelReason || "Annulé par l'administration Belora",
+                    cancellationReason: cancelReason || "Annulé par l'administration Prestalinea",
                   })
                 }
                 disabled={updateStatusMutation.isPending}

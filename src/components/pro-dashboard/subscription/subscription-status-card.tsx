@@ -15,7 +15,7 @@ interface SubscriptionStatusCardProps {
 const dateFormatter = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
 function statusMessage(sub: VenueSubscriptionSummary): string {
-  if (sub.isComplimentary) return "Votre forfait est offert par l'équipe Belora.";
+  if (sub.isComplimentary) return "Votre forfait est offert par l'équipe Prestalinea.";
   switch (sub.state) {
     case "trialing":
       return sub.trialDaysLeft !== null

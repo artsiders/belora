@@ -80,7 +80,7 @@ export default function AdminDashboardPage() {
             Vue d&apos;ensemble de la Marketplace
           </h2>
           <p className="text-sm text-neutral-500 mt-1">
-            Indicateurs d&apos;activité, revenus consolidés et volume des réservations Belora.
+            Indicateurs d&apos;activité, revenus consolidés et volume des réservations Prestalinea.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -141,7 +141,7 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Commissions Belora */}
+        {/* Commissions Prestalinea */}
         <div className="bg-white rounded-xl border border-neutral-200/80 p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-neutral-500 uppercase tracking-wider">
@@ -160,7 +160,7 @@ export default function AdminDashboardPage() {
               </div>
             )}
             <p className="text-xs text-neutral-500 mt-1">
-              Revenu net généré par Belora
+              Revenu net généré par Prestalinea
             </p>
           </div>
         </div>

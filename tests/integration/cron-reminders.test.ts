@@ -25,7 +25,7 @@ describe("Sprint 6 - Tâche Automatisée de Rappels (Worker Cron)", () => {
         reference: "#BEL-CRON1",
         venueId: venue.id,
         clientName: "Testeur Cron",
-        clientEmail: "cron-test@belora.fr",
+        clientEmail: "cron-test@prestalinea.com",
         clientPhone: "06 00 11 22 33",
         status: BookingStatus.CONFIRMED,
         totalPriceCents: 5000,

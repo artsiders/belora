@@ -11,7 +11,7 @@ const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
-  console.log("🌱 Starting Belora database seed...");
+  console.log("🌱 Starting Prestalinea database seed...");
 
   // 1. Nettoyage ordonné des données existantes (pour idempotence du seed)
   await prisma.review.deleteMany();
@@ -37,7 +37,7 @@ async function main() {
 
   console.log("🧹 Previous tables cleaned.");
 
-  // 2. Création des Paramètres Plateforme Belora
+  // 2. Création des Paramètres Plateforme Prestalinea
   await prisma.platformSetting.create({
     data: {
       defaultCommissionRate: 0.018, // 1.8%
@@ -55,7 +55,7 @@ async function main() {
       email: "admin@yopmail.com",
       passwordHash: commonPasswordHash,
       firstName: "Alexandre",
-      lastName: "De Belora",
+      lastName: "De Prestalinea",
       phone: "01 89 00 00 01",
       role: Role.ADMIN,
       emailVerified: new Date(),
@@ -536,7 +536,7 @@ async function main() {
       email: "client@yopmail.com",
       userId: clientUser.id,
       isVip: false,
-      notes: "Compte particulier test Belora. Première visite en cours.",
+      notes: "Compte particulier test Prestalinea. Première visite en cours.",
       techFormulas: {
         hairType: "Normal, souple",
         naturalBase: "Châtain moyen (Base 4)",
@@ -617,7 +617,7 @@ async function main() {
       phone: "06 45 78 12 90",
       email: "lea.morin@yopmail.com",
       isVip: false,
-      notes: "Nouvelle cliente orientée via la marketplace Belora.",
+      notes: "Nouvelle cliente orientée via la marketplace Prestalinea.",
       totalVisits: 2,
       totalSpentCents: 13500,
     },
@@ -1046,7 +1046,7 @@ async function main() {
   const billing = await bootstrapBilling(prisma);
   console.log("Facturation initialisée :", billing);
 
-  console.log("✅ Belora seed completed successfully!");
+  console.log("✅ Prestalinea seed completed successfully!");
 }
 
 main()

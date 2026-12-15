@@ -72,7 +72,7 @@ export function CategoryGuide({ category }: CategoryGuideProps) {
             </div>
             <div>
               <h4 className="text-sm sm:text-base font-bold text-neutral-950">
-                La Charte Sanctuaire Belora
+                La Charte Sanctuaire Prestalinea
               </h4>
               <p className="text-sm text-neutral-500 font-normal">
                 Tous les établissements référencés sont visités et réévalués chaque trimestre.

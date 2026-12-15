@@ -60,11 +60,11 @@ export function Footer() {
               className="text-2xl font-bold tracking-tight text-neutral-50 inline-block hover:text-white transition-colors"
             >
               <Image
-                src="/images/logos/belora.svg"
-                alt="Belora"
-                width={120}
-                height={40}
-                className="w-auto h-7 filter brightness-0 invert"
+                src="/images/logos/prestalinea.svg"
+                alt="Prestalinea"
+                width={227}
+                height={20}
+                className="w-auto h-5 filter brightness-0 invert"
                 priority
               />
             </Link>
@@ -118,7 +118,7 @@ export function Footer() {
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link href="/pro" className="hover:text-white transition-colors">
-                  Belora Pro pour les salons
+                  Prestalinea Pro pour les salons
                 </Link>
               </li>
               <li>
@@ -183,7 +183,7 @@ export function Footer() {
 
         {/* Ligne inférieure */}
         <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-neutral-400">
-          <p>© 2026 Belora - L’artisanat du soin d’exception.</p>
+          <p>© 2026 Prestalinea - L’artisanat du soin d’exception.</p>
 
           <div className="flex items-center gap-6">
             <Link href="/privacy" className="hover:text-white transition-colors">

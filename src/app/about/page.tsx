@@ -28,7 +28,7 @@ export default function AboutPage() {
       num: "04",
       title: "Sanctuarisation du temps & zéro attente",
       description:
-        "Un client Belora ne doit jamais patienter 30 minutes dans un hall bruyant. Les plannings sont rigoureusement cadencés pour préserver l'intimité de chaque prestation.",
+        "Un client Prestalinea ne doit jamais patienter 30 minutes dans un hall bruyant. Les plannings sont rigoureusement cadencés pour préserver l'intimité de chaque prestation.",
     },
   ];
 
@@ -42,7 +42,7 @@ export default function AboutPage() {
           <div className="container-belora">
             <div className="max-w-3xl space-y-6">
               <span className="eyebrow text-primary-700 font-semibold tracking-widest block">
-                Manifeste · L’Esprit Belora
+                Manifeste · L’Esprit Prestalinea
               </span>
 
               <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl text-neutral-950 leading-[1.08] text-balance">
@@ -50,7 +50,7 @@ export default function AboutPage() {
               </h1>
 
               <p className="text-base sm:text-lg text-neutral-700 leading-relaxed font-normal text-pretty">
-                Dans un monde saturé d’usines à rendez-vous où les clients sont traités comme des numéros sur une chaîne d’assemblage, Belora est né d’une conviction simple : le cheveu, la peau et le corps méritent du temps, du silence et des mains expertes.
+                Dans un monde saturé d’usines à rendez-vous où les clients sont traités comme des numéros sur une chaîne d’assemblage, Prestalinea est né d’une conviction simple : le cheveu, la peau et le corps méritent du temps, du silence et des mains expertes.
               </p>
             </div>
           </div>
@@ -81,7 +81,7 @@ export default function AboutPage() {
                     Les plateformes généralistes ont standardisé la réservation en compressant les temps de pose, en banalisant les salons indépendants et en encourageant une course au volume délétère pour la qualité du geste.
                   </p>
                   <p>
-                    Belora prend le contre-pied absolu. Nous construisons une maison d’édition vivante qui sélectionne exclusivement les artisans d’exception : ceux qui prennent le temps d’un diagnostic approfondi, qui privilégient les pigments végétaux et qui soignent l’acoustique de leur lieu pour vous offrir un véritable sas de décompression.
+                    Prestalinea prend le contre-pied absolu. Nous construisons une maison d’édition vivante qui sélectionne exclusivement les artisans d’exception : ceux qui prennent le temps d’un diagnostic approfondi, qui privilégient les pigments végétaux et qui soignent l’acoustique de leur lieu pour vous offrir un véritable sas de décompression.
                   </p>
                 </div>
 
@@ -104,7 +104,7 @@ export default function AboutPage() {
                 Notre protocole d’audit en 4 critères.
               </h2>
               <p className="text-sm sm:text-base text-neutral-600 leading-relaxed font-normal">
-                Moins de 15% des établissements candidats intègrent la sélection officielle Belora.
+                Moins de 15% des établissements candidats intègrent la sélection officielle Prestalinea.
               </p>
             </div>
 

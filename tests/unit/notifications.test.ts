@@ -51,7 +51,7 @@ describe("Sprint 6 - Templates E-mails & Notifications SMS", () => {
     const { subject, html } = renderProNewBookingEmail(sampleData);
 
     expect(subject).toContain("Nouveau rendez-vous : Claire Dumont");
-    expect(html).toContain("ESPACE PRO BELORA");
+    expect(html).toContain("ESPACE PRO PRESTALINEA");
     expect(html).toContain("06 12 34 56 78");
     expect(html).toContain("claire@example.com");
     expect(html).toContain("91 &euro;");
@@ -120,7 +120,7 @@ describe("Sprint 6 - Templates E-mails & Notifications SMS", () => {
 
     expect(res.success).toBe(true);
     expect(res.content).toBe(
-      "Rappel Belora : Votre rdv chez L'Atelier Botanique est demain à 14h00 avec Hélène. Adresse : 18 rue de Turenne Paris."
+      "Rappel Prestalinea : Votre rdv chez L'Atelier Botanique est demain à 14h00 avec Hélène. Adresse : 18 rue de Turenne Paris."
     );
     expect(res.recipient).toBe("+33612345678");
     expect(res.content).not.toMatch(/[\u{1F300}-\u{1F9FF}]/u);

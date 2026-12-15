@@ -8,7 +8,7 @@ export default function HelpPage() {
       category: "Réservations & Rendez-vous",
       questions: [
         {
-          q: "Comment fonctionne la réservation sur Belora ?",
+          q: "Comment fonctionne la réservation sur Prestalinea ?",
           a: "Choisissez votre maison de soin, sélectionnez les prestations désirées et choisissez un créneau horaire en direct. La confirmation est immédiate, sans aucun échange téléphonique nécessaire.",
         },
         {
@@ -30,7 +30,7 @@ export default function HelpPage() {
         },
         {
           q: "Les tarifs affichés sont-ils garantis ?",
-          a: "Absolument. Les prix indiqués sur Belora sont stricts, transparents, TTC et convenus avec chaque établissement, sans mauvaise surprise lors du paiement.",
+          a: "Absolument. Les prix indiqués sur Prestalinea sont stricts, transparents, TTC et convenus avec chaque établissement, sans mauvaise surprise lors du paiement.",
         },
       ],
     },
@@ -38,7 +38,7 @@ export default function HelpPage() {
       category: "Pour les Salons & Artisans",
       questions: [
         {
-          q: "Comment référencer mon salon sur Belora ?",
+          q: "Comment référencer mon salon sur Prestalinea ?",
           a: "Vous pouvez soumettre votre candidature sur notre page dédiée aux professionnels (/pro). Notre équipe prendra contact avec vous pour planifier une visite d'audit.",
         },
         {
@@ -117,11 +117,11 @@ export default function HelpPage() {
             </p>
             <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
               <a
-                href="mailto:contact@belora.com"
+                href="mailto:contact@prestalinea.com"
                 className="btn btn-outline btn-sm inline-flex items-center gap-2"
               >
                 <Mail className="w-3.5 h-3.5" />
-                <span>Écrire à contact@belora.com</span>
+                <span>Écrire à contact@prestalinea.com</span>
               </a>
             </div>
           </div>

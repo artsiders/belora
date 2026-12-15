@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getPublicPricing } from "@/modules/billing/plan.service";
 import { errorResponse } from "@/lib/api-route";
 
-/** Tarifs publics de Belora Pro (page /pro et inscription). */
+/** Tarifs publics de Prestalinea Pro (page /pro et inscription). */
 export async function GET() {
   try {
     const pricing = await getPublicPricing();

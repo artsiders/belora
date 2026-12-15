@@ -26,9 +26,9 @@ describe("Sprint 1 - Authentification NextAuth v5 & Sécurité RBAC", () => {
       where: {
         email: {
           in: [
-            "test.client.sprint1@belora.com",
-            "test.pro.sprint1@belora.com",
-            "duplicate.test@belora.com",
+            "test.client.sprint1@prestalinea.com",
+            "test.pro.sprint1@prestalinea.com",
+            "duplicate.test@prestalinea.com",
           ],
         },
       },
@@ -37,7 +37,7 @@ describe("Sprint 1 - Authentification NextAuth v5 & Sécurité RBAC", () => {
 
   describe("API POST /api/auth/register (Client)", () => {
     it("creates a new customer account with hashed password and CUSTOMER role", async () => {
-      const email = "test.client.sprint1@belora.com";
+      const email = "test.client.sprint1@prestalinea.com";
 
       const req = new Request("http://localhost:3000/api/auth/register", {
         method: "POST",
@@ -71,7 +71,7 @@ describe("Sprint 1 - Authentification NextAuth v5 & Sécurité RBAC", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: "weak.pass@belora.com",
+          email: "weak.pass@prestalinea.com",
           password: "lowercaseonly",
           firstName: "Test",
           lastName: "Weak",
@@ -86,7 +86,7 @@ describe("Sprint 1 - Authentification NextAuth v5 & Sécurité RBAC", () => {
 
     it("rejects duplicate email with 409 Conflict", async () => {
       // Inscription préalable
-      const email = "duplicate.test@belora.com";
+      const email = "duplicate.test@prestalinea.com";
       await prisma.user.create({
         data: {
           email,
@@ -117,7 +117,7 @@ describe("Sprint 1 - Authentification NextAuth v5 & Sécurité RBAC", () => {
 
   describe("API POST /api/auth/register-pro (Professionnel)", () => {
     it("creates a Pro user, Venue, OpeningHours and Staff in an atomic transaction", async () => {
-      const email = "test.pro.sprint1@belora.com";
+      const email = "test.pro.sprint1@prestalinea.com";
 
       const req = new Request("http://localhost:3000/api/auth/register-pro", {
         method: "POST",

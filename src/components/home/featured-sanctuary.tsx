@@ -12,7 +12,7 @@ export function FeaturedSanctuary() {
             </h2>
           </div>
           <p className="text-sm sm:text-base text-fg-muted max-w-md">
-            Chaque salon référencé par Belora est visité et validé pour la qualité de son accueil, le silence du lieu et l’expertise de son équipe.
+            Chaque salon référencé par Prestalinea est visité et validé pour la qualité de son accueil, le silence du lieu et l’expertise de son équipe.
           </p>
         </div>
 

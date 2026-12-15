@@ -25,7 +25,7 @@ describe("Sprint 11 - Compte Client, Annulations & Avis Vérifiés", () => {
       where: {
         OR: [
           { reference: { startsWith: "#TEST-SP11" } },
-          { clientEmail: "temp.account.test@belora.fr" },
+          { clientEmail: "temp.account.test@prestalinea.com" },
         ],
       },
       select: { id: true },

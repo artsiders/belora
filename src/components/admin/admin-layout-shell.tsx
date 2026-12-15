@@ -71,8 +71,8 @@ export function AdminLayoutShell({
   const [isMobileOpen, setIsMobileOpen] = useState<boolean>(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState<boolean>(false);
 
-  const userName = session?.user?.name || propName || "Administrateur Belora";
-  const userEmail = session?.user?.email || propEmail || "admin@belora.com";
+  const userName = session?.user?.name || propName || "Administrateur Prestalinea";
+  const userEmail = session?.user?.email || propEmail || "admin@prestalinea.com";
 
   // Restore collapsed preference from localStorage
   useEffect(() => {
@@ -185,7 +185,7 @@ export function AdminLayoutShell({
               {/* Fil d'Ariane épuré */}
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400 hidden md:inline">
-                  Supervision Belora
+                  Supervision Prestalinea
                 </span>
                 <span className="text-neutral-300 hidden md:inline">&bull;</span>
                 <h1 className="text-sm font-bold text-neutral-900 truncate">
@@ -315,7 +315,7 @@ export function AdminLayoutShell({
                             >
                               <div className="flex items-center gap-2.5">
                                 <ExternalLink className="w-4 h-4 text-neutral-400" />
-                                <span>Voir le site public Belora</span>
+                                <span>Voir le site public Prestalinea</span>
                               </div>
                             </Link>
                           </div>

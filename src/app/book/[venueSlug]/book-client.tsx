@@ -217,7 +217,7 @@ export function BookClient({ venue }: BookClientProps) {
       if (!slotStart) bookingDate.setUTCHours(hours, minutes, 0, 0);
 
       const computedNotes = [
-        isGift ? "[FORMULE BON CADEAU BELORA]" : null,
+        isGift ? "[FORMULE BON CADEAU PRESTALINEA]" : null,
         isGift && recipientName.trim()
           ? `Bénéficiaire : ${recipientName.trim()}`
           : null,

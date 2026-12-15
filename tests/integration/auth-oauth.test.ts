@@ -10,12 +10,12 @@ interface BeloraTestUser extends AdapterUser {
   role?: Role;
 }
 
-describe("Sprint 1 & Auth - Intégration OAuth & Adaptateur Belora", () => {
+describe("Sprint 1 & Auth - Intégration OAuth & Adaptateur Prestalinea", () => {
   let adapter: ReturnType<typeof createBeloraAuthAdapter>;
 
-  const testEmail1 = "oauth.google.test1@belora.com";
-  const testEmail2 = "oauth.google.test2@belora.com";
-  const testEmailSingleName = "oauth.google.singlename@belora.com";
+  const testEmail1 = "oauth.google.test1@prestalinea.com";
+  const testEmail2 = "oauth.google.test2@prestalinea.com";
+  const testEmailSingleName = "oauth.google.singlename@prestalinea.com";
 
   beforeAll(() => {
     adapter = createBeloraAuthAdapter(prisma);

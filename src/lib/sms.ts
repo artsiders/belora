@@ -35,7 +35,7 @@ export async function sendBookingReminderSms(params: SendSmsParams) {
   const { recipientPhone, venueName, staffName, dateText, timeText, address } = params;
 
   const staffClause = staffName ? ` avec ${staffName}` : "";
-  const content = `Rappel Belora : Votre rdv chez ${venueName} est ${dateText} à ${timeText}${staffClause}. Adresse : ${address}.`;
+  const content = `Rappel Prestalinea : Votre rdv chez ${venueName} est ${dateText} à ${timeText}${staffClause}. Adresse : ${address}.`;
 
   const normalizedPhone = normalizePhoneNumber(recipientPhone);
 
@@ -54,7 +54,7 @@ export async function sendBookingReminderSms(params: SendSmsParams) {
     const response = await axios.post(
       "https://api.brevo.com/v3/transactionalSMS/sms",
       {
-        sender: "Belora",
+        sender: "Prestalinea",
         recipient: normalizedPhone,
         content,
         type: "transactional",

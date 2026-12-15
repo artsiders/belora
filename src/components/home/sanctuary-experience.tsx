@@ -37,7 +37,7 @@ export function SanctuaryExperience() {
               </span>
             </h2>
             <p className="text-sm text-neutral-600 leading-relaxed font-normal mb-8 max-w-xl">
-              Belora ne référence pas de chaînes impersonnelles. Nous sélectionnons
+              Prestalinea ne référence pas de chaînes impersonnelles. Nous sélectionnons
               uniquement des ateliers indépendants où le soin est un art et votre tranquillité une priorité.
             </p>
 
@@ -84,7 +84,7 @@ export function SanctuaryExperience() {
               >
                 <Image
                   src="/images/sanctuaries/sanctuary-architecture.jpg"
-                  alt="Intérieur minéral et épuré d'un sanctuaire partenaire Belora"
+                  alt="Intérieur minéral et épuré d'un sanctuaire partenaire Prestalinea"
                   fill
                   sizes="(max-width: 1024px) 70vw, 30vw"
                   className="object-cover"

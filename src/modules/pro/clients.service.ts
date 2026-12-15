@@ -14,7 +14,7 @@ function formatTechSheet(raw: any): NonNullable<ProClient["techSheet"]> {
           service: f.service || "",
           formula: f.formula || "",
           leaveInTime: f.leaveInTime || "",
-          colorist: f.colorist || "Artisan Belora",
+          colorist: f.colorist || "Artisan Prestalinea",
         }))
       : [],
   };

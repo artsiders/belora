@@ -60,7 +60,7 @@ export async function POST(req: Request) {
       billingInterval,
     } = result.data;
 
-    // Forfait choisi sur la page tarifs (ou forfait par défaut défini par l'équipe Belora)
+    // Forfait choisi sur la page tarifs (ou forfait par défaut défini par l'équipe Prestalinea)
     const plan = await resolveSignupPlan(planSlug);
 
     const normalizedEmail = email.toLowerCase().trim();

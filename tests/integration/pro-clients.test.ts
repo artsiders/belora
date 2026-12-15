@@ -14,7 +14,7 @@ describe("Sprint 9 - Espace Pro : Fichier Clients CRM & Fiches Techniques", () =
   let createdClientId: string;
 
   const testPhone = "06 55 44 33 22";
-  const testEmail = "charlotte.crm@belora.fr";
+  const testEmail = "charlotte.crm@prestalinea.com";
 
   const cleanupTestData = async () => {
     await db.customerCRM.deleteMany({

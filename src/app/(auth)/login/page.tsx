@@ -324,7 +324,7 @@ function LoginForm() {
                 href={userType === "pro" ? "/pro/join" : "/register"}
                 className="font-semibold text-primary-600 hover:text-primary-700 hover:underline"
               >
-                {userType === "pro" ? "Créer un espace professionnel" : "Créer un compte Belora"}
+                {userType === "pro" ? "Créer un espace professionnel" : "Créer un compte Prestalinea"}
               </Link>
             </p>
           </div>

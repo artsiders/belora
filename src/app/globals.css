@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   BELORA - Design tokens + composants (Tailwind CSS v4 pur + @apply)
+   PRESTALINEA - Design tokens + composants (Tailwind CSS v4 pur + @apply)
    Direction : éditoriale, moderne, monochrome & figue. (Light mode uniquement)
    Primaire : « Figue » (#82385a).
    Secondaire : « Monochrome / Encre » (nuances de noir, gris franc et blanc).
@@ -327,7 +327,7 @@
     @apply w-full;
   }
 
-  /* ----- Champs de formulaire épurés & modernes (DA Belora) ----- */
+  /* ----- Champs de formulaire épurés & modernes (DA Prestalinea) ----- */
   .field {
     @apply flex flex-col gap-2;
   }

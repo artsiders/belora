@@ -72,7 +72,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // Support étendu des variantes de saisie pour les comptes de test et démo (@yopmail.com)
         const isDemoAccount =
           normalizedEmail.endsWith("@yopmail.com") ||
-          normalizedEmail.endsWith("@belora.fr");
+          normalizedEmail.endsWith("@prestalinea.com");
 
         const acceptedSeedVariants = [
           "@Motdepass1",

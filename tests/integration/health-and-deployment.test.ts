@@ -68,7 +68,7 @@ describe("Sprint 13 - Déploiement VPS Hostinger, Docker & Sécurisation Finale"
     expect(fs.existsSync(caddyPath)).toBe(true);
 
     const content = fs.readFileSync(caddyPath, "utf-8");
-    expect(content).toContain("belora.com");
+    expect(content).toContain("prestalinea.com");
     expect(content).toContain("reverse_proxy app:3000");
     expect(content).toContain("health_uri /api/health");
     expect(content).toContain("encode zstd gzip");

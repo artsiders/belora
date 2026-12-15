@@ -116,7 +116,7 @@ export function SettingsSidebar() {
           className="btn btn-outline btn-sm w-full flex items-center justify-center gap-2 text-neutral-800"
         >
           <HelpCircle className="w-4 h-4 text-neutral-600" />
-          <span>Centre d&apos;aide Belora Pro</span>
+          <span>Centre d&apos;aide Prestalinea Pro</span>
         </Link>
       </div>
     </aside>

@@ -495,7 +495,7 @@ describe("Sprint 10 - Espace Pro : Catalogue Prestations & Paramètres Salon", (
           acceptCard: true,
           acceptCash: true,
           acceptCheck: true,
-          ticketFooter: "Belora - Merci pour ce moment d'exception.",
+          ticketFooter: "Prestalinea - Merci pour ce moment d'exception.",
         }),
       }
     );
@@ -505,7 +505,7 @@ describe("Sprint 10 - Espace Pro : Catalogue Prestations & Paramètres Salon", (
     const patchData = await patchRes.json();
     expect(patchData.settings.acceptCheck).toBe(true);
     expect(patchData.settings.ticketFooter).toBe(
-      "Belora - Merci pour ce moment d'exception."
+      "Prestalinea - Merci pour ce moment d'exception."
     );
   });
 
@@ -520,7 +520,7 @@ describe("Sprint 10 - Espace Pro : Catalogue Prestations & Paramètres Salon", (
     expect(getData.settings.emailConfirmEnabled).toBe(true);
 
     const newTemplate =
-      "Rappel Belora : {client_name}, nous vous attendons chez {venue_name} le {date} à {time}.";
+      "Rappel Prestalinea : {client_name}, nous vous attendons chez {venue_name} le {date} à {time}.";
     const patchReq = new Request(
       `http://localhost:3000/api/pro/settings/notifications?venueId=${venueId}`,
       {

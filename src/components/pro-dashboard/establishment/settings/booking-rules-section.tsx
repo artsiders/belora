@@ -61,7 +61,7 @@ export function BookingRulesSection({ value, onChange }: BookingRulesSectionProp
         label="Réservation en ligne"
         description={
           value.onlineBookingEnabled
-            ? "Vos clients réservent depuis Belora et votre lien personnel."
+            ? "Vos clients réservent depuis Prestalinea et votre lien personnel."
             : "Suspendue : votre fiche reste visible, mais plus aucun créneau n'est proposé en ligne. L'agenda reste utilisable."
         }
         checked={value.onlineBookingEnabled}
