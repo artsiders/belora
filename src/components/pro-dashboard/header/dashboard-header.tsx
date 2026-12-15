@@ -109,10 +109,10 @@ export function DashboardHeader() {
             <Image
               src="/images/logos/prestalinea.svg"
               alt="Prestalinea"
-              width={227}
-              height={20}
+              width={183}
+              height={28}
               priority
-              className="h-4 sm:h-5 w-auto object-contain"
+              className="h-6 sm:h-7 w-auto object-contain"
             />
             <span className="text-sm font-bold uppercase tracking-wider text-primary-700 bg-primary-50 px-1.5 py-0.5 rounded">
               Pro

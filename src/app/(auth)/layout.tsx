@@ -35,12 +35,12 @@ export default function AuthLayout({
           aria-label="Prestalinea - Retour à l'accueil"
         >
           <Image
-            src="/images/logos/prestalinea.svg"
+            src="/images/logos/prestalinea-white.svg"
             alt="Prestalinea"
-            width={227}
-            height={20}
+            width={183}
+            height={28}
             priority
-            className="object-contain h-5 w-auto brightness-0 invert"
+            className="object-contain h-7 w-auto"
           />
         </Link>
 
@@ -91,10 +91,10 @@ export default function AuthLayout({
             <Image
               src="/images/logos/prestalinea.svg"
               alt="Prestalinea"
-              width={227}
-              height={20}
+              width={183}
+              height={28}
               priority
-              className="object-contain h-5 w-auto"
+              className="object-contain h-7 w-auto"
             />
           </Link>
 

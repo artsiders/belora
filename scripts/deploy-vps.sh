@@ -18,7 +18,7 @@ rsync -az --delete -e "$SSH" \
   ./ "$HOST:$APP_DIR/"
 
 echo "→ Installation, schéma, build et redémarrage"
-$SSH "$HOST" "chown -R app:app $APP_DIR && sudo -iu app bash -lc '
+$SSH "$HOST" "chown -R app:app $APP_DIR && sudo -u app -H bash -lc '
   set -e
   cd ~/prestalinea
   pnpm install --frozen-lockfile

@@ -23,10 +23,10 @@ export function ProNav({ onStartDemo, showNavLinks = true }: ProNavProps) {
             <Image
               src="/images/logos/prestalinea.svg"
               alt="Prestalinea"
-              width={227}
-              height={20}
+              width={183}
+              height={28}
               priority
-              className="object-contain h-5 w-auto"
+              className="object-contain h-7 w-auto"
             />
             <span className="text-sx font-bold tracking-widest text-primary-700 uppercase">
               Pro

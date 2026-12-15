@@ -105,9 +105,13 @@ export function AdminSidebar() {
             className="flex items-center justify-center group"
             title="Prestalinea Admin"
           >
-            <div className="w-9 h-9 rounded-xl bg-neutral-900 border border-neutral-700/80 flex items-center justify-center font-bold text-white text-base shadow-xs group-hover:border-secondary-500 transition-colors">
-              P
-            </div>
+            <Image
+              src="/images/logos/prestalinea-icon.svg"
+              alt="Prestalinea"
+              width={36}
+              height={36}
+              className="w-9 h-9"
+            />
           </Link>
         ) : (
           /* Version complète avec le vrai logo SVG officiel */
@@ -118,12 +122,12 @@ export function AdminSidebar() {
               aria-label="Prestalinea Admin"
             >
               <Image
-                src="/images/logos/prestalinea.svg"
+                src="/images/logos/prestalinea-white.svg"
                 alt="Prestalinea"
-                width={227}
-                height={20}
+                width={183}
+                height={28}
                 priority
-                className="object-contain h-4 sm:h-5 w-auto brightness-0 invert"
+                className="object-contain h-6 sm:h-7 w-auto"
               />
             </Link>
             <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-300 bg-secondary-950/80 border border-secondary-600/40 px-1.5 py-0.5 rounded">

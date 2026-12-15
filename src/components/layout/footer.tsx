@@ -60,11 +60,11 @@ export function Footer() {
               className="text-2xl font-bold tracking-tight text-neutral-50 inline-block hover:text-white transition-colors"
             >
               <Image
-                src="/images/logos/prestalinea.svg"
+                src="/images/logos/prestalinea-white.svg"
                 alt="Prestalinea"
-                width={227}
-                height={20}
-                className="w-auto h-5 filter brightness-0 invert"
+                width={183}
+                height={28}
+                className="w-auto h-7"
                 priority
               />
             </Link>
