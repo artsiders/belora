@@ -6,7 +6,6 @@ export interface GalleryCardData {
   id: string;
   title: string;
   category: string;
-  salon: string;
   city: string;
   image: string;
   slug: string;
@@ -26,16 +25,14 @@ export function GalleryCard({ item }: GalleryCardProps) {
       <div className="relative aspect-4/5 w-full rounded-b-2xl overflow-hidden bg-neutral-100 mb-3.5">
         <Image
           src={item.image}
-          alt={item.title}
+          alt=""
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
           className="object-cover"
         />
 
         {/* Pastille de catégorie en bas de l'image */}
-        <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-xs text-sm font-semibold text-neutral-900 shadow-xs">
-          {item.category}
-        </div>
+        {item.category && <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-xs text-sm font-semibold text-neutral-900 shadow-xs">{item.category}</div>}
       </div>
 
       {/* Informations textuelles */}
@@ -45,12 +42,12 @@ export function GalleryCard({ item }: GalleryCardProps) {
             {item.title}
           </h3>
           <p className="text-sm text-neutral-500 mt-1 font-normal">
-            {item.salon} · {item.city}
+            {item.city}
           </p>
         </div>
 
         <div className="pt-3 mt-3 border-t border-neutral-100 flex items-center justify-between text-sm sm:text-base text-primary-700 font-semibold group-hover:text-primary-800 transition-colors">
-          <span>Découvrir la maison</span>
+          <span>Découvrir le salon</span>
           <ArrowUpRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
         </div>
       </div>

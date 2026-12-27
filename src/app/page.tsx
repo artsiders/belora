@@ -1,54 +1,60 @@
-import { MainNav } from "@/components/layout/main-nav";
+import { Suspense } from "react";
+import Link from "next/link";
+import { connection } from "next/server";
 import { HeroCentered } from "@/components/home/hero-centered";
-import { CategorySwitcher } from "@/components/category/category-switcher";
-import { PhilosophySection } from "@/components/home/philosophy-section";
-import { EditorialMarquee } from "@/components/home/editorial-marquee";
-import { CuratedVenues } from "@/components/home/curated-venues";
-import { ReassuranceBanner } from "@/components/home/reassurance-banner";
-import { SanctuaryExperience } from "@/components/home/sanctuary-experience";
-import { ArtisanSpotlight } from "@/components/home/artisan-spotlight";
-import { ResultsGallery } from "@/components/home/results-gallery";
-import { CityDirectory } from "@/components/home/city-directory";
+import { HomeSection } from "@/components/home/home-sections";
 import { Footer } from "@/components/layout/footer";
+import { MainNav } from "@/components/layout/main-nav";
+import { getCachedHomeData } from "@/modules/home/home.cache";
+import type { HomeData } from "@/modules/home/home.service";
 
 export default function HomePage() {
   return (
-    <div className="flex flex-col min-h-screen selection:bg-primary-100 selection:text-primary-900 bg-white text-neutral-900">
-      {/* 1. Header & Navigation Moderne & Épurée */}
+    <div className="flex flex-col min-h-screen bg-white text-neutral-900">
       <MainNav />
-
-      {/* 2. Hero Éditorial : Portrait Communauté & Recherche en Capsule */}
-      <HeroCentered />
-
-      {/* 3. Bandeau Catégories / Prestations (7 Univers Circulaires) */}
-      <CategorySwitcher variant="home" />
-
-      {/* 4. Section Notre Philosophie : Prendre soin de soi, c’est déjà être beau */}
-      <PhilosophySection />
-
-      {/* 5. Ruban de Réassurance Défilant */}
-      <EditorialMarquee />
-
-      {/* 6. Nos Salons Populaires Près de Chez Vous (Cartes avec Favoris, Notes & Tags) */}
-      <CuratedVenues />
-
-      {/* 6. Bannière de Réassurance & Simplicité avec Arches Décoratives */}
-      <ReassuranceBanner />
-
-      {/* 7. L'Expérience Sanctuaire (Charte d'Excellence & Intérieur Architectural en Arche) */}
-      <SanctuaryExperience />
-
-      {/* 8. Rencontre avec les Maîtres Artisans (Portraits en Arches & Citations) */}
-      <ArtisanSpotlight />
-
-      {/* 9. Le Geste en Image (Mosaïque de Réalisations & Résultats Réels) */}
-      <ResultsGallery />
-
-      {/* 10. Répertoire par Villes */}
-      <CityDirectory />
-
-      {/* 11. Pied de Page Institutionnel */}
+      <main className="flex-1 pb-6">
+        <Suspense
+          fallback={
+            <div aria-busy="true">
+              <HeroCentered />
+              <div className="h-38 border-b border-neutral-200/80" />
+            </div>
+          }
+        >
+          <HomeContent />
+        </Suspense>
+      </main>
       <Footer />
     </div>
+  );
+}
+
+async function HomeContent() {
+  await connection(); // créneaux et produits du moment, gardés une minute
+  let data: HomeData;
+  let hasProducts: boolean;
+  try {
+    data = await getCachedHomeData();
+    hasProducts = data.productTotal > 0;
+  } catch (err) {
+    console.error("Accueil indisponible :", err);
+    return (
+      <div className="container-belora py-16 text-center space-y-4">
+        <h1 className="text-2xl font-bold text-neutral-950">L&apos;accueil ne s&apos;affiche pas correctement</h1>
+        <p className="text-base text-neutral-600">Réessayez dans un instant.</p>
+        <Link href="/" className="btn btn-primary">
+          Réessayer
+        </Link>
+      </div>
+    );
+  }
+  const { settings } = data;
+  return (
+    <>
+      <HeroCentered title={settings.heroTitle} activities={data.activities} cities={data.cities.map((c) => c.name)} withProducts={settings.productSearch && hasProducts} />
+      {settings.sections.filter((s) => s.enabled).map((s) => (
+        <HomeSection key={s.id} id={s.id} title={s.title} data={data} />
+      ))}
+    </>
   );
 }

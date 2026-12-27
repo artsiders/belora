@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
+import { AccentTitle, type SectionText } from "./accent-title";
 
-export function PhilosophySection() {
+export function PhilosophySection({ title, accent, text }: SectionText) {
   return (
     <section
       className="relative w-full overflow-hidden bg-neutral-50 border-b border-primary-200/80"
@@ -13,7 +14,6 @@ export function PhilosophySection() {
           src="/images/heroes/philosophy-banner.webp"
           alt=""
           fill
-          priority
           sizes="100vw"
           className="object-cover object-right"
         />
@@ -38,18 +38,12 @@ export function PhilosophySection() {
             id="philosophy-title"
             className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-neutral-950 leading-tight mb-4"
           >
-            Prendre soin de soi,{" "}
-            <span className="block text-primary-600">
-              c’est déjà être beau.
-            </span>
+            <AccentTitle title={title} accent={accent} className="block text-primary-600" />
           </h2>
 
           {/* Texte de présentation éditorial avec contraste et lisibilité parfaits */}
           <p className="text-sm sm:text-base lg:text-base text-neutral-700 leading-relaxed max-w-lg mb-6 sm:mb-8 font-normal">
-            Chez Prestalinea, nous croyons que la beauté commence par le bien-être.
-            Découvrez et réservez les meilleurs salons, instituts et professionnels
-            indépendants, sélectionnés pour la qualité de leurs services et le
-            savoir-faire de leurs artisans.
+            {text}
           </p>
 
           {/* Bouton d'action bordeaux / figue */}
@@ -58,7 +52,7 @@ export function PhilosophySection() {
               href="/about"
               className="btn btn-primary cursor-pointer"
             >
-              Découvrir notre univers
+              Qui sommes-nous
             </Link>
           </div>
         </div>
@@ -67,7 +61,7 @@ export function PhilosophySection() {
         <div className="block lg:hidden relative w-[calc(100%+2.5rem)] -mx-5 sm:w-[calc(100%+4rem)] sm:-mx-8 h-64 sm:h-80 mt-8 overflow-hidden">
           <Image
             src="/images/heroes/philosophy-banner.webp"
-            alt="Rituel bien-être Prestalinea"
+            alt=""
             fill
             sizes="100vw"
             className="object-cover object-right sm:object-center"

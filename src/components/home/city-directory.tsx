@@ -1,46 +1,18 @@
-import { SectionHeader } from "@/components/ui/section-header";
 import { CityCard } from "@/components/cards";
+import { plural } from "@/modules/venues/format";
+import type { HomeData } from "@/modules/home/home.service";
+import { AccentTitle } from "./accent-title";
 
-const POPULAR_CITIES = [
-  { name: "Paris", count: "185 salons" },
-  { name: "Lyon", count: "64 salons" },
-  { name: "Bordeaux", count: "48 salons" },
-  { name: "Marseille", count: "42 salons" },
-  { name: "Lille", count: "36 salons" },
-  { name: "Nantes", count: "32 salons" },
-  { name: "Toulouse", count: "28 salons" },
-  { name: "Strasbourg", count: "24 salons" },
-  { name: "Nice", count: "22 salons" },
-  { name: "Montpellier", count: "19 salons" },
-  { name: "Rennes", count: "16 salons" },
-  { name: "Aix-en-Provence", count: "14 salons" },
-];
-
-export function CityDirectory() {
+export function CityDirectory({ title, accent, cities }: { title: string; accent: string; cities: HomeData["cities"] }) {
   return (
-    <section className="section relative overflow-hidden bg-white border-b border-primary-200/80" aria-labelledby="cities-heading">
-      <div className="container-belora relative z-10">
-        {/* En-tête de section unifié */}
-        <SectionHeader
-          eyebrow="Villes"
-          title={
-            <>
-              Trouver un artisan{" "}
-              <span className="text-primary-600 font-bold">dans votre ville</span>
-            </>
-          }
-          subtitle="Nos havres et ateliers partenaires vous accueillent au cœur des douze plus grandes métropoles françaises."
-          action={
-            <span className="px-3 py-1.5 rounded-full bg-neutral-100 text-neutral-800 text-sm font-semibold num shadow-2xs">
-              450+ adresses certifiées
-            </span>
-          }
-          id="cities-heading"
-        />
-
+    <section className="section bg-white border-b border-primary-200/80" aria-labelledby="cities-heading">
+      <div className="container-belora">
+        <h2 id="cities-heading" className="section-title mb-8">
+          <AccentTitle title={title} accent={accent} />
+        </h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-          {POPULAR_CITIES.map((city) => (
-            <CityCard key={city.name} city={city} />
+          {cities.map((c) => (
+            <CityCard key={c.name} city={{ name: c.name, count: plural(c.venueCount, "salon") }} />
           ))}
         </div>
       </div>

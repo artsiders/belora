@@ -1,22 +1,21 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Smartphone, ShieldCheck, Lock } from "lucide-react";
-import { CategoryData } from "@/lib/data/categories";
+import { ArrowRight, CalendarCheck, ReceiptText, ShoppingBag } from "lucide-react";
 
-interface CategoryProCtaProps {
-  category: CategoryData;
-}
+const BENEFITS = [
+  { icon: CalendarCheck, title: "Réservations 24h/24", text: "Vos clients voient vos vrais créneaux et réservent seuls." },
+  { icon: ReceiptText, title: "Agenda et caisse", text: "Rendez-vous, tickets et fichier clients au même endroit." },
+  { icon: ShoppingBag, title: "Boutique en ligne", text: "Vos produits se réservent en ligne et se règlent au salon." },
+];
 
-export function CategoryProCta({ category }: CategoryProCtaProps) {
-  const { pro } = category;
-
+export function CategoryProCta({ image }: { image: string }) {
   return (
     <section className="relative overflow-hidden bg-secondary-950 text-white py-14 sm:py-20" aria-labelledby="pro-cta-heading">
       {/* Visuel d'ambiance plein écran en arrière-plan immersif */}
       <div className="absolute inset-0 z-0">
         <Image
-          src={pro.image}
-          alt={pro.imageAlt}
+          src={image}
+          alt=""
           fill
           sizes="100vw"
           className="object-cover object-center"
@@ -31,67 +30,30 @@ export function CategoryProCta({ category }: CategoryProCtaProps) {
             id="pro-cta-heading"
             className="text-xl sm:text-3xl lg:text-4xl font-bold text-neutral-50 leading-tight mb-3"
           >
-            Vous dirigez un salon de {category.shortName.toLowerCase()} ?{" "}
-            <span className="block text-primary-500 font-bold">
-              Rejoignez l&apos;élite Prestalinea Pro.
-            </span>
+            Vous êtes du métier ? <span className="block text-primary-300">Ouvrez votre page sur Prestalinea.</span>
           </h2>
 
           <p className="text-sm sm:text-base text-neutral-200/90 leading-relaxed font-normal mb-6">
-            {pro.description}
+            Présentez votre salon, vos prestations et votre équipe, et recevez vos rendez-vous en ligne.
           </p>
 
           {/* 3 piliers d'engagement en ligne aérée avec séparateur minimal */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 pt-5 border-t border-white/15 mb-6">
-            <div className="flex flex-col">
-              <div className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-white mb-2">
-                <Smartphone className="w-4 h-4" strokeWidth={1.5} />
+            {BENEFITS.map(({ icon: Icon, title, text }) => (
+              <div key={title} className="flex flex-col">
+                <div className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-white mb-2">
+                  <Icon className="w-4 h-4" strokeWidth={1.5} aria-hidden />
+                </div>
+                <h3 className="text-sm sm:text-base font-semibold text-white mb-0.5">{title}</h3>
+                <p className="text-sm text-neutral-300 leading-relaxed">{text}</p>
               </div>
-              <h3 className="text-sm sm:text-base font-semibold text-white mb-0.5">
-                Réservations 24h/24
-              </h3>
-              <p className="text-sm text-neutral-300/80 leading-relaxed">
-                Synchronisation en temps réel sans commissions abusives.
-              </p>
-            </div>
-
-            <div className="flex flex-col">
-              <div className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-white mb-2">
-                <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />
-              </div>
-              <h3 className="text-sm sm:text-base font-semibold text-white mb-0.5">
-                Visibilité certifiée
-              </h3>
-              <p className="text-sm text-neutral-300/80 leading-relaxed">
-                Attirez une clientèle haut de gamme locale et voyageuse.
-              </p>
-            </div>
-
-            <div className="flex flex-col">
-              <div className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-white mb-2">
-                <Lock className="w-4 h-4" strokeWidth={1.5} />
-              </div>
-              <h3 className="text-sm sm:text-base font-semibold text-white mb-0.5">
-                Zéro no-show
-              </h3>
-              <p className="text-sm text-neutral-300/80 leading-relaxed">
-                Acomptes sécurisés et rappels automatiques par SMS.
-              </p>
-            </div>
+            ))}
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <Link
-              href={pro.ctaHref}
-              className="btn btn-primary btn-lg rounded-xl inline-flex items-center gap-2 cursor-pointer shadow-lg"
-            >
-              <span>{pro.ctaText}</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            <span className="text-sm text-neutral-300/80">
-              Adhésion sur candidature &bull; 100% vérifié
-            </span>
-          </div>
+          <Link href="/pro" className="btn btn-primary btn-lg">
+            Découvrir l&apos;espace pro
+            <ArrowRight className="w-4 h-4" aria-hidden />
+          </Link>
         </div>
       </div>
     </section>

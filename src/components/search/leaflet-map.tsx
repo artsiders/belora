@@ -6,17 +6,15 @@ import Link from "next/link";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Plus, Minus, LocateFixed, Star, X, MapPin, Loader2 } from "lucide-react";
-import { Venue } from "@/lib/data/venues";
+import { mediaUrl } from "@/modules/media/limits";
+import { ratingLabel, wholeEuros } from "@/modules/venues/format";
+import type { SearchVenue } from "@/modules/venues/venue-search.service";
 
-interface Coordinates {
-  lat: number;
-  lng: number;
-}
+/** Vue de départ, avant de cadrer les résultats. */
+const FRANCE: L.LatLngTuple = [46.6, 2.4];
 
 interface LeafletMapProps {
-  venues: Venue[];
-  initialCenter: Coordinates;
-  initialZoom?: number;
+  venues: SearchVenue[];
   selectedVenueId?: string | null;
   hoveredVenueId?: string | null;
   onSelectVenue?: (id: string) => void;
@@ -24,8 +22,6 @@ interface LeafletMapProps {
 
 export function LeafletMap({
   venues,
-  initialCenter,
-  initialZoom = 14,
   selectedVenueId,
   hoveredVenueId,
   onSelectVenue,
@@ -49,8 +45,8 @@ export function LeafletMap({
     if (!mapContainerRef.current || mapRef.current) return;
 
     const map = L.map(mapContainerRef.current, {
-      center: [initialCenter.lat, initialCenter.lng],
-      zoom: initialZoom,
+      center: FRANCE,
+      zoom: 5,
       zoomControl: false, // On utilise nos commandes sur-mesure Prestalinea
       attributionControl: false, // Attribution discrète customisée
     });
@@ -69,34 +65,32 @@ export function LeafletMap({
       map.remove();
       mapRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Déplacement / recentrage quand la ville recherchée change
-  useEffect(() => {
-    if (!mapRef.current) return;
-    mapRef.current.flyTo([initialCenter.lat, initialCenter.lng], initialZoom, {
-      duration: 1.2,
-      easeLinearity: 0.25,
-    });
-  }, [initialCenter.lat, initialCenter.lng, initialZoom]);
+  /** Cadre tous les salons trouvés. */
+  const fitVenues = useCallback((animate: boolean) => {
+    const points = venues.flatMap((v) => (v.coordinates ? [[v.coordinates.lat, v.coordinates.lng] as L.LatLngTuple] : []));
+    if (points.length > 0) mapRef.current?.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 14, animate });
+  }, [venues]);
+
+  useEffect(() => fitVenues(false), [fitVenues]);
 
   // Création des icônes de marqueurs personnalisés Prestalinea
   const createMarkerIcon = useCallback(
-    (venue: Venue, isHighlighted: boolean) => {
+    (venue: SearchVenue, isHighlighted: boolean) => {
       return L.divIcon({
         className: "bg-transparent border-none",
         html: `
           <div class="relative flex items-center justify-center transition-all duration-200 cursor-pointer shadow-md rounded-full border-2 ${
             isHighlighted
-              ? "bg-[#82385a] border-white text-white z-30 scale-110 shadow-lg ring-2 ring-[#82385a]/40"
+              ? "bg-[#82385a] border-white text-white z-30 shadow-lg ring-2 ring-[#82385a]/40"
               : "bg-white border-[#82385a] text-[#82385a] hover:bg-neutral-50 z-10"
           } ${isHighlighted ? "px-2.5 py-1" : "p-1.5"}">
             ${
               isHighlighted
                 ? `<span class="text-sm font-bold whitespace-nowrap flex items-center gap-1">
                     <svg class="w-3 h-3 fill-white text-white shrink-0" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
-                    <span>${venue.startingPrice}</span>
+                    <span>${venue.fromCents === null ? "" : wholeEuros(venue.fromCents)}</span>
                   </span>`
                 : `<div class="w-2.5 h-2.5 rounded-full bg-[#82385a]"></div>`
             }
@@ -212,12 +206,6 @@ export function LeafletMap({
     mapRef.current?.zoomOut();
   };
 
-  const handleRecenter = () => {
-    mapRef.current?.flyTo([initialCenter.lat, initialCenter.lng], initialZoom, {
-      duration: 1.2,
-    });
-  };
-
   return (
     <div className="relative w-full h-full min-h-[400px]">
       {/* Conteneur Leaflet réel */}
@@ -240,13 +228,7 @@ export function LeafletMap({
 
           <div className="flex gap-3">
             <div className="relative w-20 h-20 rounded-xl overflow-hidden shrink-0 bg-neutral-100">
-              <Image
-                src={activeVenue.image}
-                alt={activeVenue.name}
-                fill
-                sizes="80px"
-                className="object-cover"
-              />
+              {activeVenue.image && <Image src={mediaUrl(activeVenue.image)} alt="" fill sizes="80px" className="object-cover" />}
             </div>
 
             <div className="flex-1 min-w-0 pr-4">
@@ -257,12 +239,13 @@ export function LeafletMap({
                 {activeVenue.address}
               </p>
               <div className="flex items-center gap-1.5 mt-1 text-sm text-neutral-700">
-                <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
-                <span className="font-bold num">{activeVenue.rating}</span>
-                <span className="text-neutral-400">•</span>
-                <span className="font-semibold text-neutral-900 num">
-                  {activeVenue.startingPrice}
-                </span>
+                {activeVenue.rating !== null && (
+                  <span className="inline-flex items-center gap-1 font-bold tabular-nums">
+                    <Star className="w-3.5 h-3.5 fill-primary-600 text-primary-600" aria-hidden />
+                    {ratingLabel(activeVenue.rating)}
+                  </span>
+                )}
+                {activeVenue.fromCents !== null && <span className="tabular-nums">dès {wholeEuros(activeVenue.fromCents)}</span>}
               </div>
             </div>
           </div>
@@ -279,7 +262,7 @@ export function LeafletMap({
               href={`/book/${activeVenue.slug}`}
               className="btn btn-dark text-sm px-3 py-1.5 rounded-lg font-semibold shadow-2xs"
             >
-              Prendre RDV
+              Réserver
             </Link>
           </div>
         </div>
@@ -319,9 +302,9 @@ export function LeafletMap({
         </button>
         <button
           type="button"
-          onClick={handleRecenter}
+          onClick={() => fitVenues(true)}
           aria-label="Recentrer la carte"
-          title="Recentrer sur la ville"
+          title="Voir tous les salons"
           className="w-8 h-8 rounded-lg bg-white/95 backdrop-blur-xs text-neutral-800 hover:text-neutral-950 shadow-md border border-neutral-200/80 flex items-center justify-center transition-colors cursor-pointer"
         >
           <MapPin className="w-3.5 h-3.5 text-neutral-600" />

@@ -71,40 +71,39 @@ export function Footer() {
       
 
             <p className="text-sm sm:text-base text-neutral-300 leading-relaxed max-w-sm">
-              La maison de réservation des artisans indépendants de la coiffure,
-              du soin et du bien-être d’exception.
+              Réservez un rendez-vous ou un produit dans un salon près de chez vous.
             </p>
           </div>
 
-          {/* Colonne Univers */}
+          {/* Colonne Prestations */}
           <div className="col-span-1 md:col-span-3 lg:col-span-3 space-y-3">
             <p className="text-sm font-semibold uppercase tracking-wider text-neutral-200">
-              Univers
+              Prestations
             </p>
             <ul className="space-y-2.5 text-sm">
               <li>
-                <Link href="/search?category=hair" className="hover:text-white transition-colors">
-                  Coiffure d’auteur
+                <Link href="/category/hair" className="hover:text-white transition-colors">
+                  Coiffure
                 </Link>
               </li>
               <li>
-                <Link href="/search?category=facial" className="hover:text-white transition-colors">
+                <Link href="/category/facial" className="hover:text-white transition-colors">
                   Soins du visage
                 </Link>
               </li>
               <li>
-                <Link href="/search?category=massage" className="hover:text-white transition-colors">
-                  Massages & Spas
+                <Link href="/category/massage" className="hover:text-white transition-colors">
+                  Massage et spa
                 </Link>
               </li>
               <li>
-                <Link href="/search?category=barber" className="hover:text-white transition-colors">
-                  Barbiers traditionnels
+                <Link href="/category/barber" className="hover:text-white transition-colors">
+                  Barbier
                 </Link>
               </li>
               <li>
-                <Link href="/search?category=nails" className="hover:text-white transition-colors">
-                  Onglerie de soin
+                <Link href="/category/nails" className="hover:text-white transition-colors">
+                  Onglerie
                 </Link>
               </li>
             </ul>
@@ -118,36 +117,36 @@ export function Footer() {
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link href="/pro" className="hover:text-white transition-colors">
-                  Prestalinea Pro pour les salons
+                  Logiciel et tarifs
                 </Link>
               </li>
               <li>
                 <Link href="/register?role=pro" className="hover:text-white transition-colors">
-                  Rejoindre la sélection
+                  Inscrire mon salon
                 </Link>
               </li>
               <li>
                 <Link href="/login" className="hover:text-white transition-colors">
-                  Espace praticien
+                  Espace professionnel
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Colonne Maison & Suivi */}
+          {/* Colonne Prestalinea & Suivi */}
           <div className="col-span-2 md:col-span-2 lg:col-span-2 space-y-3">
             <p className="text-sm font-semibold uppercase tracking-wider text-neutral-200">
-              Maison
+              Prestalinea
             </p>
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link href="/about" className="hover:text-white transition-colors">
-                  Notre charte
+                  Qui sommes-nous
                 </Link>
               </li>
               <li>
                 <Link href="/help" className="hover:text-white transition-colors">
-                  Assistance
+                  Aide
                 </Link>
               </li>
             </ul>
@@ -183,9 +182,12 @@ export function Footer() {
 
         {/* Ligne inférieure */}
         <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-neutral-400">
-          <p>© 2026 Prestalinea - L’artisanat du soin d’exception.</p>
+          <p>© 2026 Prestalinea</p>
 
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+            <Link href="/legal-notice" className="hover:text-white transition-colors">
+              Mentions légales
+            </Link>
             <Link href="/privacy" className="hover:text-white transition-colors">
               Confidentialité
             </Link>

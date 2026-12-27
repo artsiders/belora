@@ -5,11 +5,11 @@ import { ArrowLeft, Search, Compass } from "lucide-react";
 
 export default function NotFound() {
   const popularCategories = [
-    { label: "Coiffure d’auteur", href: "/search?category=hair" },
-    { label: "Soins du visage", href: "/search?category=facial" },
-    { label: "Massages & Spas", href: "/search?category=massage" },
-    { label: "Barbiers", href: "/search?category=barber" },
-    { label: "Onglerie de soin", href: "/search?category=nails" },
+    { label: "Coiffure", href: "/category/hair" },
+    { label: "Soins du visage", href: "/category/facial" },
+    { label: "Massage et spa", href: "/category/massage" },
+    { label: "Barbier", href: "/category/barber" },
+    { label: "Onglerie", href: "/category/nails" },
   ];
 
   return (
@@ -18,17 +18,12 @@ export default function NotFound() {
 
       <main className="flex-1 flex flex-col items-center justify-center py-20 px-4 sm:px-6">
         <div className="max-w-2xl w-full text-center">
-          <p className="eyebrow mb-3 text-neutral-500 font-semibold tracking-widest">
-            Erreur 404 · Page Introuvable
-          </p>
-
           <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl text-neutral-950 mb-5 leading-tight text-balance">
-            Cette adresse semble s’être volatilisée.
+            Cette page n’existe pas.
           </h1>
 
           <p className="text-sm sm:text-base text-neutral-600 max-w-lg mx-auto mb-10 leading-relaxed font-normal text-pretty">
-            La page que vous recherchez n’existe plus ou a été déplacée.
-            Retrouvez le chemin de nos sanctuaires et artisans du soin d’exception.
+            L’adresse est peut-être incomplète, ou la page a été déplacée.
           </p>
 
           {/* Recherche rapide */}
@@ -43,7 +38,7 @@ export default function NotFound() {
             <input
               type="text"
               name="q"
-              placeholder="Rechercher une maison, un artisan ou un soin..."
+              placeholder="Salon, prestation, ville..."
               className="flex-1 bg-transparent border-0 py-1.5 px-2 text-sm sm:text-base text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
             />
             <button type="submit" className="btn btn-primary btn-xs sm:btn-sm">
@@ -60,14 +55,14 @@ export default function NotFound() {
 
             <Link href="/search" className="btn btn-outline btn-sm inline-flex items-center gap-2">
               <Compass className="w-3.5 h-3.5" />
-              <span>Explorer la sélection</span>
+              <span>Voir les salons</span>
             </Link>
           </div>
 
           {/* Raccourcis univers */}
           <div className="pt-8 border-t border-primary-200/80">
             <p className="text-sm text-neutral-500 uppercase tracking-wider font-semibold mb-3">
-              Univers recommandés
+              Prestations
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               {popularCategories.map((cat) => (

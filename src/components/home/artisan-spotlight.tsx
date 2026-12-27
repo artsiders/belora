@@ -2,76 +2,10 @@
 
 import { useRef, useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { ArtisanCard } from "@/components/cards";
+import { ArtisanCard, type ArtisanCardData } from "@/components/cards";
+import { AccentTitle, type SectionText } from "./accent-title";
 
-interface Artisan {
-  id: string;
-  name: string;
-  role: string;
-  salon: string;
-  city: string;
-  image: string;
-  venueSlug: string;
-}
-
-const ARTISANS: Artisan[] = [
-  {
-    id: "helene",
-    name: "Hélène de Valois",
-    role: "Artisan Coloriste",
-    salon: "L’Atelier Botanique",
-    city: "Paris Marais",
-    image: "/images/artisans/artisan-1.jpg",
-    venueSlug: "atelier-botanique-paris",
-  },
-  {
-    id: "marc",
-    name: "Marc Sémard",
-    role: "Maître Barbier",
-    salon: "Le Salon Saint-Germain",
-    city: "Bordeaux",
-    image: "/images/artisans/artisan-2.jpg",
-    venueSlug: "barbier-saint-germain",
-  },
-  {
-    id: "nour",
-    name: "Nour Kaddour",
-    role: "Facialiste & Kobido",
-    salon: "Maison Albar Institut",
-    city: "Lyon",
-    image: "/images/artisans/artisan-3.jpg",
-    venueSlug: "maison-albar-soins",
-  },
-  {
-    id: "julien",
-    name: "Julien Vaneck",
-    role: "Coupe & Balayage Minéral",
-    salon: "Studio Séquoia",
-    city: "Marseille",
-    image: "/images/artisans/artisan-4.jpg",
-    venueSlug: "bain-de-vapeur-sequoia",
-  },
-  {
-    id: "elise",
-    name: "Élise Moreau",
-    role: "Praticienne Massages & Spas",
-    salon: "Havres Botaniques",
-    city: "Lille",
-    image: "/images/artisans/artisan-5.jpg",
-    venueSlug: "maison-albar-soins",
-  },
-  {
-    id: "camille",
-    name: "Camille Chen",
-    role: "Onglerie Japonaise",
-    salon: "L’Écrin Minéral",
-    city: "Nantes",
-    image: "/images/artisans/artisan-6.jpg",
-    venueSlug: "atelier-botanique-paris",
-  },
-];
-
-export function ArtisanSpotlight() {
+export function ArtisanSpotlight({ title, accent, text, artisans }: SectionText & { artisans: ArtisanCardData[] }) {
   const sliderRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
@@ -117,13 +51,10 @@ export function ArtisanSpotlight() {
               id="artisans-heading"
               className="section-title text-neutral-950 max-w-xl"
             >
-              Rencontrez les artisans,{" "}
-              <span className="block sm:inline text-primary-600 font-bold">
-                passionnés du geste.
-              </span>
+              <AccentTitle title={title} accent={accent} />
             </h2>
             <p className="text-sm sm:text-base text-neutral-500 font-normal">
-              Des praticiens indépendants sélectionnés pour leur savoir-faire et leur exigence.
+              {text}
             </p>
           </div>
 
@@ -155,7 +86,7 @@ export function ArtisanSpotlight() {
           ref={sliderRef}
           className="flex gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-4 pt-1 px-1 -mr-5 scrollbar-none focus:outline-none"
         >
-          {ARTISANS.map((artisan) => (
+          {artisans.map((artisan) => (
             <ArtisanCard key={artisan.id} artisan={artisan} />
           ))}
         </div>

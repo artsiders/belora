@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { VenueStatus } from "@prisma/client";
+import { mediaUrl } from "@/modules/media/limits";
 
 interface RouteProps {
   params: Promise<{
@@ -120,11 +121,7 @@ export async function GET(request: Request, { params }: RouteProps) {
       resources: venue.resources,
       openingHours: venue.openingHours,
       reviews: venue.reviews,
-      images: [
-        "/images/venues/botanique-1.jpg",
-        "/images/venues/botanique-2.jpg",
-        "/images/venues/botanique-3.jpg",
-      ],
+      images: venue.images.map(mediaUrl),
     };
 
     const response = NextResponse.json(formattedVenue);

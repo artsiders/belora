@@ -31,7 +31,8 @@ export interface Venue {
   tagline: string;
   description: string;
   badge: string;
-  category: "hair" | "facial" | "massage" | "barber" | "nails" | "wellness";
+  /** Adresse du métier (voir l'administration des métiers). */
+  category: string;
   categoryLabel: string;
   city: string;
   district: string;
@@ -54,6 +55,7 @@ export interface Venue {
     allowStaffChoice: boolean;
     maxAdvanceDays: number;
     onlinePaymentMode: "NONE" | "DEPOSIT" | "FULL";
+    clientNotes?: boolean;
   };
 }
 

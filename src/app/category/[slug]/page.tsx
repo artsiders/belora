@@ -1,119 +1,79 @@
 import { Suspense } from "react";
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { MainNav } from "@/components/layout/main-nav";
-import { Footer } from "@/components/layout/footer";
-import { CATEGORIES_DATA } from "@/lib/data/categories";
-import { CategorySwitcher } from "@/components/category/category-switcher";
-import { CategoryHero } from "@/components/category/category-hero";
+import { connection } from "next/server";
 import { CategoryCities } from "@/components/category/category-cities";
-import { CategoryVenuesPreview } from "@/components/category/category-venues-preview";
 import { CategoryEditorial } from "@/components/category/category-editorial";
 import { CategoryGuide } from "@/components/category/category-guide";
+import { CategoryHero } from "@/components/category/category-hero";
 import { CategoryProCta } from "@/components/category/category-pro-cta";
+import { CategorySwitcher } from "@/components/category/category-switcher";
+import { CategoryVenuesPreview } from "@/components/category/category-venues-preview";
+import { Footer } from "@/components/layout/footer";
+import { MainNav } from "@/components/layout/main-nav";
+import { CATEGORY_TEXT_SLUGS, categoryText } from "@/lib/data/categories";
+import { getCachedCategoryPage, sellsProducts } from "@/modules/home/home.cache";
 
 interface CategoryPageProps {
-  params: Promise<{
-    slug: string;
-  }>;
+  params: Promise<{ slug: string }>;
 }
 
-export async function generateStaticParams() {
-  return Object.keys(CATEGORIES_DATA).map((slug) => ({
-    slug,
-  }));
+/** Une adresse mal formée n'atteint ni le cache ni la base. */
+const loadCategory = async (slug: string) => (/^[a-z0-9-]{1,60}$/.test(slug) ? getCachedCategoryPage(slug) : null);
+
+export function generateStaticParams() {
+  return CATEGORY_TEXT_SLUGS.map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
+  await connection();
   const { slug } = await params;
-  const category = CATEGORIES_DATA[slug];
-
-  if (!category) {
-    return {
-      title: "Catégorie non trouvée | Prestalinea",
-    };
-  }
-
+  const data = await loadCategory(slug);
+  if (!data) return { title: "Métier introuvable", robots: { index: false } };
+  const cities = data.cities.slice(0, 4).map((c) => c.name).join(", ");
   return {
-    title: `${category.heroTitle} | Prestalinea International`,
-    description: `${category.heroSubtitle} Découvrez les meilleurs salons et artisans à Paris, New York, Londres, Tokyo et Milan sur Prestalinea.`,
-    openGraph: {
-      title: `${category.name} | Prestalinea`,
-      description: category.heroSubtitle,
-      images: [category.story.image],
-    },
+    title: `${data.activity.name} : réserver en ligne`,
+    description: `Comparez les salons${cities ? ` à ${cities}` : ""}, leurs prestations et leurs tarifs, puis réservez en ligne.`,
+    openGraph: { images: [categoryText(slug).heroImage] },
   };
-}
-
-function CategoryLoadingFallback() {
-  return (
-    <>
-      <CategorySwitcher currentSlug="" />
-      <main className="flex-1">
-        <section className="relative overflow-hidden bg-white border-b border-neutral-200/80">
-          <div className="container-belora py-10 lg:py-14">
-            <div className="max-w-3xl space-y-4">
-              <div className="h-4 w-28 bg-neutral-100 rounded animate-pulse" />
-              <div className="h-10 w-2/3 bg-neutral-100 rounded animate-pulse" />
-              <div className="h-4 w-1/2 bg-neutral-100 rounded animate-pulse" />
-              <div className="h-14 w-full max-w-2xl bg-neutral-50 border border-neutral-200/80 rounded-2xl mt-4 animate-pulse" />
-            </div>
-          </div>
-        </section>
-      </main>
-    </>
-  );
 }
 
 export default function CategoryPage({ params }: CategoryPageProps) {
   return (
-    <div className="flex flex-col min-h-screen bg-white text-neutral-900 selection:bg-primary-100 selection:text-primary-900">
-      {/* 1. Header & Navigation Institutionnelle */}
+    <div className="flex flex-col min-h-screen bg-white text-neutral-900">
       <MainNav />
-
-      {/* 2. Contenu dynamique encapsulé dans Suspense pour l'App Shell instantanée */}
-      <Suspense fallback={<CategoryLoadingFallback />}>
-        <CategoryDetails params={params} />
-      </Suspense>
-
-      {/* 3. Pied de Page Institutionnel */}
+      <main className="flex-1">
+        <Suspense
+          fallback={
+            <div aria-busy="true">
+              <div className="h-34 border-b border-neutral-200/80" />
+              <div className="h-96 bg-neutral-100 animate-pulse" />
+            </div>
+          }
+        >
+          <CategoryContent params={params} />
+        </Suspense>
+      </main>
       <Footer />
     </div>
   );
 }
 
-async function CategoryDetails({ params }: CategoryPageProps) {
+async function CategoryContent({ params }: CategoryPageProps) {
+  await connection(); // salons et créneaux du moment, gardés une minute
   const { slug } = await params;
-  const category = CATEGORIES_DATA[slug];
-
-  if (!category) {
-    notFound();
-  }
-
+  const [data, hasProducts] = await Promise.all([loadCategory(slug), sellsProducts()]);
+  if (!data) notFound();
+  const text = categoryText(slug);
   return (
     <>
-      {/* Barre de navigation rapide entre univers */}
-      <CategorySwitcher currentSlug={slug} />
-
-      <main className="flex-1">
-        {/* Hero avec Titre dynamique & Capsule de Recherche */}
-        <CategoryHero category={category} />
-
-        {/* Répertoire de Métropoles Internationales avec photos et compteurs */}
-        <CategoryCities category={category} />
-
-        {/* Havres & Ateliers Certifiés Recommandés */}
-        <CategoryVenuesPreview category={category} />
-
-        {/* Section Éditoriale & Recherches Fréquentes (Style Planity) */}
-        <CategoryEditorial category={category} />
-
-        {/* Guide & Conseils d'Experts */}
-        <CategoryGuide category={category} />
-
-        {/* Appel à l'action pour les Établissements Partenaires */}
-        <CategoryProCta category={category} />
-      </main>
+      <CategorySwitcher activities={data.activities} currentSlug={slug} withProducts={hasProducts} />
+      <CategoryHero text={text} data={data} />
+      <CategoryVenuesPreview data={data} />
+      <CategoryCities activity={data.activity} cities={data.cities} />
+      <CategoryEditorial text={text} data={data} />
+      <CategoryGuide guide={text.guide} activity={data.activity} />
+      <CategoryProCta image={text.proImage} />
     </>
   );
 }

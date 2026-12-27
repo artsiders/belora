@@ -19,14 +19,14 @@ export interface ArtisanCardProps {
 export function ArtisanCard({ artisan }: ArtisanCardProps) {
   return (
     <Link
-      href={`/venue/${artisan.venueSlug}`}
-      className="group w-64 sm:w-72 shrink-0 snap-start flex flex-col justify-between bg-white rounded-3xl border border-neutral-200/90 overflow-hidden shadow-2xs hover:shadow-lg hover:border-neutral-300 transition-all duration-300 cursor-pointer h-full"
+      href={`/venue/${artisan.venueSlug}#equipe`}
+      className="group w-64 sm:w-72 shrink-0 snap-start flex flex-col justify-between bg-white rounded-3xl border border-neutral-200/90 overflow-hidden shadow-2xs hover:shadow-lg hover:border-neutral-300 transition-all duration-300 cursor-pointer"
     >
       {/* Photographie portrait de l'artisan */}
       <div className="relative aspect-4/5 w-full overflow-hidden bg-neutral-100">
         <Image
           src={artisan.image}
-          alt={`Portrait de ${artisan.name}, ${artisan.role}`}
+          alt=""
           fill
           sizes="(max-width: 640px) 260px, 280px"
           className="object-cover"
@@ -52,7 +52,7 @@ export function ArtisanCard({ artisan }: ArtisanCardProps) {
 
         {/* CTA en bas de carte */}
         <div className="pt-3 mt-4 border-t border-neutral-100 flex items-center justify-between text-sm sm:text-base text-primary-700 font-semibold group-hover:text-primary-800 transition-colors">
-          <span>Prendre rendez-vous</span>
+          <span>Voir le salon</span>
           <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
         </div>
       </div>

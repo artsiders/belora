@@ -1,17 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Venue } from "@/lib/data/venues";
-
-interface Coordinates {
-  lat: number;
-  lng: number;
-}
+import type { SearchVenue } from "@/modules/venues/venue-search.service";
 
 interface SearchMapProps {
-  venues: Venue[];
-  initialCenter: Coordinates;
-  initialZoom?: number;
+  venues: SearchVenue[];
   selectedVenueId?: string | null;
   hoveredVenueId?: string | null;
   onSelectVenue?: (id: string) => void;
@@ -26,7 +19,7 @@ const LeafletMap = dynamic(
       <div className="w-full h-full min-h-[400px] bg-neutral-100 flex items-center justify-center">
         <div className="flex items-center gap-2 text-sm font-semibold text-neutral-500">
           <span className="w-2 h-2 rounded-full bg-primary-600 animate-pulse" />
-          <span>Chargement de la carte interactive...</span>
+          <span>Chargement de la carte...</span>
         </div>
       </div>
     ),
