@@ -20,6 +20,9 @@
 # production
 /build
 
+# images téléversées en local (UPLOAD_DIR)
+/.uploads/
+
 # misc
 .DS_Store
 *.pem
