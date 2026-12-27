@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
 import { getProVenueContext } from "@/modules/pro/pro-agenda.service";
-import { deleteProduct, ProductNotFoundError, updateProduct } from "@/modules/pro/products.service";
+import { shopErrorResponse } from "@/modules/shop/http";
+import { deleteProduct, updateProduct } from "@/modules/pro/products.service";
 import { productPatchSchema } from "@/lib/validations/checkout.schema";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-function handleError(err: unknown) {
-  if (err instanceof ProductNotFoundError) return NextResponse.json({ error: err.message }, { status: 404 });
-  return NextResponse.json({ error: "Impossible de mettre à jour le produit." }, { status: 500 });
-}
+const handleError = (err: unknown) => shopErrorResponse(err, "Impossible de mettre à jour le produit.");
 
 export async function PATCH(request: Request, { params }: Ctx) {
   const ctx = await getProVenueContext(request);
@@ -18,7 +16,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Produit invalide." }, { status: 400 });
   }
   try {
-    return NextResponse.json({ product: await updateProduct(ctx.venueId, (await params).id, parsed.data) });
+    return NextResponse.json({ product: await updateProduct(ctx.venueId, (await params).id, parsed.data, ctx.userId) });
   } catch (err) {
     return handleError(err);
   }

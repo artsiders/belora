@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getProVenueContext } from "@/modules/pro/pro-agenda.service";
 import { createProduct, listProducts } from "@/modules/pro/products.service";
+import { shopErrorResponse } from "@/modules/shop/http";
 import { productSchema } from "@/lib/validations/checkout.schema";
 
 export async function GET(request: Request) {
@@ -17,5 +18,9 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Produit invalide." }, { status: 400 });
   }
-  return NextResponse.json({ product: await createProduct(ctx.venueId, parsed.data) }, { status: 201 });
+  try {
+    return NextResponse.json({ product: await createProduct(ctx.venueId, parsed.data, ctx.userId) }, { status: 201 });
+  } catch (err) {
+    return shopErrorResponse(err, "Impossible d'ajouter le produit.");
+  }
 }
