@@ -1,3 +1,4 @@
+import type { PublicPlan } from "@/modules/billing/types";
 import { describe, it, expect } from "vitest";
 import {
   computeCommission,
@@ -6,7 +7,7 @@ import {
   type CommissionPolicy,
 } from "@/modules/billing/commission";
 import { activeSubscriptionWhere, hasActiveAccess, resolveSubscriptionState, trialDaysLeft } from "@/modules/billing/subscription-state";
-import { commissionHeadline, maxAnnualDiscountPercent } from "@/modules/billing/format";
+import { annualDiscountPercent, commissionFacts, planAudience, planExtras } from "@/modules/billing/format";
 
 const policy: CommissionPolicy = {
   mode: "NEW_CLIENTS_ONLY",
@@ -118,14 +119,34 @@ describe("État d'abonnement", () => {
 });
 
 describe("Textes de tarification", () => {
-  it("calcule la remise annuelle maximale", () => {
-    expect(maxAnnualDiscountPercent([{ monthlyPriceCents: 3900, annualPriceCents: 3100 }, { monthlyPriceCents: 6900, annualPriceCents: 5500 }])).toBe(21);
-    expect(maxAnnualDiscountPercent([{ monthlyPriceCents: 1000, annualPriceCents: 1000 }])).toBe(0);
+  it("n'annonce que la remise annuelle vraie pour tous les forfaits", () => {
+    expect(annualDiscountPercent([{ monthlyPriceCents: 3900, annualPriceCents: 3100 }, { monthlyPriceCents: 6900, annualPriceCents: 5500 }])).toBe(20);
+    expect(annualDiscountPercent([{ monthlyPriceCents: 1000, annualPriceCents: 1000 }])).toBe(0);
   });
 
   it("formule la commission selon le mode", () => {
     const c = { mode: "NEW_CLIENTS_ONLY" as const, base: "BOOKING_TOTAL" as const, defaultRate: 0.2, minCents: 0, maxCents: null, paymentFeePercent: 0, paymentFeeFixedCents: 0, defaultTrialDays: 14, salesContactEmail: null };
-    expect(commissionHeadline(c)).toContain("nouveaux clients");
-    expect(commissionHeadline({ ...c, mode: "DISABLED" })).toBe("Aucune commission sur vos réservations");
+    const plans = [{ commissionRate: 0.2 }];
+    expect(commissionFacts(c, plans)).toMatchObject({ free: "Vos clients habituels", amount: expect.stringMatching(/^20.% de son premier rendez-vous, soit 10.€ pour 50.€$/) });
+    expect(commissionFacts({ ...c, maxCents: 500 }, plans)?.amount).toMatch(/soit 5.€/);
+    expect(commissionFacts({ ...c, mode: "ALL_MARKETPLACE" }, plans)?.amount).toMatch(/^20.% du rendez-vous/);
+    expect(commissionFacts(c, [{ commissionRate: 0.2 }, { commissionRate: 0.1 }])?.amount).toContain("selon le forfait");
+    expect(commissionFacts({ ...c, mode: "DISABLED" }, plans)).toBeNull();
+  });
+
+  it("n'affiche sur une carte que ce qui la distingue des autres", () => {
+    const plan = { includesShop: true, includesSmsReminders: false, commissionRate: 0.02, features: [] as string[] } as unknown as PublicPlan;
+    expect(planExtras(plan, [plan, plan], "NEW_CLIENTS_ONLY")).toEqual([]);
+    const basic = { ...plan, includesShop: false, commissionRate: 0 };
+    expect(planExtras(plan, [plan, basic], "NEW_CLIENTS_ONLY")).toEqual(["Boutique en ligne", expect.stringMatching(/^Commission de 2.%$/)]);
+    expect(planExtras(basic, [plan, basic], "NEW_CLIENTS_ONLY")).toEqual(["Sans commission"]);
+  });
+
+  it("dit à qui s'adresse un forfait", () => {
+    const [solo, team, large] = [{ maxStaff: 1 }, { maxStaff: 6 }, { maxStaff: null }];
+    const all = [solo, team, large];
+    expect(all.map((p) => planAudience(p, all))).toEqual(["En solo", "Équipe de 2 à 6", "7 personnes et plus"]);
+    expect(planAudience(team, [team, large])).toBe("Jusqu'à 6 personnes");
+    expect(planAudience({ maxStaff: 10 }, [team, { maxStaff: 10 }])).toBe("Équipe de 7 à 10");
   });
 });

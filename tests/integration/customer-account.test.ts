@@ -79,7 +79,7 @@ describe("Sprint 11 - Compte Client, Annulations & Avis Vérifiés", () => {
         totalPriceCents: 8500, // 85.00 €
         depositCents: 2500,    // 25.00 €
         remainingCents: 6000,
-        paymentStatus: PaymentStatus.PENDING,
+        paymentStatus: PaymentStatus.SUCCEEDED,
         stripePaymentIntentId: "pi_mock_sp11_eligible",
       },
     });
@@ -108,7 +108,7 @@ describe("Sprint 11 - Compte Client, Annulations & Avis Vérifiés", () => {
         totalPriceCents: 7500,
         depositCents: 2000,
         remainingCents: 5500,
-        paymentStatus: PaymentStatus.PENDING,
+        paymentStatus: PaymentStatus.SUCCEEDED,
         stripePaymentIntentId: "pi_mock_sp11_late",
       },
     });

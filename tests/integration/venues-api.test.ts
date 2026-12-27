@@ -25,9 +25,9 @@ describe("Sprint 4 - Marketplace Venues & Categories API Integration Tests", () 
     expect(venue.coordinates).toHaveProperty("lng");
     expect(venue).toHaveProperty("rating");
     expect(venue).toHaveProperty("reviewCount");
-    expect(venue).toHaveProperty("startingPrice");
-    expect(venue).toHaveProperty("team");
-    expect(venue).toHaveProperty("services");
+    expect(venue).toHaveProperty("fromCents");
+    expect(venue).toHaveProperty("nextSlot");
+    expect(venue).toHaveProperty("hasShop");
   });
 
   it("GET /api/venues filters venues by location/city", async () => {

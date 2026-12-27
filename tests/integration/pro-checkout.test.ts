@@ -92,7 +92,7 @@ describe("Sprint 8 - Espace Pro : Caisse Enregistreuse POS & Clôture Fiscale Z"
         totalPriceCents: 8500, // 85.00 €
         depositCents: 2500,    // 25.00 € réglé en ligne
         remainingCents: 6000,  // 60.00 € restant à payer
-        paymentStatus: PaymentStatus.PENDING,
+        paymentStatus: PaymentStatus.SUCCEEDED,
         items: {
           create: {
             serviceId,
