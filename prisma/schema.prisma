@@ -338,6 +338,7 @@ model StaffMember {
   timeOffs     StaffTimeOff[]
   clockIns     StaffClockIn[]
   bookingItems BookingItem[]
+  services     Service[]
 
   @@map("staff_members")
 }
@@ -396,6 +397,7 @@ model Resource {
 
   venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
   bookingItems BookingItem[]
+  services     Service[]
 
   @@map("resources")
 }
@@ -423,7 +425,8 @@ model Service {
   name                 String
   description          String?     @db.Text
   durationMinutes       Int     // Ex: 60 minutes
-  processingTimeMinutes Int     @default(0) // Temps de pose (libère le coiffeur)
+  processingTimeMinutes Int     @default(0) // Temps de pose, inclus dans la durée (libère le collaborateur)
+  processingStartMinutes Int?   // Début de la pose après l'arrivée ; vide = au milieu de la prestation
   priceCents            Int     // En centimes (ex: 8500 = 85.00 €)
   depositRequired       Boolean @default(true)
   depositCents          Int     @default(0) // En centimes (ex: 2500 = 25.00 €)
@@ -433,6 +436,8 @@ model Service {
   venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
   category     ServiceCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   bookingItems BookingItem[]
+  staff        StaffMember[]   // Personnes habilitées ; vide = toute l'équipe
+  resources    Resource[]      // Une cabine ou un poste libre parmi ceux-ci ; vide = aucun requis
 
   @@map("services")
 }
@@ -520,6 +525,8 @@ model BookingItem {
   resourceId String?
   startTime  DateTime // UTC
   endTime    DateTime // UTC
+  pauseStart DateTime? // Temps de pose figé à la réservation : le collaborateur est libre entre les deux
+  pauseEnd   DateTime?
   priceCents Int
 
   booking  Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)

@@ -1,9 +1,12 @@
+import { movePause, planItems, type BookedItem } from "@/modules/availability/capacity";
+import { AGENDA_TX, capacityServiceSelect, findAgendaConflict, lockAgenda } from "@/modules/availability/day-capacity";
+import { toProService } from "@/modules/pro/pro-service";
 import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
 import { onBookingCancelled, onBookingMoved } from "@/modules/shop/orders.service";
 import { auth } from "@/lib/auth";
 import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
-import { BookingStatus, PaymentStatus } from "@prisma/client";
+import { BookingStatus, PaymentStatus, type Prisma } from "@prisma/client";
 import { sendCancellationEmails } from "@/lib/email";
 import {
   timeStringToMinutes,
@@ -144,6 +147,23 @@ function mapProStatusToPrisma(status: string): BookingStatus {
   }
 }
 
+/** Temps de pose affiché dans l'agenda, en heure locale. */
+function pauseTimes(item: BookedItem): Pick<ProAppointment, "pauseStart" | "pauseEnd"> {
+  if (!item.pauseStart || !item.pauseEnd) return {};
+  return { pauseStart: formatUtcToLocalParts(item.pauseStart).time, pauseEnd: formatUtcToLocalParts(item.pauseEnd).time };
+}
+
+const CONFLICT_MESSAGES = {
+  staff: "Ce collaborateur a déjà un rendez-vous sur cette plage horaire.",
+  resource: "Cette cabine ou ce poste est déjà pris sur cette plage horaire.",
+};
+
+/** Refuse le rendez-vous si la personne ou la cabine est déjà prise. */
+async function assertAgendaFree(tx: Prisma.TransactionClient, item: Parameters<typeof findAgendaConflict>[1]) {
+  const conflict = await findAgendaConflict(tx, item);
+  if (conflict) throw new Error(CONFLICT_MESSAGES[conflict]);
+}
+
 /**
  * Récupère les rendez-vous du salon pour une plage temporelle.
  */
@@ -223,6 +243,7 @@ export async function getProAppointments(params: {
       date,
       startTime: startTimeStr,
       endTime: endTimeStr,
+      ...pauseTimes(item),
       price: item.priceCents / 100,
       depositPaid: paidOnlineCents(item.booking) / 100,
       status: mapPrismaStatusToPro(item.booking.status),
@@ -243,6 +264,7 @@ export async function createManualProAppointment(
   // 1. Récupération et vérification de la prestation
   const service = await db.service.findFirst({
     where: { id: input.serviceId, venueId, isActive: true },
+    include: capacityServiceSelect,
   });
   if (!service) {
     throw new Error("Prestation introuvable ou inactive.");
@@ -262,6 +284,7 @@ export async function createManualProAppointment(
     resource = await db.resource.findFirst({
       where: { id: input.resourceId, venueId, isActive: true },
     });
+    if (!resource) throw new Error("Cabine ou poste introuvable.");
   }
 
   // 4. Calcul précis des horaires UTC
@@ -273,126 +296,132 @@ export async function createManualProAppointment(
   const startUtc = createUtcDateFromLocal(input.date, startMinutes);
   const endUtc = createUtcDateFromLocal(input.date, endMinutes);
 
-  // 5. Détection anti-collision stricte pour le collaborateur
-  const collision = await db.bookingItem.findFirst({
-    where: {
-      staffId: staff.id,
-      booking: {
-        venueId,
-        status: { notIn: [BookingStatus.CANCELLED] },
-      },
-      startTime: { lt: endUtc },
-      endTime: { gt: startUtc },
-    },
-  });
+  if (endUtc <= startUtc) throw new Error("L'heure de fin doit suivre l'heure de début.");
 
-  if (collision) {
-    throw new Error("Ce collaborateur a déjà un rendez-vous sur cette plage horaire.");
-  }
+  const [planned] = planItems([service], startUtc);
+  const times = { startTime: startUtc, endTime: endUtc, ...movePause(planned, startUtc, endUtc) };
 
-  // 6. Résolution ou création de la fiche client CRM
-  let customer = null;
-  if (input.clientId) {
-    customer = await db.customerCRM.findFirst({
-      where: { id: input.clientId, venueId },
-    });
-  }
+  return db.$transaction(async (tx) => {
+    // 5. Un rendez-vous à la fois par salon : la personne et la cabine doivent être libres
+    await lockAgenda(tx, venueId);
+    let resourceId = resource?.id ?? null;
+    await assertAgendaFree(tx, { ...times, venueId, staffId: staff.id, resourceId });
 
-  if (!customer && input.clientPhone) {
-    customer = await db.customerCRM.findFirst({
-      where: { venueId, phone: input.clientPhone },
-    });
-  }
+    // La prestation demande une cabine et le salon n'en a pas choisi : la première libre
+    if (!resourceId && service.resources.length > 0) {
+      for (const { id } of service.resources) {
+        if ((await findAgendaConflict(tx, { ...times, venueId, staffId: staff.id, resourceId: id })) === null) {
+          resourceId = id;
+          break;
+        }
+      }
+      if (!resourceId) throw new Error("Aucune cabine ou aucun poste adapté n'est libre sur cette plage horaire.");
+    }
 
-  const priceCents =
-    input.price !== undefined ? Math.round(input.price * 100) : service.priceCents;
+    // 6. Résolution ou création de la fiche client CRM
+    let customer = null;
+    if (input.clientId) {
+      customer = await tx.customerCRM.findFirst({
+        where: { id: input.clientId, venueId },
+      });
+    }
 
-  if (!customer) {
-    const nameParts = input.clientName.trim().split(" ");
-    const firstName = nameParts[0] || "Client";
-    const lastName = nameParts.slice(1).join(" ") || "Salon";
+    if (!customer && input.clientPhone) {
+      customer = await tx.customerCRM.findFirst({
+        where: { venueId, phone: input.clientPhone },
+      });
+    }
 
-    customer = await db.customerCRM.create({
+    const priceCents =
+      input.price !== undefined ? Math.round(input.price * 100) : service.priceCents;
+
+    if (!customer) {
+      const nameParts = input.clientName.trim().split(" ");
+      const firstName = nameParts[0] || "Client";
+      const lastName = nameParts.slice(1).join(" ") || "Salon";
+
+      customer = await tx.customerCRM.create({
+        data: {
+          venueId,
+          firstName,
+          lastName,
+          phone: input.clientPhone,
+          email: input.clientEmail || null,
+          // Visites, dépenses et dernière visite sont comptées à l'encaissement, pas à la réservation
+          totalVisits: 0,
+          totalSpentCents: 0,
+        },
+      });
+    }
+
+    // 7. Création de la réservation et de son BookingItem
+    const reference = `#BEL-${Math.floor(10000 + Math.random() * 90000)}`;
+
+    const booking = await tx.booking.create({
       data: {
+        reference,
         venueId,
-        firstName,
-        lastName,
-        phone: input.clientPhone,
-        email: input.clientEmail || null,
-        // Visites, dépenses et dernière visite sont comptées à l'encaissement, pas à la réservation
-        totalVisits: 0,
-        totalSpentCents: 0,
+        channel: "IN_SALON",
+        customerId: customer.id,
+        clientName: input.clientName,
+        clientPhone: input.clientPhone,
+        clientEmail: input.clientEmail || customer.email || null,
+        status: BookingStatus.CONFIRMED,
+        totalPriceCents: priceCents,
+        // Saisi par le salon : rien n'est payé en ligne
+        depositCents: 0,
+        remainingCents: priceCents,
+        paymentStatus: PaymentStatus.PENDING,
+        notes: input.notes,
+        items: {
+          create: {
+            serviceId: service.id,
+            staffId: staff.id,
+            resourceId,
+            ...times,
+            priceCents,
+          },
+        },
+      },
+      include: {
+        items: {
+          include: {
+            service: true,
+            staff: true,
+            resource: true,
+          },
+        },
+        customer: true,
       },
     });
-  }
 
-  // 7. Création de la réservation et de son BookingItem
-  const reference = `#BEL-${Math.floor(10000 + Math.random() * 90000)}`;
+    const createdItem = booking.items[0];
+    const { date, time: startTimeStr } = formatUtcToLocalParts(createdItem.startTime);
+    const { time: endTimeStr } = formatUtcToLocalParts(createdItem.endTime);
 
-  const booking = await db.booking.create({
-    data: {
-      reference,
-      venueId,
-      channel: "IN_SALON",
-      customerId: customer.id,
-      clientName: input.clientName,
-      clientPhone: input.clientPhone,
-      clientEmail: input.clientEmail || customer.email || null,
-      status: BookingStatus.CONFIRMED,
-      totalPriceCents: priceCents,
-      // Saisi par le salon : rien n'est payé en ligne
-      depositCents: 0,
-      remainingCents: priceCents,
-      paymentStatus: PaymentStatus.PENDING,
-      notes: input.notes,
-      items: {
-        create: {
-          serviceId: service.id,
-          staffId: staff.id,
-          resourceId: resource?.id || null,
-          startTime: startUtc,
-          endTime: endUtc,
-          priceCents,
-        },
-      },
-    },
-    include: {
-      items: {
-        include: {
-          service: true,
-          staff: true,
-          resource: true,
-        },
-      },
-      customer: true,
-    },
-  });
-
-  const createdItem = booking.items[0];
-  const { date, time: startTimeStr } = formatUtcToLocalParts(createdItem.startTime);
-  const { time: endTimeStr } = formatUtcToLocalParts(createdItem.endTime);
-
-  return {
-    id: booking.id,
-    clientId: customer.id,
-    clientName: booking.clientName,
-    clientPhone: booking.clientPhone,
-    clientEmail: booking.clientEmail || "",
-    serviceId: createdItem.serviceId,
-    serviceName: createdItem.service.name,
-    staffId: createdItem.staffId,
-    staffName: createdItem.staff.name,
-    resourceId: createdItem.resourceId || undefined,
-    resourceName: createdItem.resource?.name || undefined,
-    date,
-    startTime: startTimeStr,
-    endTime: endTimeStr,
-    price: createdItem.priceCents / 100,
-    depositPaid: 0,
-    status: mapPrismaStatusToPro(booking.status),
-    isRecurring: (customer.totalVisits ?? 0) > 1,
-    notes: booking.notes || undefined,
-  };
+    return {
+      id: booking.id,
+      clientId: customer.id,
+      clientName: booking.clientName,
+      clientPhone: booking.clientPhone,
+      clientEmail: booking.clientEmail || "",
+      serviceId: createdItem.serviceId,
+      serviceName: createdItem.service.name,
+      staffId: createdItem.staffId,
+      staffName: createdItem.staff.name,
+      resourceId: createdItem.resourceId || undefined,
+      resourceName: createdItem.resource?.name || undefined,
+      date,
+      startTime: startTimeStr,
+      endTime: endTimeStr,
+      ...pauseTimes(createdItem),
+      price: createdItem.priceCents / 100,
+      depositPaid: 0,
+      status: mapPrismaStatusToPro(booking.status),
+      isRecurring: (customer.totalVisits ?? 0) > 1,
+      notes: booking.notes || undefined,
+    };
+  }, AGENDA_TX);
 }
 
 /**
@@ -485,7 +514,11 @@ export async function updateProAppointment(
   }
 
   if (input.resourceId !== undefined) {
-    newResourceId = input.resourceId;
+    newResourceId = input.resourceId || null;
+    if (newResourceId) {
+      const resource = await db.resource.findFirst({ where: { id: newResourceId, venueId, isActive: true } });
+      if (!resource) throw new Error("Cabine ou poste introuvable.");
+    }
   }
 
   if (input.date || input.startTime || input.endTime) {
@@ -507,35 +540,30 @@ export async function updateProAppointment(
 
     newStartTime = createUtcDateFromLocal(targetDate, startMin);
     newEndTime = createUtcDateFromLocal(targetDate, endMin);
-
-    // Vérification de collision uniquement si le RDV n'est pas annulé
-    if (updatedBookingStatus !== BookingStatus.CANCELLED) {
-      const collision = await db.bookingItem.findFirst({
-        where: {
-          id: { not: primaryItem.id },
-          staffId: newStaffId,
-          booking: {
-            venueId,
-            status: { notIn: [BookingStatus.CANCELLED] },
-          },
-          startTime: { lt: newEndTime },
-          endTime: { gt: newStartTime },
-        },
-      });
-
-      if (collision) {
-        throw new Error("Ce créneau chevauche un autre rendez-vous du collaborateur.");
-      }
-    }
   }
+  if (newEndTime <= newStartTime) throw new Error("L'heure de fin doit suivre l'heure de début.");
+
+  const newTimes = { startTime: newStartTime, endTime: newEndTime, ...movePause(primaryItem, newStartTime, newEndTime) };
+
+  // Un rendez-vous annulé ne prend plus de place : on vérifie aussi quand il est rétabli
+  const takesNewPlace =
+    updatedBookingStatus !== BookingStatus.CANCELLED &&
+    (booking.status === BookingStatus.CANCELLED ||
+      newStartTime.getTime() !== primaryItem.startTime.getTime() ||
+      newEndTime.getTime() !== primaryItem.endTime.getTime() ||
+      newStaffId !== primaryItem.staffId ||
+      newResourceId !== primaryItem.resourceId);
 
   // 3. Sauvegarde en transaction
   const updated = await db.$transaction(async (tx) => {
+    if (takesNewPlace) {
+      await lockAgenda(tx, venueId);
+      await assertAgendaFree(tx, { ...newTimes, venueId, staffId: newStaffId, resourceId: newResourceId, excludeItemId: primaryItem.id });
+    }
     await tx.bookingItem.update({
       where: { id: primaryItem.id },
       data: {
-        startTime: newStartTime,
-        endTime: newEndTime,
+        ...newTimes,
         staffId: newStaffId,
         resourceId: newResourceId,
       },
@@ -561,7 +589,7 @@ export async function updateProAppointment(
         customer: true,
       },
     });
-  });
+  }, AGENDA_TX);
 
   // Annulation par le salon : le client est prévenu (une seule fois, au passage à « annulé »).
   if (booking.status !== BookingStatus.CANCELLED && updated.status === BookingStatus.CANCELLED) {
@@ -595,6 +623,7 @@ export async function updateProAppointment(
     date,
     startTime: startTimeStr,
     endTime: endTimeStr,
+    ...pauseTimes(updatedItem),
     price: updatedItem.priceCents / 100,
     depositPaid: paidOnlineCents(updated) / 100,
     status: mapPrismaStatusToPro(updated.status),
@@ -847,6 +876,7 @@ export async function getProResources(venueId: string): Promise<ProResource[]> {
       id: r.id,
       name: r.name,
       type,
+      typeLabel: r.type,
       color: r.color || "#71717a",
       active: r.isActive,
     };
@@ -859,24 +889,10 @@ export async function getProResources(venueId: string): Promise<ProResource[]> {
 export async function getProServices(venueId: string): Promise<ProService[]> {
   const services = await db.service.findMany({
     where: { venueId, isActive: true },
-    include: {
-      category: true,
-    },
+    include: capacityServiceSelect,
     orderBy: [{ category: { order: "asc" } }, { order: "asc" }],
   });
-
-  return services.map((s) => ({
-    id: s.id,
-    name: s.name,
-    categoryId: s.categoryId,
-    durationMinutes: s.durationMinutes,
-    breakDurationMinutes: s.processingTimeMinutes || 0,
-    priceEuros: s.priceCents / 100,
-    depositRequired: s.depositRequired,
-    depositAmountEuros: s.depositCents / 100,
-    assignedStaffIds: [], // Ouvert à tous les collaborateurs par défaut
-    description: s.description || "",
-  }));
+  return services.map(toProService);
 }
 
 /**

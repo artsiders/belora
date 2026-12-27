@@ -1,3 +1,6 @@
+import { capacityServiceSelect } from "@/modules/availability/day-capacity";
+import { toProService } from "@/modules/pro/pro-service";
+import { serviceCapacitySchema } from "@/lib/validations/service.schema";
 import { isIncompleteVenue, publicationStatus } from "./onboarding.service";
 import { isOnlinePaymentOpen } from "@/modules/booking/online-payment";
 import { assertOwnImages } from "@/modules/media/media.service";
@@ -38,7 +41,7 @@ export async function getProServicesCatalog(venueId: string): Promise<{
     }),
     db.service.findMany({
       where: { venueId, isActive: true },
-      include: { category: true },
+      include: capacityServiceSelect,
       orderBy: [{ category: { order: "asc" } }, { order: "asc" }],
     }),
   ]);
@@ -50,18 +53,7 @@ export async function getProServicesCatalog(venueId: string): Promise<{
     colorIndicator: "border-l-primary-600",
   }));
 
-  const services: ProService[] = dbServices.map((s) => ({
-    id: s.id,
-    name: s.name,
-    categoryId: s.categoryId,
-    durationMinutes: s.durationMinutes,
-    breakDurationMinutes: s.processingTimeMinutes || 0,
-    priceEuros: s.priceCents / 100,
-    depositRequired: s.depositRequired,
-    depositAmountEuros: s.depositCents / 100,
-    assignedStaffIds: [],
-    description: s.description || "",
-  }));
+  const services: ProService[] = dbServices.map(toProService);
 
   return { categories, services };
 }
@@ -77,8 +69,42 @@ export interface UpsertServicePayload {
   depositAmountEuros?: number;
   depositCents?: number;
   description?: string;
+  breakStartMinutes?: number | null;
   assignedStaffIds?: string[];
-  requiredResourceId?: string;
+  requiredResourceIds?: string[];
+}
+
+/** Temps de pose, personnes habilitées et cabines : vérifiés puis convertis pour la base. */
+async function capacityData(
+  venueId: string,
+  data: Partial<UpsertServicePayload>,
+  current: { durationMinutes: number; processingTimeMinutes: number; processingStartMinutes: number | null }
+) {
+  const parsed = serviceCapacitySchema.safeParse({
+    durationMinutes: data.durationMinutes ?? current.durationMinutes,
+    breakDurationMinutes: data.breakDurationMinutes ?? current.processingTimeMinutes,
+    breakStartMinutes: data.breakStartMinutes === undefined ? current.processingStartMinutes : data.breakStartMinutes,
+    assignedStaffIds: data.assignedStaffIds,
+    requiredResourceIds: data.requiredResourceIds,
+  });
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Données invalides.");
+  const { durationMinutes, breakDurationMinutes, breakStartMinutes, assignedStaffIds, requiredResourceIds } = parsed.data;
+
+  const mine = (ids: string[]) => ({ venueId, id: { in: ids } });
+  const [staff, resources] = await Promise.all([
+    assignedStaffIds ? db.staffMember.findMany({ where: mine(assignedStaffIds), select: { id: true } }) : undefined,
+    requiredResourceIds ? db.resource.findMany({ where: mine(requiredResourceIds), select: { id: true } }) : undefined,
+  ]);
+  if (staff && staff.length !== assignedStaffIds!.length) throw new Error("Collaborateur introuvable.");
+  if (resources && resources.length !== requiredResourceIds!.length) throw new Error("Cabine ou poste introuvable.");
+
+  return {
+    durationMinutes,
+    processingTimeMinutes: breakDurationMinutes,
+    processingStartMinutes: breakDurationMinutes > 0 ? breakStartMinutes : null,
+    staff,
+    resources,
+  };
 }
 
 export async function createProService(
@@ -112,14 +138,22 @@ export async function createProService(
     select: { order: true },
   });
 
+  const { staff, resources, ...timing } = await capacityData(venueId, data, {
+    durationMinutes: data.durationMinutes,
+    processingTimeMinutes: 0,
+    processingStartMinutes: null,
+  });
+
   const created = await db.service.create({
+    include: capacityServiceSelect,
     data: {
+      ...timing,
+      staff: { connect: staff },
+      resources: { connect: resources },
       venueId,
       categoryId: data.categoryId,
       name: data.name.trim(),
       description: data.description?.trim() || null,
-      durationMinutes: data.durationMinutes,
-      processingTimeMinutes: data.breakDurationMinutes || 0,
       priceCents,
       depositRequired: Boolean(data.depositRequired),
       depositCents,
@@ -128,19 +162,7 @@ export async function createProService(
     },
   });
 
-  return {
-    id: created.id,
-    name: created.name,
-    categoryId: created.categoryId,
-    durationMinutes: created.durationMinutes,
-    breakDurationMinutes: created.processingTimeMinutes || 0,
-    priceEuros: created.priceCents / 100,
-    depositRequired: created.depositRequired,
-    depositAmountEuros: created.depositCents / 100,
-    assignedStaffIds: data.assignedStaffIds || [],
-    requiredResourceId: data.requiredResourceId,
-    description: created.description || "",
-  };
+  return toProService(created);
 }
 
 export async function updateProService(
@@ -189,33 +211,25 @@ export async function updateProService(
     throw new Error("L'acompte ne peut excéder le prix total de la prestation.");
   }
 
+  const { staff, resources, ...timing } = await capacityData(venueId, data, existing);
+
   const updated = await db.service.update({
     where: { id: serviceId },
+    include: capacityServiceSelect,
     data: {
+      ...timing,
+      ...(staff ? { staff: { set: staff } } : {}),
+      ...(resources ? { resources: { set: resources } } : {}),
       ...(data.name ? { name: data.name.trim() } : {}),
       ...(data.categoryId ? { categoryId: data.categoryId } : {}),
       ...(data.description !== undefined ? { description: data.description?.trim() || null } : {}),
-      ...(data.durationMinutes !== undefined ? { durationMinutes: data.durationMinutes } : {}),
-      ...(data.breakDurationMinutes !== undefined ? { processingTimeMinutes: data.breakDurationMinutes } : {}),
       priceCents,
       depositRequired,
       depositCents,
     },
   });
 
-  return {
-    id: updated.id,
-    name: updated.name,
-    categoryId: updated.categoryId,
-    durationMinutes: updated.durationMinutes,
-    breakDurationMinutes: updated.processingTimeMinutes || 0,
-    priceEuros: updated.priceCents / 100,
-    depositRequired: updated.depositRequired,
-    depositAmountEuros: updated.depositCents / 100,
-    assignedStaffIds: data.assignedStaffIds || [],
-    requiredResourceId: data.requiredResourceId,
-    description: updated.description || "",
-  };
+  return toProService(updated);
 }
 
 export async function deleteProService(
@@ -253,12 +267,14 @@ export async function duplicateProService(
 ): Promise<ProService> {
   const original = await db.service.findFirst({
     where: { id: serviceId, venueId },
+    include: capacityServiceSelect,
   });
   if (!original) {
     throw new Error("Prestation source introuvable.");
   }
 
   const duplicated = await db.service.create({
+    include: capacityServiceSelect,
     data: {
       venueId,
       categoryId: original.categoryId,
@@ -266,6 +282,9 @@ export async function duplicateProService(
       description: original.description,
       durationMinutes: original.durationMinutes,
       processingTimeMinutes: original.processingTimeMinutes,
+      processingStartMinutes: original.processingStartMinutes,
+      staff: { connect: original.staff },
+      resources: { connect: original.resources },
       priceCents: original.priceCents,
       depositRequired: original.depositRequired,
       depositCents: original.depositCents,
@@ -274,18 +293,7 @@ export async function duplicateProService(
     },
   });
 
-  return {
-    id: duplicated.id,
-    name: duplicated.name,
-    categoryId: duplicated.categoryId,
-    durationMinutes: duplicated.durationMinutes,
-    breakDurationMinutes: duplicated.processingTimeMinutes || 0,
-    priceEuros: duplicated.priceCents / 100,
-    depositRequired: duplicated.depositRequired,
-    depositAmountEuros: duplicated.depositCents / 100,
-    assignedStaffIds: [],
-    description: duplicated.description || "",
-  };
+  return toProService(duplicated);
 }
 
 export async function massUpdatePrices(

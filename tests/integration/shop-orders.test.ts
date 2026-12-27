@@ -69,6 +69,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
+  if (!venueId) return; // sans identifiant, le filtre viserait tous les salons
   await db.booking.deleteMany({ where: { venueId } });
   await db.venue.delete({ where: { id: venueId } });
   await db.platformSetting.update({ where: { id: settingId }, data: { shopSettings: savedPlatform ?? undefined } });

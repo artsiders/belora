@@ -8,6 +8,8 @@ import { getPlatformSettings, toCommissionPolicy } from "@/modules/billing/platf
 import { hasActiveAccess, resolveSubscriptionState } from "@/modules/billing/subscription-state";
 import { createBookingPaymentIntent } from "@/lib/stripe";
 import { LockService } from "@/modules/availability/lock.service";
+import { planItems } from "@/modules/availability/capacity";
+import { AGENDA_TX, capacityServiceSelect, inRequestedOrder, loadDayCapacity, localStart, lockAgenda } from "@/modules/availability/day-capacity";
 
 export interface CreateBookingInput {
   venueId: string;
@@ -44,7 +46,6 @@ export async function createBookingTransaction(input: CreateBookingInput) {
     include: {
       activity: true,
       staff: { where: { isActive: true } },
-      openingHours: true,
       closures: { where: { endDate: { gte: new Date(startDate.toISOString().slice(0, 10)) } } },
       subscription: { include: { plan: true } },
     },
@@ -85,21 +86,21 @@ export async function createBookingTransaction(input: CreateBookingInput) {
   }
 
   // 2. Récupération et vérification des prestations
-  const services = await db.service.findMany({
+  const found = await db.service.findMany({
     where: {
       id: { in: serviceIds },
       venueId,
       isActive: true,
     },
+    include: capacityServiceSelect,
   });
+  const services = inRequestedOrder(found, serviceIds);
 
   if (services.length !== serviceIds.length) {
     throw new Error("Une ou plusieurs prestations sélectionnées ne sont plus disponibles.");
   }
 
-  // 3. Calculs financiers et durées
-  const totalDurationMinutes = services.reduce((acc, s) => acc + s.durationMinutes, 0);
-  const endDate = new Date(startDate.getTime() + totalDurationMinutes * 60 * 1000);
+  // 3. Calculs financiers
   const subtotalCents = services.reduce((acc, s) => acc + s.priceCents, 0);
 
   // Montant réglé en ligne selon la politique du salon (aucun, acompte ou totalité).
@@ -125,59 +126,36 @@ export async function createBookingTransaction(input: CreateBookingInput) {
 
   // 4. Exécution atomique sous transaction Prisma
   return await db.$transaction(async (tx) => {
-    // 4.1 Résolution du collaborateur (artisan)
-    // Choix de l'artisan désactivé par le salon : attribution automatique pour les réservations en ligne
-    const staffChoiceAllowed = venue.allowStaffChoice || channel === BookingChannel.IN_SALON;
-    let resolvedStaffId = staffChoiceAllowed && staffId && staffId !== "any" ? staffId : null;
+    // 4.1 Une réservation à la fois par salon, puis on revérifie que la place est encore libre
+    await lockAgenda(tx, venueId);
 
-    if (resolvedStaffId) {
-      const staffMember = venue.staff.find((s) => s.id === resolvedStaffId);
-      if (!staffMember) {
-        throw new Error("L'artisan sélectionné n'est pas disponible pour cet établissement.");
-      }
-    } else {
-      // Attribution automatique du premier collaborateur disponible sans conflit
-      for (const candidate of venue.staff) {
-        const conflict = await tx.bookingItem.findFirst({
-          where: {
-            staffId: candidate.id,
-            booking: {
-              status: { in: [BookingStatus.CONFIRMED, BookingStatus.PENDING_PAYMENT] },
-            },
-            startTime: { lt: endDate },
-            endTime: { gt: startDate },
-          },
-        });
-        if (!conflict) {
-          resolvedStaffId = candidate.id;
-          break;
-        }
-      }
-
-      if (!resolvedStaffId) {
-        resolvedStaffId = venue.staff[0]?.id;
-      }
+    // Choix de l'artisan désactivé par le salon : attribution automatique
+    const wanted = venue.allowStaffChoice && staffId && staffId !== "any" ? staffId : null;
+    if (wanted && !venue.staff.some((s) => s.id === wanted)) {
+      throw new Error("L'artisan sélectionné n'est pas disponible pour cet établissement.");
     }
 
-    if (!resolvedStaffId) {
-      throw new Error("Aucun artisan n'est disponible pour réaliser ces prestations.");
+    const timezone = venue.timezone || "Europe/Paris";
+    const local = localStart(startDate, timezone);
+    const day = await loadDayCapacity(tx, { venueId, date: local.date, timezone, bufferMinutes: venue.bufferMinutes, services });
+    const check = day.check(local.minutes, startDate, wanted);
+    if (check.free.length === 0) {
+      throw new Error(
+        "reason" in check && check.reason === "taken"
+          ? "Ce créneau vient d'être réservé par un autre client. Veuillez choisir un autre horaire."
+          : "Cet horaire n'est pas proposé par le salon. Veuillez en choisir un autre."
+      );
     }
+    const { staffId: resolvedStaffId, resourceIds } = check.free[0];
 
-    // 4.2 Détection stricte d'anti-collision (race condition)
-    const activeCollision = await tx.bookingItem.findFirst({
-      where: {
-        staffId: resolvedStaffId,
-        booking: {
-          status: { in: [BookingStatus.CONFIRMED, BookingStatus.PENDING_PAYMENT] },
-        },
-        startTime: { lt: endDate },
-        endTime: { gt: startDate },
-      },
-    });
-
-    if (activeCollision) {
-      throw new Error("Ce créneau vient d'être réservé par un autre client. Veuillez choisir un autre horaire.");
-    }
+    // 4.2 Une ligne par prestation, avec sa cabine et son temps de pose
+    const itemsData = planItems(services, startDate).map(({ service, ...times }, i) => ({
+      ...times,
+      serviceId: service.id,
+      staffId: resolvedStaffId,
+      resourceId: resourceIds[i],
+      priceCents: service.priceCents,
+    }));
 
     // 4.3 Profil Client CRM (Rapprochement par e-mail ou téléphone)
     const normalizedEmail = customerInput.email.toLowerCase().trim();
@@ -236,23 +214,6 @@ export async function createBookingTransaction(input: CreateBookingInput) {
     // 4.5 Création de la réservation
     const initialStatus = depositCents > 0 ? BookingStatus.PENDING_PAYMENT : BookingStatus.CONFIRMED;
     const initialPaymentStatus = PaymentStatus.PENDING;
-
-    // Découpage séquentiel des items
-    let cumulativeOffsetMs = 0;
-    const itemsData = services.map((s) => {
-      const itemStart = new Date(startDate.getTime() + cumulativeOffsetMs);
-      const itemDurationMs = s.durationMinutes * 60 * 1000;
-      const itemEnd = new Date(itemStart.getTime() + itemDurationMs);
-      cumulativeOffsetMs += itemDurationMs;
-
-      return {
-        serviceId: s.id,
-        staffId: resolvedStaffId!,
-        startTime: itemStart,
-        endTime: itemEnd,
-        priceCents: s.priceCents,
-      };
-    });
 
     const booking = await tx.booking.create({
       data: {
@@ -343,7 +304,7 @@ export async function createBookingTransaction(input: CreateBookingInput) {
       booking: {
         ...booking,
         startTime: startDate.toISOString(),
-        endTime: endDate.toISOString(),
+        endTime: itemsData[itemsData.length - 1].endTime.toISOString(),
         staffId: resolvedStaffId,
         staff: booking.items[0]?.staff,
       },
@@ -353,7 +314,7 @@ export async function createBookingTransaction(input: CreateBookingInput) {
       remainingCents,
       isConfirmed: initialStatus === BookingStatus.CONFIRMED,
     };
-  });
+  }, AGENDA_TX);
 }
 
 export async function getBookingById(bookingId: string) {

@@ -438,6 +438,7 @@ async function main() {
       venueId: venue.id,
       categoryId: catSoins.id,
       name: "Rituel Shirodhara Capillaire & Huiles Chaudes",
+      resources: { connect: { id: resCabine.id } }, // se fait allongé, en cabine
       description: "Écoulement continu d'huile ayurvédique tiède sur le front et cuir chevelu, digitopression des points marmas et bain de vapeur.",
       durationMinutes: 60,
       processingTimeMinutes: 0,

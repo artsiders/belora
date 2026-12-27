@@ -4,6 +4,7 @@ import { POST as createBookingRoute } from "@/app/api/bookings/route";
 import { GET as getBookingRoute } from "@/app/api/bookings/[id]/route";
 import { POST as stripeWebhookRoute } from "@/app/api/webhooks/stripe/route";
 import { BookingStatus, PaymentStatus } from "@prisma/client";
+import { firstFreeSlot } from "../helpers/free-slot";
 
 process.env.ONLINE_PAYMENTS_ENABLED = "true"; // parcours complet, une fois le paiement ouvert
 
@@ -45,16 +46,13 @@ describe("Sprint 5 - Tunnel de Réservation & Flux Financier Stripe Connect", ()
     const staffMember = venue!.staff[0];
     const service = venue!.services[0];
 
-    // Créneau pour un jour futur (Mardi prochain à 14h00 UTC)
-    const futureDate = new Date();
-    futureDate.setDate(futureDate.getDate() + 14);
-    futureDate.setUTCHours(14, 0, 0, 0);
+    const slot = await firstFreeSlot({ venueId: venue!.id, serviceIds: [service.id], staffId: staffMember.id });
 
     const bookingPayload = {
       venueId: venue!.id,
       serviceIds: [service.id],
       staffId: staffMember.id,
-      startTime: futureDate.toISOString(),
+      startTime: slot.startTime,
       clientName: "Éléonore Da Silva",
       clientPhone: "06 99 88 77 66",
       clientEmail: "eleonore@test-prestalinea.com",

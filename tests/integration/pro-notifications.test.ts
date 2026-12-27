@@ -50,6 +50,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (!venueId) return; // sans identifiant, le filtre viserait tous les salons
   await db.booking.deleteMany({ where: { venueId } });
   await db.venue.deleteMany({ where: { id: { in: [venueId, otherVenueId] } } });
   await db.user.deleteMany({ where: { id: ownerId } });

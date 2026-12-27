@@ -15,6 +15,40 @@ import {
   ProStaffMember,
   ProResource,
 } from "@/lib/data/pro-mock-data";
+import { processingWindow } from "@/modules/availability/capacity";
+import { serviceCapacitySchema } from "@/lib/validations/service.schema";
+import { minutesToTimeString } from "@/modules/availability/time-utils";
+
+const EXAMPLE_START = 10 * 60;
+
+/** « 10:00 – 10:30 avec le client », puis la pose, puis la fin : le salon voit l'effet de ses réglages. */
+function TimingPreview({ duration, pause, start }: { duration: number; pause: number; start: number | null }) {
+  const window = processingWindow({ durationMinutes: duration, processingTimeMinutes: pause, processingStartMinutes: start });
+  if (!window) return null;
+  const parts = [
+    { from: 0, to: window.start, label: "avec le client" },
+    { from: window.start, to: window.end, label: "pose, libre pour un autre client", free: true },
+    { from: window.end, to: duration, label: "avec le client" },
+  ].filter((p) => p.to > p.from);
+  return (
+    <div className="rounded-lg border border-neutral-200 p-3.5 text-sm">
+      <p className="font-semibold text-neutral-900">Pour un rendez-vous à 10:00</p>
+      <ul className="mt-2 space-y-1">
+        {parts.map((p) => (
+          <li key={p.from} className="flex gap-3">
+            <span className="num shrink-0 text-neutral-900">
+              {minutesToTimeString(EXAMPLE_START + p.from)} – {minutesToTimeString(EXAMPLE_START + p.to)}
+            </span>
+            <span className={p.free ? "text-primary-700 font-medium" : "text-neutral-600"}>{p.label}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const CHOICE_CLASS =
+  "flex items-center gap-2.5 p-2 rounded-lg border border-neutral-200 bg-white text-sm cursor-pointer hover:bg-neutral-50 transition-colors";
 
 interface ServiceEditModalProps {
   isOpen: boolean;
@@ -53,6 +87,8 @@ function ServiceEditInnerForm({
   const [breakDurationMinutes, setBreakDurationMinutes] = useState(
     service?.breakDurationMinutes || 0
   );
+  const [breakStart, setBreakStart] = useState(service?.breakStartMinutes?.toString() ?? "");
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [priceEuros, setPriceEuros] = useState(service?.priceEuros || 50);
   const [depositRequired, setDepositRequired] = useState(
     service ? service.depositRequired : false
@@ -61,24 +97,25 @@ function ServiceEditInnerForm({
     service ? service.depositAmountEuros : 15
   );
   const [assignedStaffIds, setAssignedStaffIds] = useState<string[]>(
-    service?.assignedStaffIds || staffList.map((s) => s.id)
+    service?.assignedStaffIds.length ? service.assignedStaffIds : staffList.map((s) => s.id)
   );
-  const [requiredResourceId, setRequiredResourceId] = useState<string>(
-    service?.requiredResourceId || ""
-  );
+  const [requiredResourceIds, setRequiredResourceIds] = useState<string[]>(service?.requiredResourceIds ?? []);
   const [description, setDescription] = useState(service?.description || "");
 
-  const handleToggleStaff = (staffId: string) => {
-    setAssignedStaffIds((prev) =>
-      prev.includes(staffId)
-        ? prev.filter((id) => id !== staffId)
-        : [...prev, staffId]
-    );
-  };
+  const breakStartMinutes = breakDurationMinutes > 0 && breakStart.trim() !== "" ? Number(breakStart) : null;
+
+  const toggle = (id: string) => (prev: string[]) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+
+    const parsed = serviceCapacitySchema.safeParse({ durationMinutes, breakDurationMinutes, breakStartMinutes });
+    const found: Record<string, string> = {};
+    if (!parsed.success) for (const issue of parsed.error.issues) found[String(issue.path[0])] ??= issue.message;
+    if (staffList.length > 0 && assignedStaffIds.length === 0) found.staff = "Choisissez au moins une personne.";
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
 
     const cleanSlug = name.trim().toLowerCase().replace(/[^a-z0-9]/g, "-").slice(0, 15);
     const savedService: ProService = {
@@ -86,12 +123,14 @@ function ServiceEditInnerForm({
       name: name.trim(),
       categoryId: categoryId || categories[0]?.id || "cat-1",
       durationMinutes: Number(durationMinutes),
-      breakDurationMinutes: Number(breakDurationMinutes) || undefined,
+      breakDurationMinutes: Number(breakDurationMinutes),
+      breakStartMinutes,
       priceEuros: Number(priceEuros),
       depositRequired,
       depositAmountEuros: depositRequired ? Number(depositAmountEuros) : 0,
-      assignedStaffIds,
-      requiredResourceId: requiredResourceId || undefined,
+      // Toute l'équipe cochée : les futures recrues seront habilitées aussi
+      assignedStaffIds: staffList.every((m) => assignedStaffIds.includes(m.id)) ? [] : assignedStaffIds,
+      requiredResourceIds,
       description: description.trim(),
     };
 
@@ -129,6 +168,7 @@ function ServiceEditInnerForm({
         <FormInput
           type="number"
           label="Durée totale (min)"
+          error={errors.durationMinutes}
           value={durationMinutes}
           onChange={(e) => setDurationMinutes(Number(e.target.value))}
           min={5}
@@ -138,13 +178,30 @@ function ServiceEditInnerForm({
 
         <FormInput
           type="number"
-          label="Temps de pose autonome (min)"
-          helper="Libère le coiffeur pendant la pose"
+          label="Dont temps de pose (min)"
+          helper="Pendant la pose, la personne peut prendre un autre client."
+          error={errors.breakDurationMinutes}
           value={breakDurationMinutes}
           onChange={(e) => setBreakDurationMinutes(Number(e.target.value))}
           min={0}
           step={5}
         />
+
+        {breakDurationMinutes > 0 && (
+          <>
+            <FormInput
+              type="number"
+              label="La pose commence après (min)"
+              helper="Laissez vide pour la placer au milieu."
+              error={errors.breakStartMinutes}
+              value={breakStart}
+              onChange={(e) => setBreakStart(e.target.value)}
+              min={0}
+              step={5}
+            />
+            <TimingPreview duration={durationMinutes} pause={breakDurationMinutes} start={breakStartMinutes} />
+          </>
+        )}
 
         <FormInput
           type="number"
@@ -180,43 +237,43 @@ function ServiceEditInnerForm({
         )}
       </div>
 
-      {/* Praticiens habilités */}
-      <div className="space-y-2">
-        <label className="text-sm font-semibold text-neutral-800 uppercase tracking-wider block">
-          Collaborateurs habilités
-        </label>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      {/* Personnes habilitées */}
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold text-neutral-800 uppercase tracking-wider">Qui peut la faire</legend>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {staffList.map((st) => (
-            <label
-              key={st.id}
-              className="group flex items-center gap-2.5 p-2 rounded-lg border border-neutral-200 bg-white text-sm cursor-pointer hover:bg-neutral-50 transition-colors"
-            >
-              <Checkbox
-                checked={assignedStaffIds.includes(st.id)}
-                onChange={() => handleToggleStaff(st.id)}
-              />
-              <span className="truncate font-medium text-neutral-800">
-                {st.name}
-              </span>
+            <label key={st.id} className={CHOICE_CLASS}>
+              <Checkbox checked={assignedStaffIds.includes(st.id)} onChange={() => setAssignedStaffIds(toggle(st.id))} />
+              <span className="truncate font-medium text-neutral-800">{st.name}</span>
             </label>
           ))}
         </div>
-      </div>
+        {errors.staff && <p className="text-sm text-rose-600">{errors.staff}</p>}
+      </fieldset>
 
-      {/* Ressource / Cabine requise */}
-      <FormSelect
-        label="Cabine ou matériel requis (optionnel)"
-        placeholder="Aucun équipement dédié requis"
-        searchable
-        clearable
-        value={requiredResourceId}
-        onChange={(e) => setRequiredResourceId(e.target.value)}
-        options={resourceList.map((r) => ({
-          value: r.id,
-          label: r.name,
-          sublabel: r.type ? `Type : ${r.type}` : undefined,
-        }))}
-      />
+      {/* Cabine ou poste requis */}
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold text-neutral-800 uppercase tracking-wider">Cabine ou poste nécessaire</legend>
+        {resourceList.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {resourceList.map((r) => (
+              <label key={r.id} className={CHOICE_CLASS}>
+                <Checkbox checked={requiredResourceIds.includes(r.id)} onChange={() => setRequiredResourceIds(toggle(r.id))} />
+                <span className="truncate font-medium text-neutral-800">{r.name}</span>
+              </label>
+            ))}
+          </div>
+        )}
+        <p className="text-sm text-neutral-500">
+          {resourceList.length === 0
+            ? "Ajoutez vos cabines avec le bouton « Cabines et postes » de la page Prestations."
+            : requiredResourceIds.length === 0
+              ? "Rien de coché : la prestation se réserve sans cabine."
+              : requiredResourceIds.length === 1
+                ? "Réservable seulement quand cette place est libre."
+                : "Réservable quand l'une de ces places est libre."}
+        </p>
+      </fieldset>
 
       {/* Description de la prestation */}
       <FormTextarea

@@ -461,6 +461,7 @@ function AgendaContent() {
 
       {/* Modale Création Nouveau RDV */}
       <AppointmentModal
+        key={isCreateModalOpen ? "open" : "closed"} // repart d'un formulaire neuf à chaque ouverture
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         mode="create"
