@@ -1,155 +1,62 @@
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MainNav } from "@/components/layout/main-nav";
+import { connection } from "next/server";
 import { Footer } from "@/components/layout/footer";
-import { getVenueBySlug, VENUES, Venue } from "@/lib/data/venues";
+import { MainNav } from "@/components/layout/main-nav";
+import { getBookingVenue } from "@/modules/venues/booking-page.service";
 import { BookClient } from "./book-client";
-import { formatOpeningHours } from "@/lib/utils/opening-hours";
-import { db } from "@/lib/db";
-import { VenueStatus } from "@prisma/client";
 
 interface BookPageProps {
-  params: Promise<{
-    venueSlug: string;
-  }>;
+  params: Promise<{ venueSlug: string }>;
 }
 
-export async function generateStaticParams() {
-  return VENUES.map((venue) => ({
-    venueSlug: venue.slug,
-  }));
+const loadVenue = cache(getBookingVenue);
+
+export async function generateMetadata({ params }: BookPageProps): Promise<Metadata> {
+  await connection();
+  const venue = await loadVenue((await params).venueSlug);
+  return { title: venue ? `Réserver chez ${venue.name}` : "Salon introuvable", robots: { index: false } };
 }
 
 export default function BookPage({ params }: BookPageProps) {
   return (
     <div className="flex flex-col min-h-screen bg-white text-neutral-900 selection:bg-primary-100 selection:text-primary-900">
       <MainNav />
-
       <main className="flex-1">
         <Suspense
           fallback={
-            <div className="container-belora py-16 text-center text-sm text-neutral-500">
-              Chargement du tunnel de réservation...
+            <div aria-busy="true">
+              <div className="h-36 bg-primary-500" />
+              <div className="container-belora py-8">
+                <div className="h-72 rounded-2xl bg-neutral-100 animate-pulse" />
+              </div>
             </div>
           }
         >
           <BookContent params={params} />
         </Suspense>
       </main>
-
       <Footer />
     </div>
   );
 }
 
 async function BookContent({ params }: BookPageProps) {
-  const { venueSlug } = await params;
-
-  let venue: Venue | null = null;
-
-  try {
-    const dbVenue = await db.venue.findUnique({
-      where: {
-        slug: venueSlug,
-        status: VenueStatus.PUBLISHED,
-      },
-      include: {
-        openingHours: { orderBy: { dayOfWeek: "asc" } },
-        serviceCategories: {
-          include: {
-            services: {
-              where: { isActive: true },
-              orderBy: { priceCents: "asc" },
-            },
-          },
-        },
-        staff: {
-          where: { isActive: true },
-          select: {
-            id: true,
-            name: true,
-            role: true,
-            avatarUrl: true,
-            color: true,
-          },
-        },
-      },
-    });
-
-    if (dbVenue) {
-      const allServices = dbVenue.serviceCategories.flatMap((c) => c.services);
-      const startingPriceCents =
-        allServices.length > 0 ? Math.min(...allServices.map((s) => s.priceCents)) : 0;
-      const firstCatName = dbVenue.serviceCategories[0]?.name || "Beauté";
-
-      const days = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
-
-      venue = {
-        id: dbVenue.id,
-        slug: dbVenue.slug,
-        name: dbVenue.name,
-        tagline: dbVenue.tagline || "",
-        description: dbVenue.description || "",
-        badge: "Artisan d'Exception",
-        category: "hair",
-        categoryLabel: firstCatName,
-        address: dbVenue.address,
-        city: dbVenue.city,
-        district: dbVenue.postalCode ? `${dbVenue.city} ${dbVenue.postalCode.slice(0, 2)}e` : dbVenue.city,
-        rating: "5.0",
-        reviewCount: 1,
-        startingPrice:
-          startingPriceCents > 0 ? `${Math.round(startingPriceCents / 100)} €` : "Sur devis",
-        image: "/images/venues/botanique-1.jpg",
-        gallery: ["/images/venues/botanique-1.jpg"],
-        features: ["Produits Bio", "Artisan Certifié", "Réservation Immédiate"],
-        openingHours: dbVenue.openingHours.map((oh) => ({
-          day: days[oh.dayOfWeek] || "",
-          hours: formatOpeningHours(oh),
-        })),
-        bookingRules: {
-          allowStaffChoice: dbVenue.allowStaffChoice,
-          maxAdvanceDays: dbVenue.maxBookingAdvanceDays,
-          onlinePaymentMode: dbVenue.onlinePaymentMode,
-        },
-        team: dbVenue.staff.map((s) => ({
-          id: s.id,
-          name: s.name,
-          role: s.role,
-          bio: "",
-          avatar: s.avatarUrl || "/images/artisans/artisan-1.jpg",
-        })),
-        services: allServices.map((s) => ({
-          id: s.id,
-          name: s.name,
-          category: s.categoryId,
-          durationMinutes: s.durationMinutes,
-          priceEuros: Math.round(s.priceCents / 100),
-          description: s.description || "",
-        })),
-        reviews: [],
-      };
-    }
-  } catch (err: any) {
-    if (
-      err &&
-      typeof err === "object" &&
-      "digest" in err &&
-      String((err as any).digest).startsWith("NEXT_PRERENDER")
-    ) {
-      throw err;
-    }
-    console.error("Error fetching venue in book page:", err);
+  await connection(); // prestations, règles et créneaux lus à chaque visite
+  const venue = await loadVenue((await params).venueSlug);
+  if (!venue) notFound();
+  if (!venue.onlineBookingEnabled || venue.services.length === 0) {
+    return (
+      <div className="container-belora py-16 text-center space-y-4">
+        <h1 className="text-2xl font-bold text-neutral-950">{venue.name} ne prend pas de rendez-vous en ligne pour le moment</h1>
+        <p className="text-base text-neutral-600">{venue.phone ? `Appelez le salon au ${venue.phone}.` : "Contactez directement le salon."}</p>
+        <Link href={`/venue/${venue.slug}`} className="btn btn-primary">
+          Voir le salon
+        </Link>
+      </div>
+    );
   }
-
-  // Fallback si salon statique
-  if (!venue) {
-    venue = getVenueBySlug(venueSlug) || null;
-  }
-
-  if (!venue) {
-    notFound();
-  }
-
   return <BookClient venue={venue} />;
 }

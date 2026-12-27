@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { stripe, isStripeConfigured } from "@/lib/stripe";
 import { db } from "@/lib/db";
+import { onBookingCancelled } from "@/modules/shop/orders.service";
 import { BookingStatus, PaymentStatus } from "@prisma/client";
 import { sendNewBookingEmails } from "@/lib/email";
 import type Stripe from "stripe";
@@ -77,6 +78,7 @@ export async function POST(request: Request) {
               notes: "Échec du règlement de l'acompte bancaire en ligne.",
             },
           });
+          await onBookingCancelled(bookingId);
           console.warn(`Paiement échoué pour la réservation ${bookingId}`);
         }
         break;

@@ -201,7 +201,7 @@ export function CheckoutSidebar({
                     {apt.depositPaid > 0 && (
                       <div className="flex items-center gap-1 text-xs text-primary-800 font-semibold pt-0.5">
                         <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>Acompte Stripe {apt.depositPaid} € perçu</span>
+                        <span>Acompte de {apt.depositPaid} € payé en ligne</span>
                       </div>
                     )}
                   </button>

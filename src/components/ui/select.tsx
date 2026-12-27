@@ -36,6 +36,8 @@ export interface SelectOption<T = string> {
 export interface SelectProps<T = string> {
   id?: string;
   label?: string;
+  /** Nom lu par les lecteurs d'écran quand aucun libellé n'est affiché. */
+  "aria-label"?: string;
   required?: boolean;
   error?: string;
   helper?: string;
@@ -48,7 +50,7 @@ export interface SelectProps<T = string> {
   clearable?: boolean;
   disabled?: boolean;
   className?: string;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
   variant?: "default" | "ghost";
   creatable?: boolean;
   createPrompt?: string;
@@ -60,6 +62,7 @@ export interface SelectProps<T = string> {
 export function Select<T = string>({
   id,
   label,
+  "aria-label": ariaLabel,
   required = false,
   error,
   helper,
@@ -259,7 +262,7 @@ export function Select<T = string>({
     }
   };
 
-  const heightClass = size === "sm" ? "h-9 text-xs" : "h-11 text-sm";
+  const heightClass = { sm: "h-9 text-xs", md: "h-11 text-sm", lg: "h-12 text-sm" }[size];
 
   return (
     <div ref={containerRef} className={`w-full ${className}`}>
@@ -267,7 +270,7 @@ export function Select<T = string>({
       {label && (
         <label
           htmlFor={selectId}
-          className="block text-xs font-semibold text-neutral-800 uppercase tracking-wider mb-1.5"
+          className="block text-sm font-semibold text-neutral-800 uppercase tracking-wider mb-1.5"
         >
           {label}
           {required && <span className="text-red-500 ml-1">*</span>}
@@ -279,6 +282,7 @@ export function Select<T = string>({
         ref={triggerRef}
         id={selectId}
         role="combobox"
+        aria-label={ariaLabel ?? label}
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         tabIndex={disabled ? -1 : 0}
@@ -287,12 +291,12 @@ export function Select<T = string>({
         className={`w-full flex items-center justify-between gap-2 cursor-pointer transition-colors duration-150 select-none ${
           variant === "ghost"
             ? "bg-transparent border-0 shadow-none px-0 py-0.5 text-neutral-900"
-            : `${heightClass} px-3.5 bg-white border rounded-xl ${
+            : `${heightClass} px-3.5 bg-white border rounded-lg ${
                 error
-                  ? "border-red-400 focus:border-red-600 focus:ring-2 focus:ring-red-500/20"
+                  ? "border-rose-400 focus:border-rose-600 focus:ring-1 focus:ring-rose-600"
                   : isOpen
-                  ? "border-primary-500 ring-2 ring-primary-500/20 shadow-xs"
-                  : "border-neutral-200/90 hover:border-neutral-300 shadow-2xs"
+                  ? "border-primary-600 ring-1 ring-primary-600"
+                  : "border-neutral-300 hover:border-neutral-400"
               }`
         } ${disabled ? "opacity-50 cursor-not-allowed bg-neutral-50" : ""}`}
       >
@@ -357,9 +361,9 @@ export function Select<T = string>({
 
       {/* Textes d'erreur ou d'aide */}
       {error ? (
-        <p className="mt-1.5 text-xs text-red-600 font-medium">{error}</p>
+        <p className="mt-1.5 text-sm text-rose-600">{error}</p>
       ) : helper ? (
-        <p className="mt-1.5 text-xs text-neutral-500">{helper}</p>
+        <p className="mt-1.5 text-sm text-neutral-500">{helper}</p>
       ) : null}
 
       {/* Menu déroulant rendu dans un Portal */}

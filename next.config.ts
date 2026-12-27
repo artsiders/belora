@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
     agentUpgrade: "security",
   },
   images: {
+    localPatterns: [
+      { pathname: "/images/**", search: "" },
+      { pathname: "/api/media/**", search: "" },
+    ],
     remotePatterns: [
       {
         protocol: "https",

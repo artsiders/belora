@@ -7,12 +7,12 @@ export default function SettingsLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex-1 flex min-h-0 overflow-hidden">
+    <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
       {/* Sidebar Paramètres */}
       <SettingsSidebar />
 
       {/* Contenu de la sous-page Paramètres */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar bg-neutral-50/50">
+      <div className="flex-1 min-w-0 min-h-0 overflow-y-auto custom-scrollbar bg-neutral-50/50">
         {children}
       </div>
     </div>

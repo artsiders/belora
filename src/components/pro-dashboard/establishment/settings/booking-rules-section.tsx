@@ -117,7 +117,7 @@ export function BookingRulesSection({ value, onChange }: BookingRulesSectionProp
           helper={
             value.cancellationDelayHours === 0
               ? "Annulation possible jusqu'à l'heure du rendez-vous."
-              : `Passé ce délai, le client ne peut plus annuler en ligne et l'acompte n'est pas remboursé.`
+              : `Passé ce délai, le client ne peut plus annuler en ligne et un acompte payé en ligne n'est pas remboursé.`
           }
           min={0}
           max={168}

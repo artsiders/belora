@@ -56,6 +56,9 @@ const SECTION_TITLES: Record<string, string> = {
   "/admin/venues/create-assisted": "Onboarding Partenaire Assisté",
   "/admin/finance": "Finances & Payouts Stripe",
   "/admin/reviews": "Modération des Avis Clients",
+  "/admin/activities": "Métiers",
+  "/admin/home": "Accueil et menu",
+  "/admin/shop": "Boutique",
   "/admin/monetization": "Monétisation & Commissions",
   "/admin/settings": "Paramètres Système & Santé",
 };

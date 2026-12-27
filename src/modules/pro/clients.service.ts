@@ -1,3 +1,4 @@
+import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
 import { formatUtcToLocalParts } from "@/modules/availability/time-utils";
 import { CreateClientInput, UpdateClientInput } from "@/lib/validations/client.schema";
@@ -243,7 +244,7 @@ export async function getClientCRMDetails(
         startTime: startTimeStr,
         endTime: endTimeStr,
         price: item.priceCents / 100,
-        depositPaid: b.depositCents / 100,
+        depositPaid: paidOnlineCents(b) / 100,
         status: b.status.toLowerCase() as ProAppointment["status"],
         isRecurring: customer.totalVisits > 1,
         notes: b.notes || undefined,

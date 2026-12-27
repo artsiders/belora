@@ -1,11 +1,13 @@
 import type { PrismaClient } from "@prisma/client";
+import { isOnlinePaymentOpen } from "../booking/online-payment";
 
 /**
  * Amorçage idempotent de la facturation :
  * - crée les forfaits de départ s'ils n'existent pas (les modifications de l'admin ne sont jamais écrasées) ;
  * - définit le forfait par défaut s'il n'y en a pas ;
  * - attribue un forfait offert aux établissements existants sans abonnement ;
- * - remet au taux standard les salons qui portaient l'ancien taux codé en dur (1,8 %).
+ * - remet au taux standard les salons qui portaient l'ancien taux codé en dur (1,8 %) ;
+ * - confirme les rendez-vous bloqués sur un acompte impossible à payer.
  *
  * Les contenus ne décrivent que des fonctionnalités réellement disponibles.
  */
@@ -13,13 +15,13 @@ const STARTER_PLANS = [
   {
     slug: "atelier-solo",
     name: "Atelier Solo",
-    description: "Pour les artisans indépendants, barbiers et praticiens en studio.",
+    description: null, // le titre de la carte vient de la taille d'équipe
     monthlyPriceCents: 3900,
     annualPriceCents: 3100,
     maxStaff: 1,
     maxResources: 2,
     maxVenues: 1,
-    features: ["Agenda, caisse et fichier clients", "Réservation en ligne 24h/24", "Acompte en ligne par prestation"],
+    features: [],
     isHighlighted: false,
     highlightLabel: null,
     isContactSales: false,
@@ -28,28 +30,28 @@ const STARTER_PLANS = [
   {
     slug: "maison-equipe",
     name: "Maison & Équipe",
-    description: "Pour les salons, instituts et spas avec plusieurs collaborateurs.",
+    description: null, // le titre de la carte vient de la taille d'équipe
     monthlyPriceCents: 6900,
     annualPriceCents: 5500,
     maxStaff: 6,
     maxResources: 10,
     maxVenues: 1,
-    features: ["Agenda par collaborateur et par cabine", "Pointage et horaires de présence", "Fiches techniques clients"],
+    features: [],
     isHighlighted: true,
-    highlightLabel: "Le plus choisi",
+    highlightLabel: "Recommandé",
     isContactSales: false,
     order: 1,
   },
   {
     slug: "grand-sanctuaire",
     name: "Grand Sanctuaire",
-    description: "Pour les établissements multi-espaces et les groupes de salons.",
+    description: null, // le titre de la carte vient de la taille d'équipe
     monthlyPriceCents: 11900,
     annualPriceCents: 9500,
     maxStaff: null,
     maxResources: null,
     maxVenues: null,
-    features: ["Plusieurs établissements sur un même compte", "Accompagnement à la prise en main"],
+    features: [],
     isHighlighted: false,
     highlightLabel: null,
     isContactSales: true,
@@ -60,7 +62,7 @@ const STARTER_PLANS = [
 const LEGACY_HARDCODED_RATE = 0.018;
 
 export async function bootstrapBilling(db: PrismaClient) {
-  const report = { plansCreated: 0, venuesSubscribed: 0, venuesRateReset: 0, defaultPlanSet: false };
+  const report = { plansCreated: 0, venuesSubscribed: 0, venuesRateReset: 0, defaultPlanSet: false, unpaidDepositsCleared: 0 };
 
   for (const plan of STARTER_PLANS) {
     const existing = await db.subscriptionPlan.findUnique({ where: { slug: plan.slug } });
@@ -104,6 +106,22 @@ export async function bootstrapBilling(db: PrismaClient) {
     data: { commissionRate: null },
   });
   report.venuesRateReset = reset.count;
+  report.unpaidDepositsCleared = await clearUnpaidDeposits(db);
 
   return report;
+}
+
+/**
+ * Paiement en ligne fermé : un acompte jamais payé redevient « tout au salon », et le rendez-vous est confirmé.
+ * Un vrai paiement en cours (identifiant du prestataire) n'est jamais touché.
+ */
+export async function clearUnpaidDeposits(db: PrismaClient): Promise<number> {
+  if (isOnlinePaymentOpen()) return 0;
+  return db.$executeRaw`
+    UPDATE bookings
+    SET "depositCents" = 0, "remainingCents" = "totalPriceCents", "commissionCollectedCents" = 0, "paymentFeeCents" = 0,
+        status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'CONFIRMED' ELSE status END, "updatedAt" = NOW()
+    WHERE "paymentStatus" = 'PENDING' AND status IN ('PENDING_PAYMENT', 'CONFIRMED')
+      AND ("depositCents" > 0 OR status = 'PENDING_PAYMENT')
+      AND ("stripePaymentIntentId" IS NULL OR "stripePaymentIntentId" LIKE 'pi_mock_%')`;
 }

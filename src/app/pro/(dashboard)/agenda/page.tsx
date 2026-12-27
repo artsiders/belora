@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AlertCircle, RefreshCw } from "lucide-react";
@@ -20,12 +20,25 @@ import {
   ProClient,
 } from "@/lib/data/pro-mock-data";
 
+function parseDay(value: string | null): Date | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T12:00:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 function AgendaContent() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
   // État date & affichage
-  const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
+  // `?date=AAAA-MM-JJ` ouvre l'agenda sur un jour précis (depuis une notification)
+  const dateParam = useSearchParams().get("date");
+  const [appliedDateParam, setAppliedDateParam] = useState(dateParam);
+  const [currentDate, setCurrentDate] = useState<Date>(() => parseDay(dateParam) ?? new Date());
+  if (dateParam !== appliedDateParam) {
+    setAppliedDateParam(dateParam);
+    setCurrentDate(parseDay(dateParam) ?? new Date());
+  }
   const [viewMode, setViewMode] = useState<"day" | "week">("day");
   const [intervalMinutes, setIntervalMinutes] = useState<number>(15);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
@@ -158,7 +171,6 @@ function AgendaContent() {
         endTime: newAptData.endTime,
         notes: newAptData.notes,
         price: newAptData.price,
-        depositPaid: newAptData.depositPaid,
       };
       const res = await apiClient.post<{ appointment: ProAppointment }>(
         "/pro/appointments",
@@ -381,7 +393,7 @@ function AgendaContent() {
 
       {/* Indicateur de synchronisation chirurgical discret */}
       {isAppointmentsFetching && (
-        <div className="absolute top-2 right-4 z-40 bg-white/95 border border-neutral-200/90 rounded-full px-3 py-1 shadow-2xs flex items-center gap-2 text-xs font-semibold text-neutral-700 pointer-events-none">
+        <div className="absolute top-2 right-4 z-30 bg-white/95 border border-neutral-200/90 rounded-full px-3 py-1 shadow-2xs flex items-center gap-2 text-xs font-semibold text-neutral-700 pointer-events-none">
           <span className="w-2 h-2 rounded-full bg-primary-600 animate-pulse" />
           <span>Actualisation...</span>
         </div>

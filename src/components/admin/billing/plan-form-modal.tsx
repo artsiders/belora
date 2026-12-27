@@ -33,6 +33,7 @@ const EMPTY_PLAN: PlanInput = {
   commissionRate: null,
   includesSmsReminders: true,
   includesAnalytics: false,
+  includesShop: true,
   includesPriorityListing: false,
   features: [],
   isHighlighted: false,
@@ -58,6 +59,7 @@ function toFormState(plan: AdminPlan | null, nextOrder: number): PlanInput {
     commissionRate: plan.commissionRate,
     includesSmsReminders: plan.includesSmsReminders,
     includesAnalytics: plan.includesAnalytics,
+    includesShop: plan.includesShop,
     includesPriorityListing: plan.includesPriorityListing,
     features: plan.features,
     isHighlighted: plan.isHighlighted,
@@ -177,7 +179,8 @@ export function PlanFormModal({ isOpen, onClose, plan, nextOrder }: PlanFormModa
             />
           </div>
           <FormTextarea
-            label="Description"
+            label="Précision (facultatif)"
+            helper="Une phrase courte sous le nom. Le titre de la carte, par exemple « Équipe de 2 à 6 », vient des limites ci-dessous."
             rows={2}
             value={form.description ?? ""}
             onChange={(e) => set("description", e.target.value)}
@@ -262,12 +265,17 @@ export function PlanFormModal({ isOpen, onClose, plan, nextOrder }: PlanFormModa
               onChange={(e) => set("includesSmsReminders", e.target.checked)}
             />
             <FormCheckbox
-              label="Statistiques de chiffre d'affaires"
+              label="Statistiques de chiffre d'affaires (à venir, sans effet)"
               checked={form.includesAnalytics}
               onChange={(e) => set("includesAnalytics", e.target.checked)}
             />
             <FormCheckbox
-              label="Mise en avant sur la marketplace"
+              label="Boutique en ligne"
+              checked={form.includesShop}
+              onChange={(e) => set("includesShop", e.target.checked)}
+            />
+            <FormCheckbox
+              label="Mise en avant sur la marketplace (à venir, sans effet)"
               checked={form.includesPriorityListing}
               onChange={(e) => set("includesPriorityListing", e.target.checked)}
             />

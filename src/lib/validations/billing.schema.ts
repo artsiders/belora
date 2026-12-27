@@ -28,6 +28,7 @@ export const planInputSchema = z.object({
   commissionRate: rate.nullable(),
   includesSmsReminders: z.boolean(),
   includesAnalytics: z.boolean(),
+  includesShop: z.boolean().default(true),
   includesPriorityListing: z.boolean(),
   features: z.array(z.string().min(1).max(120)).max(12, "12 arguments maximum"),
   isHighlighted: z.boolean(),

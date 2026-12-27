@@ -1,4 +1,7 @@
+import { mediaUrl } from "@/modules/media/limits";
+import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
+import { onBookingCancelled } from "@/modules/shop/orders.service";
 import { auth } from "@/lib/auth";
 import { BookingStatus, PaymentStatus, Role } from "@prisma/client";
 import { refundPaymentIntent } from "@/lib/stripe";
@@ -96,7 +99,7 @@ export interface FormattedAccountBooking {
   reference: string;
   venueName: string;
   venueSlug: string;
-  venueImage: string;
+  venueImage: string | null;
   serviceName: string;
   artisanName: string;
   date: string;
@@ -195,16 +198,16 @@ export async function getCustomerBookings(
       reference: b.reference,
       venueName: b.venue.name,
       venueSlug: b.venue.slug,
-      venueImage: "/images/venues/atelier-botanique.jpg",
-      serviceName: primaryItem?.service.name || "Soin & Rituel Prestalinea",
-      artisanName: primaryItem?.staff.name || "Artisan Prestalinea",
+      venueImage: b.venue.images[0] ? mediaUrl(b.venue.images[0]) : null,
+      serviceName: primaryItem?.service.name || "Prestation",
+      artisanName: primaryItem?.staff.name || "l'équipe",
       date: dateFormatted.charAt(0).toUpperCase() + dateFormatted.slice(1),
       time: timeFormatted,
       rawDate: startTime.toISOString(),
       price: b.totalPriceCents / 100,
-      depositAmount: b.depositCents / 100,
+      depositAmount: paidOnlineCents(b) / 100,
       totalPriceCents: b.totalPriceCents,
-      depositCents: b.depositCents,
+      depositCents: paidOnlineCents(b),
       remainingCents: b.remainingCents,
       status: b.status.toLowerCase() as "confirmed" | "completed" | "cancelled",
       paymentStatus: b.paymentStatus,
@@ -310,14 +313,15 @@ export async function cancelBookingByCustomer(
   const delayAllowed = booking.venue.cancellationDelayHours ?? 24;
 
   const isEligibleForRefund = hoursRemaining >= delayAllowed;
+  const paidCents = paidOnlineCents(booking);
   let refundSuccess = false;
 
   // Remboursement Stripe si éligible et si un acompte avait été versé
-  if (isEligibleForRefund && booking.depositCents > 0 && booking.stripePaymentIntentId) {
+  if (isEligibleForRefund && paidCents > 0 && booking.stripePaymentIntentId) {
     try {
       await refundPaymentIntent(
         booking.stripePaymentIntentId,
-        booking.depositCents
+        paidCents
       );
       refundSuccess = true;
     } catch (stripeErr) {
@@ -335,19 +339,25 @@ export async function cancelBookingByCustomer(
       status: BookingStatus.CANCELLED,
       cancellationReason: reason?.trim() || "Annulé par le client",
       cancelledAt: now,
+      cancelledBy: "CLIENT",
       paymentStatus: updatedPaymentStatus,
     },
   });
 
+  await onBookingCancelled(booking.id);
+
   // Confirmation au client + alerte au salon (créneau libéré)
   await sendCancellationEmails(booking.id, { cancelledBy: "client", reason: reason?.trim() || null });
 
-  const refundAmountEuros = refundSuccess ? booking.depositCents / 100 : 0;
-  const message = isEligibleForRefund
-    ? refundSuccess
-      ? `Réservation annulée. Votre acompte de ${refundAmountEuros.toFixed(2)} € a été remboursé sur votre carte bancaire.`
-      : "Réservation annulée. Remboursement de l'acompte pris en compte."
-    : `Réservation annulée. Le délai d'annulation sans frais (${delayAllowed}h) étant dépassé, l'acompte est conservé par l'établissement.`;
+  const refundAmountEuros = refundSuccess ? paidCents / 100 : 0;
+  let message = "Réservation annulée. Rien n'avait été payé en ligne.";
+  if (refundSuccess) {
+    message = `Réservation annulée. Votre acompte de ${refundAmountEuros.toFixed(2)} € a été remboursé sur votre carte bancaire.`;
+  } else if (paidCents > 0) {
+    message = isEligibleForRefund
+      ? "Réservation annulée. Le remboursement de votre acompte n'a pas pu partir : contactez le salon."
+      : `Réservation annulée. Le délai d'annulation sans frais (${delayAllowed}h) étant dépassé, l'acompte est conservé par l'établissement.`;
+  }
 
   return {
     success: true,

@@ -30,6 +30,7 @@ export const createAssistedVenueSchema = z.object({
   city: z.string().min(2, "La ville est requise"),
   postalCode: z.string().min(4, "Le code postal est requis"),
   tagline: z.string().optional(),
+  activityId: z.string().max(40).nullable().optional(),
   description: z.string().optional(),
   commissionRate: z.number().min(0).max(0.5).nullable().optional(),
 });

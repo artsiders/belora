@@ -144,7 +144,7 @@ export default function AdminFinancePage() {
         <div className="bg-white rounded-2xl border border-neutral-200/80 p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-neutral-500 uppercase tracking-wider">
-              Acomptes Séquestrés (En ligne)
+              Acomptes payés en ligne
             </span>
             <CreditCard className="w-4 h-4 text-emerald-600" />
           </div>
@@ -266,7 +266,7 @@ export default function AdminFinancePage() {
                   <th className="py-3 px-4">Établissement</th>
                   <th className="py-3 px-4">Taux Commission</th>
                   <th className="py-3 px-4">Volume GMV Total</th>
-                  <th className="py-3 px-4">Acomptes En Ligne</th>
+                  <th className="py-3 px-4">Acomptes en ligne</th>
                   <th className="py-3 px-4">Commissions Prestalinea</th>
                   <th className="py-3 px-4 text-right">Stripe Connect</th>
                 </tr>
@@ -342,7 +342,7 @@ export default function AdminFinancePage() {
                   <th className="py-3 px-4">Salon</th>
                   <th className="py-3 px-4">Client</th>
                   <th className="py-3 px-4">Montant Prestation</th>
-                  <th className="py-3 px-4">Acompte Séquestré</th>
+                  <th className="py-3 px-4">Acompte payé</th>
                   <th className="py-3 px-4">Part Prestalinea</th>
                   <th className="py-3 px-4 text-right">Date</th>
                 </tr>

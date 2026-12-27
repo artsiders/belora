@@ -114,7 +114,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     ...authConfig.callbacks,
-    async jwt({ token, user, trigger, session }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id;
         token.role = user.role;
@@ -166,8 +166,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
       }
 
-      if (trigger === "update" && session?.user) {
-        token = { ...token, ...session.user };
+      // Mise à jour demandée par le navigateur : tout est relu en base, jamais repris de sa requête (rôle compris)
+      if (trigger === "update" && token.id) {
+        const fresh = await db.user.findUnique({ where: { id: token.id as string }, select: { firstName: true, lastName: true, phone: true } });
+        if (fresh) token = { ...token, ...fresh, name: `${fresh.firstName} ${fresh.lastName}`.trim() };
       }
 
       return token;

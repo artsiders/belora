@@ -1,4 +1,6 @@
+import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
+import { onBookingCancelled } from "@/modules/shop/orders.service";
 import { auth } from "@/lib/auth";
 import { Role, VenueStatus, BookingStatus } from "@prisma/client";
 import { sendCancellationEmails } from "@/lib/email";
@@ -7,6 +9,7 @@ import { appUrl } from "@/emails/layout";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
+import { resolveSelectedActivity } from "@/modules/activities/activity.service";
 import { resolveSignupPlan } from "@/modules/billing/plan.service";
 import { startTrial } from "@/modules/billing/subscription.service";
 import { resolveSubscriptionState } from "@/modules/billing/subscription-state";
@@ -142,6 +145,7 @@ export async function getPlatformDashboardMetrics(): Promise<PlatformDashboardMe
       select: {
         totalPriceCents: true,
         depositCents: true,
+        paymentStatus: true,
         commissionCents: true,
         status: true,
       },
@@ -192,7 +196,7 @@ export async function getPlatformDashboardMetrics(): Promise<PlatformDashboardMe
     clientName: b.clientName,
     venueName: b.venue.name,
     totalPriceEuros: b.totalPriceCents / 100,
-    depositEuros: b.depositCents / 100,
+    depositEuros: paidOnlineCents(b) / 100,
     commissionEuros: b.commissionCents / 100,
     status: b.status.toLowerCase(),
     createdAt: b.createdAt.toISOString(),
@@ -388,6 +392,7 @@ export async function createAssistedVenue(
   }
 
   const signupPlan = await resolveSignupPlan();
+  const activity = await resolveSelectedActivity(input.activityId);
 
   const result = await db.$transaction(async (tx) => {
     // 1. Recherche ou création du compte utilisateur PRO
@@ -428,6 +433,7 @@ export async function createAssistedVenue(
         phone: input.proPhone.trim(),
         email: normalizedEmail,
         status: VenueStatus.PENDING_VALIDATION,
+        activityId: activity?.id,
         commissionRate: input.commissionRate ?? null,
         latitude: 48.8566,
         longitude: 2.3522,
@@ -849,7 +855,7 @@ export async function getAdminBookings(params?: {
       clientEmail: b.clientEmail,
       status: b.status,
       totalPriceEuros: b.totalPriceCents / 100,
-      depositEuros: b.depositCents / 100,
+      depositEuros: paidOnlineCents(b) / 100,
       remainingEuros: b.remainingCents / 100,
       paymentStatus: b.paymentStatus,
       commissionRate: rate,
@@ -914,7 +920,7 @@ export async function getAdminBookingById(bookingId: string) {
     reference: booking.reference,
     status: booking.status,
     totalPriceEuros: booking.totalPriceCents / 100,
-    depositEuros: booking.depositCents / 100,
+    depositEuros: paidOnlineCents(booking) / 100,
     remainingEuros: booking.remainingCents / 100,
     commissionRate: rate,
     commissionEuros: booking.commissionCents / 100,
@@ -963,11 +969,13 @@ export async function updateAdminBookingStatus(
         ? input.cancellationReason || "Annulé par l'administrateur Prestalinea"
         : null,
       cancelledAt: isCancelling ? new Date() : null,
+      cancelledBy: isCancelling ? "PLATFORM" : null,
     },
   });
 
   // Annulation par l'équipe Prestalinea : client et salon sont prévenus.
   if (isCancelling && booking.status !== BookingStatus.CANCELLED) {
+    await onBookingCancelled(updated.id);
     await sendCancellationEmails(updated.id, {
       cancelledBy: "platform",
       reason: input.cancellationReason?.trim() || null,
@@ -1066,7 +1074,7 @@ export async function getAdminFinancialReport(): Promise<AdminFinancialReport> {
 
     if (isSuccess) {
       gmvTotalCents += b.totalPriceCents;
-      depositsEscrowCents += b.depositCents;
+      depositsEscrowCents += paidOnlineCents(b);
       inStoreRemainingCents += b.remainingCents;
 
       const commissionCents = b.commissionCents;
@@ -1076,7 +1084,7 @@ export async function getAdminFinancialReport(): Promise<AdminFinancialReport> {
       if (cur) {
         cur.gmvCents += b.totalPriceCents;
         cur.commissionsCents += commissionCents;
-        cur.depositsCents += b.depositCents;
+        cur.depositsCents += paidOnlineCents(b);
       }
     }
   }
@@ -1117,7 +1125,7 @@ export async function getAdminFinancialReport(): Promise<AdminFinancialReport> {
       venueName: b.venue.name,
       clientName: b.clientName,
       amountEuros: b.totalPriceCents / 100,
-      depositEuros: b.depositCents / 100,
+      depositEuros: paidOnlineCents(b) / 100,
       commissionEuros: b.commissionCents / 100,
       status: b.status.toLowerCase(),
       stripePaymentIntentId: b.stripePaymentIntentId,

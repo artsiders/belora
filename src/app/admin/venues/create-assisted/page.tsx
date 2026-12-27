@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ActivitySelect } from "@/components/activities/activity-select";
 import { apiClient } from "@/lib/api-client";
 import { toast } from "sonner";
 import {
@@ -43,6 +44,7 @@ export default function CreateAssistedVenuePage() {
   const [formData, setFormData] = useState({
     name: "",
     tagline: "",
+    activityId: null as string | null,
     description: "",
     address: "",
     city: "",
@@ -78,6 +80,7 @@ export default function CreateAssistedVenuePage() {
     mutation.mutate({
       name: formData.name,
       tagline: formData.tagline || undefined,
+      activityId: formData.activityId,
       description: formData.description || undefined,
       address: formData.address,
       city: formData.city,
@@ -103,6 +106,7 @@ export default function CreateAssistedVenuePage() {
     setFormData({
       name: "",
       tagline: "",
+      activityId: null,
       description: "",
       address: "",
       city: "",
@@ -240,6 +244,8 @@ export default function CreateAssistedVenuePage() {
                   className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-neutral-900"
                 />
               </div>
+
+              <ActivitySelect value={formData.activityId} onChange={(id) => setFormData({ ...formData, activityId: id })} />
 
               <div>
                 <label className="block text-xs font-medium text-neutral-700 mb-1">

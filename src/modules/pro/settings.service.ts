@@ -1,3 +1,7 @@
+import { isIncompleteVenue, publicationStatus } from "./onboarding.service";
+import { isOnlinePaymentOpen } from "@/modules/booking/online-payment";
+import { assertOwnImages } from "@/modules/media/media.service";
+import { resolveSelectedActivity } from "@/modules/activities/activity.service";
 import { db } from "@/lib/db";
 import {
   MassPriceAdjustmentInput,
@@ -411,6 +415,10 @@ export interface FormattedEstablishment {
   slug: string;
   name: string;
   category: string;
+  activity: { id: string; name: string } | null;
+  activityId: string | null;
+  serviceVatRateBps: number | null;
+  images: string[];
   description: string;
   siret: string;
   vatNumber: string;
@@ -424,6 +432,8 @@ export interface FormattedEstablishment {
   depositPercentage: number;
   onlinePaymentMode: "NONE" | "DEPOSIT" | "FULL";
   depositScope: "FLAGGED_SERVICES" | "ALL_SERVICES";
+  /** Faux : les choix de paiement sont gardés, mais tout se règle au salon. */
+  onlinePaymentOpen: boolean;
   onlineBookingEnabled: boolean;
   minBookingNoticeMinutes: number;
   maxBookingAdvanceDays: number;
@@ -440,6 +450,7 @@ export async function getEstablishmentSettings(venueId: string): Promise<Formatt
   const venue = await db.venue.findUnique({
     where: { id: venueId },
     include: {
+      activity: { select: { id: true, name: true } },
       openingHours: { orderBy: { dayOfWeek: "asc" } },
       // Les fermetures passées n'ont plus d'effet : seules celles en cours ou à venir sont gérées
       closures: {
@@ -474,6 +485,10 @@ export async function getEstablishmentSettings(venueId: string): Promise<Formatt
     slug: venue.slug,
     name: venue.name,
     category: venue.tagline || "",
+    activity: venue.activity,
+    activityId: venue.activityId,
+    serviceVatRateBps: venue.serviceVatRateBps,
+    images: venue.images,
     description: venue.description || "",
     siret: venue.siret || "",
     vatNumber: venue.vatNumber || "",
@@ -487,6 +502,7 @@ export async function getEstablishmentSettings(venueId: string): Promise<Formatt
     depositPercentage: venue.depositPercentage,
     onlinePaymentMode: venue.onlinePaymentMode,
     depositScope: venue.depositScope,
+    onlinePaymentOpen: isOnlinePaymentOpen(),
     onlineBookingEnabled: venue.onlineBookingEnabled,
     minBookingNoticeMinutes: venue.minBookingNoticeMinutes,
     maxBookingAdvanceDays: venue.maxBookingAdvanceDays,
@@ -509,10 +525,25 @@ export async function updateEstablishmentSettings(
   const venue = await db.venue.findUnique({ where: { id: venueId } });
   if (!venue) throw new Error("Établissement introuvable.");
 
+  const activityChanged = input.activityId !== undefined && input.activityId !== venue.activityId;
+  const activity = activityChanged ? await resolveSelectedActivity(input.activityId) : null;
+
+  // Remplir les réglages complète aussi une inscription courte : mêmes règles de mise en ligne
+  const wasIncomplete = isIncompleteVenue(venue);
+  if (wasIncomplete && !activity) throw new Error("Choisissez votre métier principal.");
+
+  if (input.images) await assertOwnImages(venueId, input.images);
+
   await db.$transaction(async (tx) => {
     await tx.venue.update({
       where: { id: venueId },
       data: {
+        ...(input.images ? { images: input.images } : {}),
+        ...(activityChanged ? { activityId: activity?.id ?? null } : {}),
+        ...(wasIncomplete ? { status: publicationStatus(activity) } : {}),
+        // Un métier vérifié ne s'obtient pas en changeant simplement de réglage
+        ...(activity?.requiresApproval && venue.status === "PUBLISHED" ? { status: "PENDING_VALIDATION" as const } : {}),
+        ...(input.serviceVatRateBps !== undefined ? { serviceVatRateBps: input.serviceVatRateBps } : {}),
         name: input.name.trim(),
         tagline: input.category?.trim() || null,
         description: input.description?.trim() || null,

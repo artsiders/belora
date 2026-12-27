@@ -26,6 +26,8 @@ import {
 import { FormSelect } from "@/components/pro-dashboard/ui/form-controls";
 import { CheckoutSidebar } from "@/components/pro-dashboard/checkout/checkout-sidebar";
 import type { ProProduct } from "@/modules/pro/products.service";
+import type { ProOrder } from "@/modules/shop/orders.service";
+import { euros } from "@/modules/shop/format";
 
 export interface CartItem {
   id: string;
@@ -36,7 +38,29 @@ export interface CartItem {
   staffId: string;
   serviceId?: string;
   productId?: string;
+  /** Produit d'une commande en ligne : quantité limitée à ce qui a été réservé. */
+  orderLineId?: string;
+  orderId?: string;
+  maxQuantity?: number;
+  vatRateBps?: number;
 }
+
+let itemCount = 0;
+const newItemId = () => `item-${++itemCount}`;
+
+const orderToCart = (order: ProOrder, staffId: string): CartItem[] =>
+  order.lines.map((l) => ({
+    id: `order-${l.id}`,
+    title: l.name,
+    type: "product",
+    price: l.unitPriceCents / 100,
+    quantity: l.quantity,
+    staffId,
+    orderLineId: l.id,
+    orderId: order.id,
+    maxQuantity: l.quantity,
+    vatRateBps: l.vatRateBps,
+  }));
 
 
 interface CheckoutTerminalProps {
@@ -46,6 +70,11 @@ interface CheckoutTerminalProps {
   clients: ProClient[];
   appointments: ProAppointment[];
   initialAppointmentId?: string | null;
+  /** Commandes en ligne à remettre. */
+  orders?: ProOrder[];
+  initialOrderId?: string | null;
+  /** TVA des prestations du salon. */
+  serviceVatBps?: number;
   onTicketCompleted: (ticket: ProSaleTicket) => void;
   tickets?: ProSaleTicket[];
   totalDayRevenue?: number;
@@ -55,7 +84,7 @@ interface CheckoutTerminalProps {
     bookingId?: string | null;
     clientId?: string | null;
     clientName: string;
-    items: Array<{ title: string; type: "service" | "product"; price: number; quantity: number; staffId?: string; serviceId?: string; productId?: string }>;
+    items: Array<{ title: string; type: "service" | "product"; price: number; quantity: number; staffId?: string; serviceId?: string; productId?: string; orderLineId?: string }>;
     depositDeducted: number;
     discountPercent: number;
     paymentMethod: "card" | "cash" | "mixed";
@@ -71,6 +100,9 @@ export function CheckoutTerminal({
   clients,
   appointments,
   initialAppointmentId,
+  orders = [],
+  initialOrderId,
+  serviceVatBps = 2000,
   onTicketCompleted,
   tickets = [],
   totalDayRevenue = 0,
@@ -84,13 +116,17 @@ export function CheckoutTerminal({
       const apt = appointments.find((a) => a.id === initialAppointmentId);
       if (apt?.clientId) return apt.clientId;
     }
+    const order = orders.find((o) => o.id === initialOrderId);
+    if (order?.customerId) return order.customerId;
     return clients[0]?.id || "cli-1";
   });
   const [isAnonymousClient, setIsAnonymousClient] = useState<boolean>(false);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<
     string | null
-  >(initialAppointmentId || null);
+  >(appointments.some((a) => a.id === initialAppointmentId) ? initialAppointmentId! : null);
   const [mobileTab, setMobileTab] = useState<"client" | "catalog" | "ticket">("catalog");
+
+  const ordersOf = (bookingId: string) => orders.filter((o) => o.booking?.id === bookingId && o.status !== "PENDING");
 
   const handleSelectAppointment = (apt: ProAppointment) => {
     setSelectedAppointmentId(apt.id);
@@ -100,7 +136,7 @@ export function CheckoutTerminal({
 
     setCart([
       {
-        id: `item-${Date.now()}`,
+        id: newItemId(),
         title: apt.serviceName,
         type: "service",
         price: apt.price,
@@ -108,19 +144,21 @@ export function CheckoutTerminal({
         staffId: apt.staffId,
         serviceId: apt.serviceId,
       },
+      ...ordersOf(apt.id).flatMap((o) => orderToCart(o, apt.staffId)),
     ]);
     setMobileTab("ticket");
   };
 
   // Panier
   const [cart, setCart] = useState<CartItem[]>(() => {
+    const requested = orders.find((o) => o.id === initialOrderId);
     // Si un RDV est passé en paramètre
     if (initialAppointmentId) {
       const apt = appointments.find((a) => a.id === initialAppointmentId);
       if (apt) {
         return [
           {
-            id: `item-${Date.now()}`,
+            id: newItemId(),
             title: apt.serviceName,
             type: "service",
             price: apt.price,
@@ -128,10 +166,13 @@ export function CheckoutTerminal({
             staffId: apt.staffId,
             serviceId: apt.serviceId,
           },
+          ...orders
+            .filter((o) => o.id === initialOrderId || (o.booking?.id === apt.id && o.status !== "PENDING"))
+            .flatMap((o) => orderToCart(o, apt.staffId)),
         ];
       }
     }
-    return [];
+    return requested ? orderToCart(requested, staffList[0]?.id ?? "") : [];
   });
 
   // Acompte déjà perçu sur réservation en ligne
@@ -178,9 +219,9 @@ export function CheckoutTerminal({
   const vatAmount = Math.max(
     0,
     cart.reduce((acc, item) => {
-      const bps = item.productId ? products.find((p) => p.id === item.productId)?.vatRateBps ?? 2000 : 2000;
+      const bps = item.productId ? products.find((p) => p.id === item.productId)?.vatRateBps ?? 2000 : item.orderLineId ? item.vatRateBps ?? 2000 : serviceVatBps;
       return acc + vatOf((item.price * item.quantity * (100 - discountPercent)) / 100, bps);
-    }, 0) - vatOf(Math.min(depositDeducted, subtotalAfterDiscount), 2000)
+    }, 0) - vatOf(Math.min(depositDeducted, subtotalAfterDiscount), serviceVatBps)
   );
   const subtotalHt = totalDue - vatAmount;
 
@@ -192,6 +233,10 @@ export function CheckoutTerminal({
     if (isAnonymousClient) return null;
     return clients.find((c) => c.id === selectedClientId);
   }, [clients, selectedClientId, isAnonymousClient]);
+
+  const waitingOrders = activeClient
+    ? orders.filter((o) => o.customerId === activeClient.id && o.status !== "PENDING" && !cart.some((i) => i.orderId === o.id))
+    : [];
 
   // Ajouter un élément au panier
   const handleAddItem = (
@@ -209,7 +254,7 @@ export function CheckoutTerminal({
       return [
         ...prev,
         {
-          id: `item-${Date.now()}-${Math.random()}`,
+          id: newItemId(),
           title,
           type,
           price,
@@ -227,7 +272,7 @@ export function CheckoutTerminal({
       prev
         .map((item) => {
           if (item.id === itemId) {
-            const newQty = item.quantity + delta;
+            const newQty = Math.min(item.quantity + delta, item.maxQuantity ?? Infinity);
             return newQty > 0 ? { ...item, quantity: newQty } : null;
           }
           return item;
@@ -273,6 +318,7 @@ export function CheckoutTerminal({
         staffId: i.staffId,
         serviceId: i.serviceId,
         productId: i.productId,
+        orderLineId: i.orderLineId,
       })),
       depositDeducted,
       discountPercent,
@@ -345,6 +391,7 @@ export function CheckoutTerminal({
   // Réinitialiser après encaissement
   const handleResetForNewSale = () => {
     setCompletedTicket(null);
+    setSelectedAppointmentId(null);
     setCart([]);
     setDepositDeducted(0);
     setDiscountPercent(0);
@@ -395,7 +442,7 @@ export function CheckoutTerminal({
 
           {completedTicket.depositDeducted > 0 && (
             <div className="flex justify-between text-primary-700 pt-1 font-semibold">
-              <span>Acompte Stripe déduit</span>
+              <span>Acompte déduit</span>
               <span className="tabular-nums">
                 - {completedTicket.depositDeducted.toFixed(2)} €
               </span>
@@ -650,6 +697,19 @@ export function CheckoutTerminal({
           </span>
         </div>
 
+        {/* Commandes en ligne du client, à remettre pendant ce passage */}
+        {waitingOrders.map((o) => (
+          <div key={o.id} className="mt-3 p-3 rounded-lg border border-primary-200 bg-primary-50 flex items-center justify-between gap-3 text-sm">
+            <p className="text-neutral-800">
+              Commande à remettre
+              <span className="block font-semibold text-neutral-950">{euros(o.totalCents)}</span>
+            </p>
+            <button type="button" className="btn btn-outline btn-xs" onClick={() => setCart((prev) => [...prev, ...orderToCart(o, staffList[0]?.id ?? "")])}>
+              Ajouter au ticket
+            </button>
+          </div>
+        ))}
+
         {/* Lignes du panier */}
         <div className="flex-1 overflow-y-auto py-3 space-y-3 custom-scrollbar">
           {cart.length === 0 ? (
@@ -672,7 +732,7 @@ export function CheckoutTerminal({
                       {item.title}
                     </h5>
                     <span className="text-xs text-neutral-500 uppercase tracking-wider font-medium">
-                      {item.type === "service" ? "Prestation" : "Produit boutique"}
+                      {item.type === "service" ? "Prestation" : item.orderLineId ? "Commande en ligne" : "Produit"}
                     </span>
                   </div>
                   <span className="font-bold text-sm tabular-nums text-neutral-950 shrink-0">
@@ -680,7 +740,7 @@ export function CheckoutTerminal({
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between pt-1 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm">
                   {/* Attribution praticien pour commission/traçabilité */}
                   <div className="w-48">
                     <FormSelect
@@ -713,7 +773,9 @@ export function CheckoutTerminal({
                     <button
                       type="button"
                       onClick={() => handleUpdateQty(item.id, 1)}
-                      className="w-6 h-6 rounded border border-neutral-200 bg-white flex items-center justify-center text-neutral-700 hover:bg-neutral-100"
+                      disabled={item.quantity >= (item.maxQuantity ?? Infinity)}
+                      aria-label="Augmenter la quantité"
+                      className="w-6 h-6 rounded border border-neutral-200 bg-white flex items-center justify-center text-neutral-700 hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Plus className="w-3 h-3" />
                     </button>
@@ -774,7 +836,7 @@ export function CheckoutTerminal({
               <div className="flex items-center justify-between p-2.5 rounded-lg bg-primary-50/70 border border-primary-200/80 text-primary-900 text-xs font-semibold">
                 <span className="flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-primary-700" />
-                  <span>Acompte Stripe perçu en ligne</span>
+                  <span>Acompte payé en ligne</span>
                 </span>
                 <div className="flex items-center gap-1">
                   <span className="tabular-nums font-bold">

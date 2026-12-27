@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { MAX_VENUE_IMAGES } from "@/modules/media/limits";
+import { vatRateSchema } from "./activity.schema";
 import { isValidFrenchVat, isValidSiret, normalizeDigits } from "./fr-business";
 
 /**
@@ -75,6 +77,9 @@ export const establishmentClosureSchema = z
 export const updateEstablishmentSchema = z.object({
   name: z.string().trim().min(2, "Nom d'établissement requis").max(80),
   category: z.string().max(120).optional(),
+  activityId: z.string().max(40).nullable().optional(),
+  serviceVatRateBps: vatRateSchema.nullable().optional(),
+  images: z.array(z.string().max(40)).max(MAX_VENUE_IMAGES, `${MAX_VENUE_IMAGES} photos maximum`).optional(),
   description: z.string().max(3000, "Présentation : 3000 caractères maximum").optional().nullable(),
   siret: z
     .string()

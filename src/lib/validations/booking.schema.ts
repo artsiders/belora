@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cartItemsSchema } from "./shop.schema";
 
 /**
  * Schéma de validation pour la création d'un rendez-vous (tunnel de réservation marketplace ou agenda pro).
@@ -26,6 +27,8 @@ export const createBookingSchema = z.object({
   notes: z.string().max(500, "Les notes ne peuvent pas dépasser 500 caractères").optional(),
   // Origine publique : "direct" = lien partagé par le salon (aucune commission d'acquisition)
   source: z.enum(["marketplace", "direct"]).optional(),
+  // Produits de la boutique à remettre pendant le rendez-vous
+  products: cartItemsSchema.optional(),
 });
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;

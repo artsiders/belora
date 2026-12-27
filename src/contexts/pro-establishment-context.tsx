@@ -10,6 +10,8 @@ export interface Establishment {
   name: string;
   slug: string;
   tagline?: string | null;
+  /** TVA des prestations réellement appliquée. */
+  serviceVatRateBps?: number;
   description?: string | null;
   address: string;
   postalCode: string;
@@ -38,6 +40,7 @@ interface EstablishmentContextType {
     phone?: string;
     email?: string;
     tagline?: string;
+    activityId?: string;
     description?: string;
     depositPercentage?: number;
   }) => Promise<Establishment>;
@@ -104,6 +107,7 @@ export function EstablishmentProvider({ children }: { children: React.ReactNode 
       phone?: string;
       email?: string;
       tagline?: string;
+      activityId?: string;
       description?: string;
       depositPercentage?: number;
     }) => {
@@ -116,7 +120,7 @@ export function EstablishmentProvider({ children }: { children: React.ReactNode 
       toast.success(`L'établissement ${newVenue.name} a été créé avec succès`);
     },
     onError: (err: any) => {
-      const msg = err.response?.data?.error || err.message || "Erreur lors de la création du salon.";
+      const msg = err.error || err.message || "Erreur lors de la création du salon.";
       toast.error(msg);
     },
   });

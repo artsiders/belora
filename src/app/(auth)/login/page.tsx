@@ -321,7 +321,7 @@ function LoginForm() {
             <p className="text-sm text-neutral-600">
               Vous n’avez pas encore de compte ?{" "}
               <Link
-                href={userType === "pro" ? "/pro/join" : "/register"}
+                href={userType === "pro" ? "/register?role=pro" : "/register"}
                 className="font-semibold text-primary-600 hover:text-primary-700 hover:underline"
               >
                 {userType === "pro" ? "Créer un espace professionnel" : "Créer un compte Prestalinea"}

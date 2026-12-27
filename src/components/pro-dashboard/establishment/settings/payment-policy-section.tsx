@@ -8,6 +8,8 @@ type PaymentFields = Pick<FormattedEstablishment, "onlinePaymentMode" | "deposit
 
 interface PaymentPolicySectionProps {
   value: PaymentFields;
+  /** Le paiement en ligne est-il ouvert sur la plateforme ? */
+  isOpen: boolean;
   onChange: <K extends keyof PaymentFields>(key: K, value: FormattedEstablishment[K]) => void;
 }
 
@@ -41,9 +43,14 @@ function Example({ value }: { value: PaymentFields }) {
   );
 }
 
-export function PaymentPolicySection({ value, onChange }: PaymentPolicySectionProps) {
+export function PaymentPolicySection({ value, isOpen, onChange }: PaymentPolicySectionProps) {
   return (
     <div className="space-y-5">
+      {!isOpen && (
+        <p className="rounded-lg bg-neutral-50 border border-neutral-200/80 p-4 text-sm text-neutral-700">
+          Le paiement en ligne n&apos;est pas encore ouvert. Vos rendez-vous sont confirmés directement et réglés au salon ; votre choix ci-dessous s&apos;appliquera à l&apos;ouverture.
+        </p>
+      )}
       <div className="space-y-3">
         {MODES.map((mode) => (
           <FormRadio
@@ -92,11 +99,6 @@ export function PaymentPolicySection({ value, onChange }: PaymentPolicySectionPr
       )}
 
       {value.onlinePaymentMode !== "NONE" && <Example value={value} />}
-
-      <p className="text-sm text-neutral-500">
-        Le paiement par carte sera activé dès le raccordement de votre compte de paiement. D&apos;ici là, les montants
-        sont calculés et affichés au client, et l&apos;acompte prévu est déduit en caisse.
-      </p>
     </div>
   );
 }

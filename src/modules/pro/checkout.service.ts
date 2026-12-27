@@ -1,3 +1,5 @@
+import { paidOnlineCents } from "@/modules/booking/online-payment";
+import { serviceVatRate } from "@/modules/activities/activity.service";
 import { db } from "@/lib/db";
 import { BookingStatus, PaymentStatus, PaymentMethod } from "@prisma/client";
 import {
@@ -9,6 +11,8 @@ import {
   DailyClosingInput,
 } from "@/lib/validations/checkout.schema";
 import { ProSaleTicket, ProAppointment } from "@/lib/data/pro-mock-data";
+import { lockVenue, moveStock } from "@/modules/shop/stock.service";
+import { collectOrders } from "@/modules/shop/collect";
 
 /**
  * Mappe le mode de règlement de l'interface vers l'enum Prisma.
@@ -100,7 +104,7 @@ export async function getPendingAppointments(
       startTime: startTimeStr,
       endTime: endTimeStr,
       price: item.priceCents / 100,
-      depositPaid: item.booking.depositCents / 100,
+      depositPaid: paidOnlineCents(item.booking) / 100,
       status: item.booking.status.toLowerCase() as ProAppointment["status"],
       isRecurring: (item.booking.customer?.totalVisits ?? 0) > 1,
       notes: item.booking.notes || undefined,
@@ -129,13 +133,42 @@ export async function createSaleTicketTransaction(
   }
 
   // 1. Prix et TVA des produits lus en base (jamais ceux envoyés par le navigateur)
-  const productIds = [...new Set(items.map((i) => i.productId).filter((id): id is string => Boolean(id)))];
+  // Une ligne de commande boutique garde le prix accepté par le client, même si le produit a changé depuis.
+  const orderLineIds = items.map((i) => i.orderLineId).filter((id): id is string => Boolean(id));
+  if (new Set(orderLineIds).size !== orderLineIds.length) throw new Error("Une ligne de commande figure deux fois sur le ticket.");
+  const orderLines = orderLineIds.length
+    ? await db.productOrderLine.findMany({ where: { id: { in: orderLineIds }, order: { venueId } } })
+    : [];
+  const orderLineById = new Map(orderLines.map((l) => [l.id, l]));
+
+  const productIds = [...new Set(items.filter((i) => !i.orderLineId).map((i) => i.productId).filter((id): id is string => Boolean(id)))];
   const products = productIds.length
     ? await db.product.findMany({ where: { id: { in: productIds }, venueId } })
     : [];
   const productById = new Map(products.map((p) => [p.id, p]));
 
+  const venue = await db.venue.findUniqueOrThrow({ where: { id: venueId }, select: { serviceVatRateBps: true, activity: { select: { vatRateBps: true } } } });
+  const serviceVatBps = serviceVatRate(venue);
+
   const resolvedLines = items.map((item) => {
+    if (item.orderLineId) {
+      const orderLine = orderLineById.get(item.orderLineId);
+      if (!orderLine) throw new Error(`La commande de « ${item.title} » est introuvable.`);
+      if (item.quantity > orderLine.quantity) {
+        throw new Error(`« ${orderLine.name} » : ${orderLine.quantity} commandé(s). Ajoutez le reste depuis le catalogue.`);
+      }
+      return {
+        type: "PRODUCT" as const,
+        label: orderLine.name,
+        productId: orderLine.productId,
+        orderLineId: orderLine.id as string | null,
+        serviceId: null,
+        staffId: item.staffId || null,
+        quantity: item.quantity,
+        unitPriceCents: orderLine.unitPriceCents,
+        vatRateBps: orderLine.vatRateBps,
+      };
+    }
     if (item.type === "product") {
       const product = item.productId ? productById.get(item.productId) : undefined;
       if (!product || !product.isActive) {
@@ -145,6 +178,7 @@ export async function createSaleTicketTransaction(
         type: "PRODUCT" as const,
         label: product.name,
         productId: product.id,
+        orderLineId: null,
         serviceId: null,
         staffId: item.staffId || null,
         quantity: item.quantity,
@@ -156,11 +190,12 @@ export async function createSaleTicketTransaction(
       type: "SERVICE" as const,
       label: item.title,
       productId: null,
+      orderLineId: null,
       serviceId: item.serviceId || null,
       staffId: item.staffId || null,
       quantity: item.quantity,
       unitPriceCents: Math.round(item.price * 100),
-      vatRateBps: 2000,
+      vatRateBps: serviceVatBps,
     };
   });
 
@@ -176,13 +211,22 @@ export async function createSaleTicketTransaction(
     Math.round((input.depositDeducted || 0) * 100),
     subtotalAfterDiscountCents
   );
+  if (depositDeductedCents > 0) {
+    // Seule une somme vraiment payée en ligne se déduit du ticket
+    const linked = input.bookingId
+      ? await db.booking.findFirst({ where: { id: input.bookingId, venueId }, select: { depositCents: true, paymentStatus: true } })
+      : null;
+    if (!linked || depositDeductedCents > paidOnlineCents(linked)) {
+      throw new Error("Cet acompte n'a pas été payé en ligne. Rechargez la page, puis encaissez le montant complet.");
+    }
+  }
   const totalTtcCents = subtotalAfterDiscountCents - depositDeductedCents;
 
-  // TVA par ligne selon son taux ; l'acompte (prestation, 20 %) a déjà été facturé en ligne
+  // TVA par ligne selon son taux ; l'acompte (prestation) a déjà été facturé en ligne
   const vatOf = (ttc: number, bps: number) => ttc - Math.round(ttc / (1 + bps / 10000));
   const vatAmountCents = Math.max(
     0,
-    lines.reduce((acc, l) => acc + vatOf(l.totalTtcCents, l.vatRateBps), 0) - vatOf(depositDeductedCents, 2000)
+    lines.reduce((acc, l) => acc + vatOf(l.totalTtcCents, l.vatRateBps), 0) - vatOf(depositDeductedCents, serviceVatBps)
   );
   const subtotalHtCents = totalTtcCents - vatAmountCents;
 
@@ -216,7 +260,7 @@ export async function createSaleTicketTransaction(
   // 3. Exécution transactionnelle
   const ticket = await db.$transaction(async (tx) => {
     // Verrou par établissement : deux encaissements simultanés n'obtiennent pas le même numéro
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${venueId}))`;
+    await lockVenue(tx, venueId);
     const ticketCount = await tx.saleTicket.count({ where: { venueId } });
     const ticketNumber = `TC-${currentYear}-${venueId.slice(-4).toUpperCase()}-${String(ticketCount + 1).padStart(4, "0")}`;
 
@@ -225,24 +269,11 @@ export async function createSaleTicketTransaction(
       if (alreadyPaid > 0) throw new Error("Ce rendez-vous a déjà été encaissé.");
     }
 
-    // Stock : on refuse de vendre plus que ce qui reste en rayon
-    for (const line of lines) {
-      if (!line.productId) continue;
-      const updated = await tx.product.updateMany({
-        where: { id: line.productId, OR: [{ stock: null }, { stock: { gte: line.quantity } }] },
-        data: { stock: { decrement: line.quantity } },
-      });
-      if (updated.count === 0) {
-        throw new Error(`Stock insuffisant pour « ${line.label} ».`);
-      }
-    }
-    // Le décrément sur un stock non suivi (null) reste null : rien à corriger.
-
     // A. Création du ticket de vente et de son détail
     const createdTicket = await tx.saleTicket.create({
       data: {
         ticketNumber,
-        lines: { create: lines },
+        lines: { create: lines.map((line) => ({ ...line, orderLineId: undefined })) },
         venueId,
         bookingId: input.bookingId || null,
         clientName: input.clientName,
@@ -256,8 +287,33 @@ export async function createSaleTicketTransaction(
       },
     });
 
+    // Stock : on refuse de vendre plus que ce qui reste en rayon (les commandes sont déjà mises de côté)
+    for (const line of lines) {
+      if (!line.productId || line.orderLineId) continue;
+      const product = await tx.product.findUniqueOrThrow({ where: { id: line.productId } });
+      if (product.stock === null) continue;
+      const moved = await moveStock(tx, {
+        product,
+        type: "SALE",
+        delta: -line.quantity,
+        quantity: line.quantity,
+        saleTicketId: createdTicket.id,
+      });
+      if (!moved) throw new Error(`Stock insuffisant pour « ${line.label} ».`);
+    }
+    await collectOrders(tx, {
+      venueId,
+      saleTicketId: createdTicket.id,
+      collected: lines.flatMap((l) => (l.orderLineId ? [{ orderLineId: l.orderLineId, quantity: l.quantity, paidCents: l.totalTtcCents }] : [])),
+    });
+
     // B. Si lié à un RDV existant : passer son statut à COMPLETED
     if (input.bookingId) {
+      // Un acompte jamais payé disparaît : le rendez-vous vient d'être réglé en entier au salon
+      await tx.booking.updateMany({
+        where: { id: input.bookingId, venueId, paymentStatus: { not: PaymentStatus.SUCCEEDED } },
+        data: { depositCents: 0 },
+      });
       const { count } = await tx.booking.updateMany({
         where: { id: input.bookingId, venueId },
         data: {

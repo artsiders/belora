@@ -1,4 +1,6 @@
 import { db } from "@/lib/db";
+import { isBrevoConfigured } from "@/lib/sms";
+import { isStripeConfigured } from "@/lib/stripe";
 import type { PlatformSetting, SubscriptionPlan } from "@prisma/client";
 import type { PlanInput } from "@/lib/validations/billing.schema";
 import { getPlatformSettings, toPublicCommissionSummary } from "./platform-settings.service";
@@ -18,8 +20,10 @@ export function toPublicPlan(plan: SubscriptionPlan, setting: PlatformSetting): 
     maxResources: plan.maxResources,
     maxVenues: plan.maxVenues,
     commissionRate: plan.commissionRate ?? setting.defaultCommissionRate,
-    includesSmsReminders: plan.includesSmsReminders,
+    // Promis seulement si l'envoi de SMS est réellement branché
+    includesSmsReminders: plan.includesSmsReminders && isBrevoConfigured(),
     includesAnalytics: plan.includesAnalytics,
+    includesShop: plan.includesShop,
     includesPriorityListing: plan.includesPriorityListing,
     features: plan.features,
     isHighlighted: plan.isHighlighted,
@@ -39,6 +43,7 @@ export async function getPublicPricing(): Promise<PublicPricing> {
   ]);
   return {
     plans: plans.map((p) => toPublicPlan(p, setting)),
+    selfServiceBilling: isStripeConfigured(),
     commission: toPublicCommissionSummary(setting),
   };
 }
@@ -63,6 +68,7 @@ export async function getAdminPlans(): Promise<AdminPlan[]> {
     commissionRate: plan.commissionRate,
     includesSmsReminders: plan.includesSmsReminders,
     includesAnalytics: plan.includesAnalytics,
+    includesShop: plan.includesShop,
     includesPriorityListing: plan.includesPriorityListing,
     features: plan.features,
     isHighlighted: plan.isHighlighted,

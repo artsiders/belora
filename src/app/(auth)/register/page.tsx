@@ -64,10 +64,6 @@ function RegisterFormContent() {
     phone: "",
     password: "",
     businessName: "",
-    businessCategory: "coiffure",
-    address: "",
-    postalCode: "",
-    city: "",
   });
   const [showPassword, setShowPassword] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -80,8 +76,7 @@ function RegisterFormContent() {
     setIsGoogleLoading(true);
     setErrorMessage(null);
     try {
-      const targetUrl = role === "pro" ? "/pro/agenda" : "/account";
-      await signIn("google", { callbackUrl: targetUrl });
+      await signIn("google", { callbackUrl: "/account" });
     } catch {
       setErrorMessage("Impossible de joindre le service Google. Veuillez réessayer.");
       setIsGoogleLoading(false);
@@ -102,13 +97,7 @@ function RegisterFormContent() {
           ? {
               email: formData.email,
               password: formData.password,
-              firstName: formData.firstName,
-              lastName: formData.lastName,
-              phone: formData.phone,
               venueName: formData.businessName,
-              venueAddress: formData.address || `${formData.city}`,
-              venueCity: formData.city,
-              venuePostalCode: formData.postalCode || "75000",
               planSlug: planSlug || undefined,
               billingInterval,
             }
@@ -146,7 +135,7 @@ function RegisterFormContent() {
       setTimeout(() => {
         if (!loginRes?.error) {
           if (role === "pro") {
-            router.push("/pro/agenda");
+            router.push("/pro/agenda?welcome=1");
           } else {
             router.push("/account");
           }
@@ -172,7 +161,7 @@ function RegisterFormContent() {
           Rejoindre Prestalinea
         </h1>
         <p className="text-sm sm:text-base text-neutral-600 mt-2 font-normal leading-relaxed">
-          Choisissez l’expérience qui vous correspond pour débuter votre parcours.
+          {role === "pro" ? "Trois champs suffisent. Le reste se complète ensuite, dans votre espace." : "Réservez chez vos salons et retrouvez vos rendez-vous au même endroit."}
         </p>
       </div>
 
@@ -252,7 +241,7 @@ function RegisterFormContent() {
             Artisan & Salon
           </span>
           <span className="block text-sm text-neutral-500 mt-0.5 leading-snug">
-            Développer mon atelier
+            Gérer mon salon
           </span>
         </button>
       </div>
@@ -264,7 +253,7 @@ function RegisterFormContent() {
           </div>
           <div className="space-y-1">
             <h3 className="text-xl text-neutral-950 font-medium">
-              Bienvenue dans la Maison Prestalinea
+              Bienvenue sur Prestalinea
             </h3>
             <p className="text-sm text-neutral-600">
               Votre compte a été créé avec succès. Connexion et redirection en cours…
@@ -280,8 +269,8 @@ function RegisterFormContent() {
             </div>
           )}
 
-          {/* Inscription rapide via Google */}
-          <div className="mb-6 space-y-4">
+          {/* Google ne crée qu'un compte client : proposé aux particuliers seulement */}
+          {role === "client" && <div className="mb-6 space-y-4">
             <button
               type="button"
               onClick={handleGoogleSignUp}
@@ -317,9 +306,7 @@ function RegisterFormContent() {
                     />
                   </svg>
                   <span>
-                    {role === "client"
-                      ? "S’inscrire avec Google"
-                      : "Créer mon espace avec Google"}
+                    S’inscrire avec Google
                   </span>
                 </>
               )}
@@ -333,7 +320,7 @@ function RegisterFormContent() {
                 ou par e-mail
               </span>
             </div>
-          </div>
+          </div>}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {role === "pro" && <SelectedPlanNotice planSlug={planSlug} interval={billingInterval} />}
@@ -344,7 +331,7 @@ function RegisterFormContent() {
                     htmlFor="reg-business-name"
                     className="block text-sm font-semibold text-neutral-800 mb-1.5"
                   >
-                    Nom de votre établissement
+                    Nom de votre salon
                   </label>
                   <input
                     id="reg-business-name"
@@ -354,55 +341,14 @@ function RegisterFormContent() {
                     onChange={(e) =>
                       setFormData({ ...formData, businessName: e.target.value })
                     }
-                    placeholder="Ex: Atelier Saint-Honoré, Studio Botanique…"
+                    placeholder="Ex : Atelier Saint-Honoré"
                     className="input"
                   />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      htmlFor="reg-address"
-                      className="block text-sm font-semibold text-neutral-800 mb-1.5"
-                    >
-                      Adresse
-                    </label>
-                    <input
-                      id="reg-address"
-                      type="text"
-                      required
-                      value={formData.address}
-                      onChange={(e) =>
-                        setFormData({ ...formData, address: e.target.value })
-                      }
-                      placeholder="18 Rue de Turenne"
-                      className="input"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="reg-city"
-                      className="block text-sm font-semibold text-neutral-800 mb-1.5"
-                    >
-                      Ville
-                    </label>
-                    <input
-                      id="reg-city"
-                      type="text"
-                      required
-                      value={formData.city}
-                      onChange={(e) =>
-                        setFormData({ ...formData, city: e.target.value })
-                      }
-                      placeholder="Paris, Lyon, Genève…"
-                      className="input"
-                    />
-                  </div>
                 </div>
               </>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {role === "client" && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label
                   htmlFor="reg-first-name"
@@ -443,7 +389,7 @@ function RegisterFormContent() {
                   className="input"
                 />
               </div>
-            </div>
+            </div>}
 
             <div>
               <label
@@ -469,7 +415,7 @@ function RegisterFormContent() {
               </div>
             </div>
 
-            <div>
+            {role === "client" && <div>
               <label
                 htmlFor="reg-phone"
                 className="block text-sm font-semibold text-neutral-800 mb-1.5"
@@ -491,7 +437,7 @@ function RegisterFormContent() {
                 />
                 <Phone className="w-5 h-5 text-neutral-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
-            </div>
+            </div>}
 
             <div>
               <label
@@ -536,10 +482,14 @@ function RegisterFormContent() {
                 />
                 <span>
                   J’accepte les{" "}
-                  <Link href="/terms" className="text-neutral-900 underline underline-offset-2 hover:text-primary-600">
+                  <Link href="/terms" target="_blank" className="text-neutral-900 underline underline-offset-2 hover:text-primary-600">
                     conditions générales d’utilisation
                   </Link>{" "}
-                  et la politique de confidentialité.
+                  et la{" "}
+                  <Link href="/privacy" target="_blank" className="text-neutral-900 underline underline-offset-2 hover:text-primary-600">
+                    politique de confidentialité
+                  </Link>
+                  .
                 </span>
               </label>
             </div>
@@ -554,7 +504,7 @@ function RegisterFormContent() {
               ) : (
                 <>
                   <span>
-                    {role === "client" ? "Créer mon compte" : "Inscrire mon salon"}
+                    {role === "client" ? "Créer mon compte" : "Créer mon espace"}
                   </span>
                   <ArrowRight className="w-4 h-4" />
                 </>
@@ -564,7 +514,7 @@ function RegisterFormContent() {
 
           <div className="mt-8 pt-6 border-t border-neutral-200/80 text-center">
             <p className="text-sm text-neutral-600">
-              Déjà membre de la Maison Prestalinea ?{" "}
+              Déjà inscrit ?{" "}
               <Link
                 href="/login"
                 className="font-semibold text-primary-600 hover:text-primary-700 hover:underline"

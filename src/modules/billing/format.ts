@@ -36,45 +36,56 @@ export function planMonthlyPrice(plan: Pick<PublicPlan, "monthlyPriceCents" | "a
   return interval === "ANNUAL" ? plan.annualPriceCents : plan.monthlyPriceCents;
 }
 
-/** Remise annuelle maximale parmi les forfaits, arrondie au pourcent (0 si aucune). */
-export function maxAnnualDiscountPercent(plans: Pick<PublicPlan, "monthlyPriceCents" | "annualPriceCents">[]): number {
-  let max = 0;
-  for (const p of plans) {
-    if (p.monthlyPriceCents > 0 && p.annualPriceCents < p.monthlyPriceCents) {
-      max = Math.max(max, Math.round((1 - p.annualPriceCents / p.monthlyPriceCents) * 100));
-    }
-  }
-  return max;
+/** Remise annuelle garantie sur tous les forfaits remisés, arrondie en dessous (0 si aucune). */
+export function annualDiscountPercent(plans: Pick<PublicPlan, "monthlyPriceCents" | "annualPriceCents">[]): number {
+  const discounts = plans
+    .filter((p) => p.monthlyPriceCents > 0 && p.annualPriceCents < p.monthlyPriceCents)
+    .map((p) => Math.floor((1 - p.annualPriceCents / p.monthlyPriceCents) * 100));
+  return discounts.length ? Math.min(...discounts) : 0;
 }
 
-export function limitLabel(limit: number | null, singular: string, plural: string): string {
-  if (limit === null) return `${plural.charAt(0).toUpperCase()}${plural.slice(1)} illimités`;
-  return `Jusqu'à ${limit} ${limit > 1 ? plural : singular}`;
+/**
+ * À qui s'adresse le forfait, en se comparant aux autres : « En solo », « Équipe de 2 à 6 »...
+ * Le salon se reconnaît sans avoir à connaître le nom du forfait.
+ */
+export function planAudience(plan: PlanSize, plans: PlanSize[]): string {
+  const smaller = plans.map((p) => p.maxStaff).filter((n): n is number => n !== null && (plan.maxStaff === null || n < plan.maxStaff));
+  const from = smaller.length ? Math.max(...smaller) + 1 : 1;
+  if (plan.maxStaff === null) return from === 1 ? "Toutes les équipes" : `${from} personnes et plus`;
+  if (plan.maxStaff === 1) return "En solo";
+  if (from === 1) return `Jusqu'à ${plan.maxStaff} personnes`;
+  return from >= plan.maxStaff ? `Équipe de ${plan.maxStaff}` : `Équipe de ${from} à ${plan.maxStaff}`;
 }
 
-/** Lignes « incluses » générées à partir des réglages techniques du forfait. */
-export function planCapabilityLines(plan: PublicPlan): string[] {
-  const lines = [
-    limitLabel(plan.maxStaff, "collaborateur", "collaborateurs"),
-    limitLabel(plan.maxResources, "cabine ou poste", "cabines et postes"),
-  ];
-  if (plan.maxVenues !== 1) lines.push(limitLabel(plan.maxVenues, "établissement", "établissements"));
-  if (plan.includesSmsReminders) lines.push("Rappels SMS et e-mail automatiques");
-  if (plan.includesAnalytics) lines.push("Statistiques de chiffre d'affaires");
-  if (plan.includesPriorityListing) lines.push("Mise en avant sur la marketplace");
-  return lines;
+type PlanSize = Pick<PublicPlan, "maxStaff">;
+
+const sameRate = (plans: Pick<PublicPlan, "commissionRate">[]) => plans.every((p) => p.commissionRate === plans[0]?.commissionRate);
+
+/** La commission en deux cas concrets : quand on ne paie rien, quand on paie. Vide si aucune commission. */
+export function commissionFacts(
+  commission: PublicPricing["commission"],
+  plans: Pick<PublicPlan, "commissionRate">[]
+): { free: string; paid: string; amount: string } | null {
+  const rate = plans[0]?.commissionRate ?? commission.defaultRate;
+  if (commission.mode === "DISABLED" || (sameRate(plans) && rate <= 0)) return null;
+  const isNewOnly = commission.mode === "NEW_CLIENTS_ONLY";
+  const what = isNewOnly ? "de son premier rendez-vous" : "du rendez-vous";
+  const due = sameRate(plans) ? exampleDueCents(commission, rate) : null;
+  return {
+    free: isNewOnly ? "Vos clients habituels" : "Réservation par votre lien ou votre agenda",
+    paid: isNewOnly ? "Un nouveau client trouvé grâce à Prestalinea" : "Réservation depuis la recherche Prestalinea",
+    amount: !sameRate(plans)
+      ? `Un pourcentage ${what}, selon le forfait`
+      : `${formatRate(rate)} ${what}${due === null ? "" : `, soit ${formatPrice(due)} pour ${formatPrice(EXAMPLE_PRICE_CENTS)}`}`,
+  };
 }
 
-/** Phrase courte décrivant la commission, telle qu'affichée aux professionnels. */
-export function commissionHeadline(commission: PublicPricing["commission"], rate = commission.defaultRate): string {
-  switch (commission.mode) {
-    case "DISABLED":
-      return "Aucune commission sur vos réservations";
-    case "NEW_CLIENTS_ONLY":
-      return `0 % sur vos habitués, ${formatRate(rate)} uniquement sur les nouveaux clients apportés par Prestalinea`;
-    case "ALL_MARKETPLACE":
-      return `${formatRate(rate)} sur les réservations issues de la marketplace, 0 % via votre lien de réservation`;
-  }
+const EXAMPLE_PRICE_CENTS = 5000;
+
+/** Commission due sur la prestation d'exemple, minimum et plafond compris. */
+function exampleDueCents(commission: PublicPricing["commission"], rate: number): number | null {
+  if (commission.base !== "BOOKING_TOTAL") return null;
+  return Math.min(Math.max(Math.round(EXAMPLE_PRICE_CENTS * rate), commission.minCents), commission.maxCents ?? Infinity);
 }
 
 /** Explication détaillée des règles (page tarifs, FAQ, espace pro). */
@@ -114,10 +125,13 @@ export function commissionDetails(commission: PublicPricing["commission"]): stri
   return lines;
 }
 
-/** Ligne de commission propre à un forfait (null si aucune commission). */
-export function planCommissionLine(plan: PublicPlan, mode: PublicPricing["commission"]["mode"]): string | null {
-  if (mode === "DISABLED" || plan.commissionRate <= 0) return "Aucune commission sur vos réservations";
-  return mode === "NEW_CLIENTS_ONLY"
-    ? `Commission de ${formatRate(plan.commissionRate)} sur les nouveaux clients Prestalinea uniquement`
-    : `Commission de ${formatRate(plan.commissionRate)} sur les réservations de la marketplace`;
+/** Ce qui distingue ce forfait des autres, en plus de la taille : rien si tous offrent la même chose. */
+export function planExtras(plan: PublicPlan, plans: PublicPlan[], mode: PublicPricing["commission"]["mode"]): string[] {
+  const extras: string[] = [];
+  if (plan.includesShop && plans.some((p) => !p.includesShop)) extras.push("Boutique en ligne");
+  if (plan.includesSmsReminders && plans.some((p) => !p.includesSmsReminders)) extras.push("Rappels par SMS");
+  if (mode !== "DISABLED" && !sameRate(plans)) {
+    extras.push(plan.commissionRate > 0 ? `Commission de ${formatRate(plan.commissionRate)}` : "Sans commission");
+  }
+  return [...extras, ...plan.features];
 }

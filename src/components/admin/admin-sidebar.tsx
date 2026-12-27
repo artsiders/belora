@@ -18,6 +18,10 @@ import {
   ShieldCheck,
   ArrowLeft,
   X,
+  ShoppingBag,
+  PanelTop,
+  Scissors,
+  FileText,
 } from "lucide-react";
 import { useAdminSidebar } from "./admin-layout-shell";
 
@@ -46,6 +50,26 @@ const NAV_ITEMS = [
     label: "Finances & Payouts",
     href: "/admin/finance",
     icon: Wallet,
+  },
+  {
+    label: "Métiers",
+    href: "/admin/activities",
+    icon: Scissors,
+  },
+  {
+    label: "Accueil et menu",
+    href: "/admin/home",
+    icon: PanelTop,
+  },
+  {
+    label: "Pages légales",
+    href: "/admin/legal",
+    icon: FileText,
+  },
+  {
+    label: "Boutique",
+    href: "/admin/shop",
+    icon: ShoppingBag,
   },
   {
     label: "Modération avis",
@@ -80,7 +104,7 @@ export function AdminSidebar() {
 
   return (
     <aside
-      className={`bg-neutral-950 text-neutral-100 flex flex-col shrink-0 min-h-screen border-r border-neutral-800/90 z-50
+      className={`bg-neutral-950 text-neutral-100 flex flex-col shrink-0 border-r border-neutral-800/90 z-50
         /* Mobile: Tiroir coulissant */
         fixed inset-y-0 left-0 transition-all duration-300 ease-in-out
         ${
@@ -89,7 +113,7 @@ export function AdminSidebar() {
             : "-translate-x-full lg:translate-x-0"
         }
         /* Desktop: Largeur dynamique (w-64 étendu vs w-20 réduit) */
-        lg:static ${isCollapsed ? "lg:w-20" : "lg:w-64"}
+        lg:sticky lg:bottom-auto lg:h-screen ${isCollapsed ? "lg:w-20" : "lg:w-64"}
       `}
     >
       {/* Brand Header épuré sans doublon d'icône */}

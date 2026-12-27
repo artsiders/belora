@@ -315,6 +315,8 @@ export interface ToggleSwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label?: string;
+  /** Nom de l'interrupteur quand aucun libellé n'est affiché. */
+  "aria-label"?: string;
   description?: string;
   disabled?: boolean;
 }
@@ -323,6 +325,7 @@ export function ToggleSwitch({
   checked,
   onChange,
   label,
+  "aria-label": ariaLabel,
   description,
   disabled = false,
 }: ToggleSwitchProps) {
@@ -345,6 +348,7 @@ export function ToggleSwitch({
       <button
         type="button"
         role="switch"
+        aria-label={ariaLabel ?? label}
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}

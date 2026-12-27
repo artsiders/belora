@@ -1,3 +1,4 @@
+import { isOnlinePaymentOpen } from "@/modules/booking/online-payment";
 import { bookingWindowError, computeOnlinePaymentCents, findClosure } from "@/modules/booking/booking-policy";
 import { db } from "@/lib/db";
 import {
@@ -158,7 +159,7 @@ export class AvailabilityService {
     );
     const totalPriceCents = services.reduce((acc, s) => acc + s.priceCents, 0);
     const totalDepositCents = computeOnlinePaymentCents(services, {
-      mode: venue.onlinePaymentMode,
+      mode: isOnlinePaymentOpen() ? venue.onlinePaymentMode : "NONE",
       scope: venue.depositScope,
       depositPercentage: venue.depositPercentage,
     });

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Building2, MapPin, Phone, Mail, Percent } from "lucide-react";
+import { ActivitySelect } from "@/components/activities/activity-select";
 import { Modal } from "@/components/pro-dashboard/ui/modal";
 import {
   FormInput,
@@ -28,6 +29,7 @@ export function NewEstablishmentModal({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [tagline, setTagline] = useState("");
+  const [activityId, setActivityId] = useState<string | null>(null);
   const [description, setDescription] = useState("");
   const [depositPercentage, setDepositPercentage] = useState(30);
 
@@ -46,6 +48,7 @@ export function NewEstablishmentModal({
         phone: phone.trim() || undefined,
         email: email.trim() || undefined,
         tagline: tagline.trim() || undefined,
+        activityId: activityId ?? undefined,
         description: description.trim() || undefined,
         depositPercentage: Number(depositPercentage) || 30,
       });
@@ -59,6 +62,7 @@ export function NewEstablishmentModal({
       setPhone("");
       setEmail("");
       setTagline("");
+      setActivityId(null);
       setDescription("");
       setDepositPercentage(30);
     } catch {
@@ -146,6 +150,8 @@ export function NewEstablishmentModal({
           />
         </div>
 
+        <ActivitySelect value={activityId} onChange={setActivityId} />
+
         <FormInput
           label="Adresse postale"
           placeholder="Ex : 15 Cours de l'Intendance"
@@ -197,7 +203,7 @@ export function NewEstablishmentModal({
             step={5}
             value={depositPercentage}
             onChange={(e) => setDepositPercentage(Number(e.target.value))}
-            helper="Pourcentage prélevé lors de la réservation en ligne"
+            helper="S'applique quand le paiement en ligne est ouvert"
           />
         </div>
 

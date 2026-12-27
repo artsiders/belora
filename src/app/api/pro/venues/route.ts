@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { VenueStatus } from "@prisma/client";
 import { z } from "zod";
 import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
+import { ActivityError, resolveSelectedActivity, serviceVatRate } from "@/modules/activities/activity.service";
 import { resolveSignupPlan } from "@/modules/billing/plan.service";
 import { PlanLimitError, assertWithinPlanLimit, startTrial } from "@/modules/billing/subscription.service";
 
@@ -15,6 +16,7 @@ const createVenueSchema = z.object({
   phone: z.string().optional(),
   email: z.string().email("Adresse email invalide").optional().or(z.literal("")),
   tagline: z.string().optional(),
+  activityId: z.string().max(40).optional(),
   description: z.string().optional(),
   depositPercentage: z.number().min(0).max(100).optional().default(30),
 });
@@ -36,13 +38,14 @@ export async function GET() {
       venues = await db.venue.findMany({
         where: session?.user?.role === "ADMIN" ? {} : { ownerId: userId },
         orderBy: { createdAt: "asc" },
+        include: { activity: true },
       });
 
       // 2. Si aucun salon possédé, vérifier si rattaché comme collaborateur
       if (venues.length === 0) {
         const staffProfiles = await db.staffMember.findMany({
           where: { userId },
-          include: { venue: true },
+          include: { venue: { include: { activity: true } } },
         });
         venues = staffProfiles.map((sp) => sp.venue).filter(Boolean);
       }
@@ -52,6 +55,7 @@ export async function GET() {
     if (venues.length === 0 && isTestIdentityFallbackAllowed()) {
       venues = await db.venue.findMany({
         orderBy: { createdAt: "asc" },
+        include: { activity: true },
       });
     }
 
@@ -71,6 +75,7 @@ export async function GET() {
       depositPercentage: v.depositPercentage,
       cancellationDelayHours: v.cancellationDelayHours,
       status: v.status,
+      serviceVatRateBps: serviceVatRate(v),
     }));
 
     return NextResponse.json({ venues: formattedVenues });
@@ -146,6 +151,8 @@ export async function POST(request: Request) {
       depositPercentage,
     } = parsed.data;
 
+    const activity = await resolveSelectedActivity(parsed.data.activityId);
+
     // Génération d'un slug unique
     let baseSlug = name
       .toLowerCase()
@@ -168,7 +175,7 @@ export async function POST(request: Request) {
           name: name.trim(),
           slug: uniqueSlug,
           tagline: tagline?.trim() || "Salon & Atelier de Beauté",
-          description: description?.trim() || "Maison de beauté et soins experts.",
+          description: description?.trim() || "",
           address: address.trim(),
           postalCode: postalCode.trim(),
           city: city.trim(),
@@ -176,9 +183,10 @@ export async function POST(request: Request) {
           email: email?.trim() || null,
           ownerId,
           depositPercentage: depositPercentage ?? 30,
-          latitude: 48.8566,
-          longitude: 2.3522,
-          status: VenueStatus.PUBLISHED,
+          latitude: 0, // 0, 0 : adresse jamais localisée
+          longitude: 0,
+          status: activity?.requiresApproval ? VenueStatus.PENDING_VALIDATION : VenueStatus.PUBLISHED,
+          activityId: activity?.id,
         },
       });
 
@@ -226,6 +234,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ venue: newVenue }, { status: 201 });
   } catch (err: unknown) {
+    if (err instanceof ActivityError) return NextResponse.json({ error: err.message }, { status: err.status });
     if (err instanceof PlanLimitError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }

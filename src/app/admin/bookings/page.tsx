@@ -422,7 +422,7 @@ export default function AdminBookingsPage() {
                   <span className="font-bold text-neutral-900">{selectedBooking.totalPriceEuros.toFixed(2)} €</span>
                 </div>
                 <div className="flex justify-between text-emerald-700 font-medium">
-                  <span>Acompte Séquestré en ligne</span>
+                  <span>Acompte payé en ligne</span>
                   <span>{selectedBooking.depositEuros.toFixed(2)} €</span>
                 </div>
                 <div className="flex justify-between text-neutral-600">

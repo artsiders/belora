@@ -349,13 +349,13 @@ export function ProJoinFlow() {
                 <div className="w-8 h-8 rounded-full bg-primary-900/80 border border-primary-700/80 flex items-center justify-center shrink-0">
                   <Check className="w-5 h-5 text-primary-200 stroke-[2.5]" />
                 </div>
-                <span>Acomptes & paiements en direct</span>
+                <span>Caisse et ventes de produits</span>
               </li>
               <li className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-full bg-primary-900/80 border border-primary-700/80 flex items-center justify-center shrink-0">
                   <Check className="w-5 h-5 text-primary-200 stroke-[2.5]" />
                 </div>
-                <span>Sans engagement ni commission</span>
+                <span>Sans engagement en formule mensuelle</span>
               </li>
             </ul>
           </div>

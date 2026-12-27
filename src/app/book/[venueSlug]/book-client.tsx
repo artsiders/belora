@@ -1,16 +1,26 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Venue, Service } from "@/lib/data/venues";
 import { apiClient } from "@/lib/api-client";
+import {
+  BookingProductsPicker,
+  bookingMissingCents,
+  bookingProductLines,
+  useBookingShop,
+  type BookingProducts,
+} from "@/components/shop/booking-products";
+import { Rating } from "@/components/venues/venue-tile";
+import { cancellationLabel } from "@/components/venues/venue-panels";
+import { formatCentsToEuros } from "@/lib/utils/money";
+import type { BookableService, BookingVenue } from "@/modules/venues/booking-page.service";
+import { euros } from "@/modules/shop/format";
 import {
   Check,
   ChevronRight,
-  ArrowLeft,
   User,
   ShieldCheck,
   CheckCircle2,
@@ -21,43 +31,25 @@ import {
 } from "lucide-react";
 
 interface BookClientProps {
-  venue: Venue;
+  venue: BookingVenue;
 }
 
-// Générateur de dates dynamiques pour les 10 prochains jours
-function generateUpcomingDays(maxAdvanceDays = 10) {
-  const days: { label: string; dateLabel: string; dayCode: string }[] = [];
-  const dayNames = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."];
-  const monthNames = [
-    "janv.",
-    "févr.",
-    "mars",
-    "avr.",
-    "mai",
-    "juin",
-    "juil.",
-    "août",
-    "sept.",
-    "oct.",
-    "nov.",
-    "déc.",
-  ];
+const DAYS_SHOWN = 14;
+const price = (cents: number) => formatCentsToEuros(cents, false);
 
-  const now = new Date();
-  // Jours proposés : au plus 14, et jamais au-delà de l'horizon de réservation du salon
-  const count = Math.max(1, Math.min(14, maxAdvanceDays));
-  for (let i = 1; i <= count; i++) {
-    const d = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
-    const dayCode = d.toISOString().split("T")[0];
-    const isTomorrow = i === 1;
-
-    days.push({
-      label: isTomorrow ? "Demain" : dayNames[d.getDay()],
-      dateLabel: `${dayNames[d.getDay()]} ${d.getDate()} ${monthNames[d.getMonth()]}`,
+/** Jours proposés, comptés dans le fuseau du salon et jamais au-delà de ce qu'il autorise. */
+function generateUpcomingDays(maxAdvanceDays: number, timeZone: string) {
+  const now = Date.now();
+  return Array.from({ length: Math.max(1, Math.min(DAYS_SHOWN, maxAdvanceDays + 1)) }, (_, i) => {
+    const dayCode = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(now + i * 24 * 3_600_000));
+    const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("fr-FR", { ...options, timeZone: "UTC" }).format(new Date(dayCode));
+    return {
+      label: i === 0 ? "Aujourd'hui" : i === 1 ? "Demain" : format({ weekday: "short" }),
+      dayLabel: format({ day: "numeric", month: "short" }),
+      dateLabel: format({ weekday: "long", day: "numeric", month: "long" }),
       dayCode,
-    });
-  }
-  return days;
+    };
+  });
 }
 
 export function BookClient({ venue }: BookClientProps) {
@@ -67,14 +59,14 @@ export function BookClient({ venue }: BookClientProps) {
   // Lien direct partagé par le salon : réservation sans commission d'acquisition
   const bookingSource = searchParams.get("source") === "direct" ? "direct" : "marketplace";
 
-  const allowStaffChoice = venue.bookingRules?.allowStaffChoice ?? true;
+  const allowStaffChoice = venue.allowStaffChoice && venue.staff.length > 0;
   const upcomingDays = useMemo(
-    () => generateUpcomingDays(venue.bookingRules?.maxAdvanceDays ?? 10),
-    [venue.bookingRules?.maxAdvanceDays]
+    () => generateUpcomingDays(venue.maxAdvanceDays, venue.timezone),
+    [venue.maxAdvanceDays, venue.timezone]
   );
 
   // 1. Sélection des prestations
-  const [selectedServices, setSelectedServices] = useState<Service[]>(() => {
+  const [selectedServices, setSelectedServices] = useState<BookableService[]>(() => {
     if (initialServiceId) {
       const s = venue.services.find((item) => item.id === initialServiceId);
       if (s) return [s];
@@ -83,14 +75,23 @@ export function BookClient({ venue }: BookClientProps) {
   });
 
   // Étape actuelle : 1: Prestations, 2: Artisan, 3: Date & Heure, 4: Coordonnées & Validation
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(initialServiceId ? 2 : 1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(initialServiceId ? (allowStaffChoice ? 2 : 3) : 1);
+
+  // Au changement d'étape, l'étape ouverte remonte en haut de l'écran
+  const stepRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const shownStep = useRef(step);
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    stepRefs.current[step]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [step]);
 
   // 2. Choix de l'artisan
   const [selectedArtisan, setSelectedArtisan] = useState<string>("any");
 
   // 3. Date et créneau sélectionnés
   const [selectedDayCode, setSelectedDayCode] = useState<string>(
-    upcomingDays[0]?.dayCode || "",
+    (upcomingDays.find((d) => d.dayCode === venue.nextDate) ?? upcomingDays[0]).dayCode,
   );
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>("");
 
@@ -102,15 +103,21 @@ export function BookClient({ venue }: BookClientProps) {
   const [recipientName, setRecipientName] = useState("");
   const [giftMessage, setGiftMessage] = useState("");
 
+  // Produits de la boutique à emporter le jour du rendez-vous
+  const bookingShop = useBookingShop(venue.slug, !isGift);
+  const [chosenProducts, setChosenProducts] = useState<BookingProducts>({});
+  const productLines = bookingProductLines(bookingShop, chosenProducts);
+  const productsCents = productLines.reduce((acc, l) => acc + l.unitPriceCents * l.quantity, 0);
+
   // États de soumission et confirmation
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<{
     reference: string;
-    depositCents: number;
-    remainingCents: number;
     startTime: string;
     staffName?: string;
+    order: { token: string; reference: string } | null;
+    orderError: string | null;
   } | null>(null);
 
   // Requête API vers le moteur de disponibilité en temps réel (Sprint 3 /api/availability)
@@ -176,9 +183,10 @@ export function BookClient({ venue }: BookClientProps) {
     (acc, s) => acc + s.durationMinutes,
     0,
   );
-  const totalPrice = selectedServices.reduce((acc, s) => acc + s.priceEuros, 0);
+  const totalCents = selectedServices.reduce((acc, s) => acc + s.priceCents, 0);
 
-  const toggleService = (service: Service) => {
+  const toggleService = (service: BookableService) => {
+    setSelectedTimeSlot(""); // la durée change : le créneau est à rechoisir
     const exists = selectedServices.some((s) => s.id === service.id);
     if (exists) {
       if (selectedServices.length > 1) {
@@ -203,6 +211,8 @@ export function BookClient({ venue }: BookClientProps) {
       return;
     }
 
+    if (bookingMissingCents(bookingShop, chosenProducts) > 0) return;
+
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -217,7 +227,7 @@ export function BookClient({ venue }: BookClientProps) {
       if (!slotStart) bookingDate.setUTCHours(hours, minutes, 0, 0);
 
       const computedNotes = [
-        isGift ? "[FORMULE BON CADEAU PRESTALINEA]" : null,
+        isGift ? "[RENDEZ-VOUS OFFERT]" : null,
         isGift && recipientName.trim()
           ? `Bénéficiaire : ${recipientName.trim()}`
           : null,
@@ -242,6 +252,9 @@ export function BookClient({ venue }: BookClientProps) {
         clientPhone: customerPhone.trim(),
         notes: computedNotes || undefined,
         source: bookingSource,
+        products: productLines.length
+          ? productLines.map((l) => ({ productId: l.product.id, quantity: l.quantity }))
+          : undefined,
       };
 
       const res = await apiClient.post<{
@@ -251,22 +264,23 @@ export function BookClient({ venue }: BookClientProps) {
           startTime: string;
           staff?: { name: string };
         };
-        depositCents: number;
-        remainingCents: number;
+        order: { token: string; reference: string } | null;
+        orderError: string | null;
       }>("/bookings", payload);
 
       setConfirmedBooking({
         reference: res.data.booking.reference,
-        depositCents: res.data.depositCents,
-        remainingCents: res.data.remainingCents,
         startTime: res.data.booking.startTime,
         staffName: res.data.booking.staff?.name,
+        order: res.data.order,
+        orderError: res.data.orderError,
       });
     } catch (err: any) {
       const message =
-        err?.response?.data?.error ||
+        err?.error ||
         "Impossible de finaliser la réservation. Veuillez vérifier vos informations et réessayer.";
       setSubmitError(message);
+      stepRefs.current[4]?.scrollIntoView({ behavior: "smooth", block: "start" });
     } finally {
       setIsSubmitting(false);
     }
@@ -280,46 +294,18 @@ export function BookClient({ venue }: BookClientProps) {
           <CheckCircle2 className="w-8 h-8" />
         </div>
 
-        <span className="text-sm uppercase font-bold text-primary-700 tracking-wider block mb-2">
-          {isGift ? "Bon Cadeau Édité avec Succès" : "Réservation Confirmée"}
-        </span>
-
         <h1 className="text-3xl sm:text-4xl font-bold text-neutral-950 mb-3">
-          {isGift
-            ? "Votre cadeau est prêt à être transmis"
-            : "Votre moment est sanctuarisé"}
+          {isGift ? "Votre rendez-vous offert est réservé" : "Votre rendez-vous est réservé"}
         </h1>
 
         <div className="inline-block px-3 py-1.5 rounded-lg bg-neutral-100 border border-neutral-200 text-sm font-bold text-neutral-900 mb-6 num">
-          {isGift
-            ? `Code Bon Cadeau : ${confirmedBooking.reference}`
-            : `Référence : ${confirmedBooking.reference}`}
+          Référence : {confirmedBooking.reference}
         </div>
 
         <p className="text-sm sm:text-base text-neutral-600 mb-8 leading-relaxed max-w-md mx-auto">
-          {isGift ? (
-            <>
-              Votre bon cadeau pour{" "}
-              <strong className="text-neutral-950">
-                {recipientName || "votre bénéficiaire"}
-              </strong>{" "}
-              a été généré et envoyé à{" "}
-              <strong className="text-neutral-950">
-                {customerEmail || "votre adresse e-mail"}
-              </strong>
-              . Il est valable 12 mois dans l’établissement {venue.name}.
-            </>
-          ) : (
-            <>
-              Un e-mail de confirmation vous a été envoyé. {venue.name} vous
-              attend le{" "}
-              <strong className="text-neutral-950">
-                {selectedDayInfo?.dateLabel}
-              </strong>{" "}
-              à <strong className="text-neutral-950">{selectedTimeSlot}</strong>
-              .
-            </>
-          )}
+          {venue.name} {isGift && recipientName.trim() ? <>attend <strong className="text-neutral-950">{recipientName.trim()}</strong></> : "vous attend"} le{" "}
+          <strong className="text-neutral-950">{selectedDayInfo.dateLabel}</strong> à <strong className="text-neutral-950">{selectedTimeSlot}</strong>.
+          {customerEmail.trim() && " Vous recevrez un e-mail de confirmation."}
         </p>
 
         {/* Récapitulatif du rendez-vous */}
@@ -327,11 +313,11 @@ export function BookClient({ venue }: BookClientProps) {
           <div className="border-b border-neutral-200/80 pb-3">
             <h3 className="text-lg font-bold text-neutral-950">{venue.name}</h3>
             <p className="text-sm text-neutral-500">
-              {venue.address}, {venue.city}
+              {venue.address}
             </p>
             {confirmedBooking.staffName && (
               <p className="text-sm text-primary-700 font-semibold mt-1">
-                Artisan : {confirmedBooking.staffName}
+                Avec {confirmedBooking.staffName}
               </p>
             )}
           </div>
@@ -343,35 +329,40 @@ export function BookClient({ venue }: BookClientProps) {
             {selectedServices.map((s) => (
               <div
                 key={s.id}
-                className="flex justify-between font-medium text-neutral-900"
+                className="flex justify-between gap-3 font-medium text-neutral-900"
               >
                 <span>
                   {s.name} ({s.durationMinutes} min)
                 </span>
-                <span className="num font-bold">{s.priceEuros} €</span>
+                <span className="num font-bold shrink-0">{price(s.priceCents)}</span>
               </div>
             ))}
           </div>
 
           <div className="pt-3 border-t border-neutral-200/80 space-y-1.5 text-sm">
-            {confirmedBooking.depositCents > 0 && (
-              <div className="flex justify-between text-neutral-600">
-                <span>Acompte réservé en ligne :</span>
-                <span className="num font-semibold text-neutral-900">
-                  {Math.round(confirmedBooking.depositCents / 100)} €
-                </span>
-              </div>
-            )}
             <div className="flex justify-between font-bold text-neutral-950 text-base pt-1">
-              <span>Total à régler sur place :</span>
-              <span className="num text-primary-600">
-                {confirmedBooking.remainingCents > 0
-                  ? `${Math.round(confirmedBooking.remainingCents / 100)} €`
-                  : `${totalPrice} €`}
-              </span>
+              <span>Total à régler au salon</span>
+              <span className="num text-primary-600">{price(totalCents)}</span>
             </div>
           </div>
         </div>
+
+        {confirmedBooking.order && (
+          <p className="mb-8 text-sm text-neutral-700">
+            Vos produits vous attendront le jour du rendez-vous : {euros(productsCents)} à régler au salon, en plus de vos prestations.{" "}
+            <Link href={`/order/${confirmedBooking.order.token}`} className="text-primary-700 font-semibold underline underline-offset-2">
+              Voir ma commande
+            </Link>
+          </p>
+        )}
+        {confirmedBooking.orderError && (
+          <p role="alert" className="mb-8 p-4 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
+            Votre rendez-vous est confirmé, mais pas vos produits : {confirmedBooking.orderError}{" "}
+            <Link href={`/venue/${venue.slug}/shop`} className="font-semibold underline underline-offset-2">
+              Ouvrir la boutique
+            </Link>
+          </p>
+        )}
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link href="/account" className="btn btn-primary w-full sm:w-auto">
@@ -386,11 +377,11 @@ export function BookClient({ venue }: BookClientProps) {
   }
 
   return (
-    <div className="pb-10">
+    <div className="pb-28 lg:pb-10">
       {/* En-tête du tunnel */}
-      <div className="flex items-center justify-between gap-4 mb-8 py-6 border-b border-neutral-200/80 bg-primary-500">
-        <div className="container mx-auto">
-          <div>
+      <div className="mb-8 py-6 border-b border-neutral-200/80 bg-primary-500">
+        <div className="container-belora flex items-end justify-between gap-4">
+          <div className="min-w-0">
             {/* 1. Fil d'Ariane */}
             <div className="flex items-center gap-2 mb-4 text-neutral-200">
               <Link href="/" className="hover:text-white transition-colors">
@@ -401,7 +392,7 @@ export function BookClient({ venue }: BookClientProps) {
                 href={`/search`}
                 className="hover:text-white transition-colors"
               >
-                Search
+                Salons
               </Link>
               <span>/</span>
               <span className="text-white font-medium truncate">{venue.name}</span>
@@ -409,38 +400,39 @@ export function BookClient({ venue }: BookClientProps) {
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-2xl sm:text-3xl font-bold text-white">
                 {isGift
-                  ? `Offrir un bon cadeau chez ${venue.name}`
+                  ? `Offrir un rendez-vous chez ${venue.name}`
                   : `Réservation chez ${venue.name}`}
               </h1>
               {isGift && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-100 text-secondary-800 text-xs font-bold uppercase tracking-wider">
                   <Gift className="w-3.5 h-3.5 text-secondary-700" />
-                  <span>Formule Cadeau</span>
+                  <span>À offrir</span>
                 </span>
               )}
             </div>
             {isGift && (
               <p className="text-sm text-white mt-1 max-w-2xl leading-relaxed">
-                Offrez ce soin sous forme de bon cadeau d’exception valable 12
-                mois. Le destinataire recevra son bon et conviendra de sa date
-                de rendez-vous en toute sérénité.
+                Choisissez la prestation, le jour et l’heure pour la personne de votre choix. Rien n’est prélevé maintenant : le règlement se fait au salon.
               </p>
             )}
           </div>
 
           {/* Indicateur d'étape */}
-          <div className="text-sm text-white hidden sm:block num">
+          <div className="text-sm text-white hidden sm:block shrink-0 num">
             Étape <strong className="text-white">{step}</strong> sur 4
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start container mx-auto">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start container-belora">
         {/* Colonne Gauche : Formulaire par étapes */}
         <div className="lg:col-span-8 space-y-6">
           {/* Étape 1 : Choix des prestations */}
           <div
-            className={`p-6 rounded-2xl bg-white border transition-all ${
+            ref={(el) => {
+              stepRefs.current[1] = el;
+            }}
+            className={`scroll-mt-4 p-6 rounded-2xl bg-white border transition-all ${
               step === 1
                 ? "border-primary-600 shadow-sm"
                 : "border-neutral-200/90"
@@ -452,7 +444,7 @@ export function BookClient({ venue }: BookClientProps) {
                   1
                 </span>
                 <h2 className="text-lg sm:text-xl font-bold text-neutral-950">
-                  Sélectionnez vos soins
+                  Choisissez vos prestations
                 </h2>
               </div>
               {step > 1 && (
@@ -503,20 +495,20 @@ export function BookClient({ venue }: BookClientProps) {
                       </div>
 
                       <span className="text-sm sm:text-base font-bold text-neutral-950 num shrink-0">
-                        {service.priceEuros} €
+                        {price(service.priceCents)}
                       </span>
                     </div>
                   );
                 })}
 
-                <div className="pt-4 flex justify-end">
+                <div className="pt-4 hidden lg:flex justify-end">
                   <button
                     type="button"
                     onClick={() => setStep(allowStaffChoice ? 2 : 3)}
                     disabled={selectedServices.length === 0}
                     className="btn btn-primary inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <span>{allowStaffChoice ? "Continuer vers le praticien" : "Choisir la date et l'heure"}</span>
+                    <span>{allowStaffChoice ? "Choisir la personne" : "Choisir la date et l'heure"}</span>
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -528,8 +520,8 @@ export function BookClient({ venue }: BookClientProps) {
                     <span>
                       {s.name} ({s.durationMinutes} min)
                     </span>
-                    <span className="font-bold text-neutral-900 num">
-                      {s.priceEuros} €
+                    <span className="font-bold text-neutral-900 num shrink-0">
+                      {price(s.priceCents)}
                     </span>
                   </div>
                 ))}
@@ -540,7 +532,10 @@ export function BookClient({ venue }: BookClientProps) {
           {/* Étape 2 : Choix du praticien (masquée si le salon attribue lui-même l'artisan) */}
           <div
             hidden={!allowStaffChoice}
-            className={`p-6 rounded-2xl bg-white border transition-all ${
+            ref={(el) => {
+              stepRefs.current[2] = el;
+            }}
+            className={`scroll-mt-4 p-6 rounded-2xl bg-white border transition-all ${
               step === 2
                 ? "border-primary-600 shadow-sm"
                 : "border-neutral-200/90"
@@ -552,7 +547,7 @@ export function BookClient({ venue }: BookClientProps) {
                   2
                 </span>
                 <h2 className="text-lg sm:text-xl font-bold text-neutral-950">
-                  Choisissez votre artisan
+                  Avec qui ?
                 </h2>
               </div>
               {step > 2 && (
@@ -585,13 +580,13 @@ export function BookClient({ venue }: BookClientProps) {
                       Sans préférence
                     </h3>
                     <p className="text-sm text-neutral-500">
-                      Premier artisan d’excellence disponible
+                      La première personne disponible
                     </p>
                   </div>
                 </div>
 
                 {/* Liste des membres de l'équipe */}
-                {venue.team.map((member) => (
+                {venue.staff.map((member) => (
                   <div
                     key={member.id}
                     onClick={() => setSelectedArtisan(member.id)}
@@ -602,13 +597,13 @@ export function BookClient({ venue }: BookClientProps) {
                     }`}
                   >
                     <div className="relative w-10 h-10 rounded-full overflow-hidden bg-neutral-100 shrink-0">
-                      <Image
-                        src={member.avatar}
-                        alt={member.name}
-                        fill
-                        sizes="40px"
-                        className="object-cover"
-                      />
+                      {member.avatarUrl ? (
+                        <Image src={member.avatarUrl} alt="" fill sizes="40px" className="object-cover" />
+                      ) : (
+                        <span className="absolute inset-0 flex items-center justify-center text-base font-semibold text-neutral-600" aria-hidden>
+                          {member.name.charAt(0)}
+                        </span>
+                      )}
                     </div>
                     <div>
                       <h3 className="text-sm sm:text-base font-semibold text-neutral-950">
@@ -621,7 +616,7 @@ export function BookClient({ venue }: BookClientProps) {
                   </div>
                 ))}
 
-                <div className="pt-4 flex justify-end">
+                <div className="pt-4 hidden lg:flex justify-end">
                   <button
                     type="button"
                     onClick={() => setStep(3)}
@@ -636,11 +631,11 @@ export function BookClient({ venue }: BookClientProps) {
 
             {step > 2 && (
               <p className="text-sm text-neutral-700">
-                Praticien :{" "}
+                Avec :{" "}
                 <strong className="text-neutral-900">
                   {selectedArtisan === "any"
                     ? "Sans préférence (premier disponible)"
-                    : venue.team.find((m) => m.id === selectedArtisan)?.name}
+                    : venue.staff.find((m) => m.id === selectedArtisan)?.name}
                 </strong>
               </p>
             )}
@@ -648,7 +643,10 @@ export function BookClient({ venue }: BookClientProps) {
 
           {/* Étape 3 : Date & Créneau horaire dynamiques */}
           <div
-            className={`p-6 rounded-2xl bg-white border transition-all ${
+            ref={(el) => {
+              stepRefs.current[3] = el;
+            }}
+            className={`scroll-mt-4 p-6 rounded-2xl bg-white border transition-all ${
               step === 3
                 ? "border-primary-600 shadow-sm"
                 : "border-neutral-200/90"
@@ -696,12 +694,11 @@ export function BookClient({ venue }: BookClientProps) {
                             : "bg-white border-neutral-200/80 text-neutral-800 hover:border-neutral-300"
                         }`}
                       >
-                        <span className="text-xs uppercase font-bold tracking-wider block opacity-75">
+                        <span className="text-sm font-semibold capitalize block opacity-75">
                           {d.label}
                         </span>
                         <span className="text-sm font-semibold block mt-0.5">
-                          {d.dateLabel.split(" ")[1]}{" "}
-                          {d.dateLabel.split(" ")[2]}
+                          {d.dayLabel}
                         </span>
                       </button>
                     ))}
@@ -711,7 +708,7 @@ export function BookClient({ venue }: BookClientProps) {
                 {/* Sélecteur de créneau horaire en direct */}
                 <div>
                   <span className="text-sm text-neutral-500 font-semibold block mb-2">
-                    Créneaux disponibles le {selectedDayInfo?.dateLabel} :
+                    Créneaux disponibles le {selectedDayInfo.dateLabel} :
                   </span>
 
                   {isLoadingSlots ? (
@@ -759,7 +756,7 @@ export function BookClient({ venue }: BookClientProps) {
                   )}
                 </div>
 
-                <div className="pt-4 flex justify-end">
+                <div className="pt-4 hidden lg:flex justify-end">
                   <button
                     type="button"
                     onClick={() => setStep(4)}
@@ -777,7 +774,7 @@ export function BookClient({ venue }: BookClientProps) {
               <p className="text-sm text-neutral-700">
                 Créneau :{" "}
                 <strong className="text-neutral-900">
-                  {selectedDayInfo?.dateLabel} à {selectedTimeSlot}
+                  {selectedDayInfo.dateLabel} à {selectedTimeSlot}
                 </strong>
               </p>
             )}
@@ -785,7 +782,10 @@ export function BookClient({ venue }: BookClientProps) {
 
           {/* Étape 4 : Coordonnées & Validation */}
           <div
-            className={`p-6 rounded-2xl bg-white border transition-all ${
+            ref={(el) => {
+              stepRefs.current[4] = el;
+            }}
+            className={`scroll-mt-4 p-6 rounded-2xl bg-white border transition-all ${
               step === 4
                 ? "border-primary-600 shadow-sm"
                 : "border-neutral-200/90"
@@ -797,13 +797,13 @@ export function BookClient({ venue }: BookClientProps) {
               </span>
               <h2 className="text-lg sm:text-xl font-bold text-neutral-950">
                 {isGift
-                  ? "Coordonnées & Bénéficiaire du bon"
+                  ? "Vos coordonnées et le bénéficiaire"
                   : "Vos coordonnées"}
               </h2>
             </div>
 
             {step === 4 && (
-              <form onSubmit={handleBookingSubmit} className="space-y-4">
+              <form id="booking-form" onSubmit={handleBookingSubmit} className="space-y-4">
                 {submitError && (
                   <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-start gap-2.5">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -815,7 +815,7 @@ export function BookClient({ venue }: BookClientProps) {
                   <div className="p-4 rounded-xl bg-secondary-50 border border-secondary-200/80 space-y-4">
                     <div className="flex items-center gap-2 text-secondary-900 font-bold text-sm">
                       <Gift className="w-4 h-4 text-secondary-600" />
-                      <span>Informations sur le bon cadeau</span>
+                      <span>La personne à qui vous l’offrez</span>
                     </div>
                     <div>
                       <label className="text-sm font-semibold text-neutral-900 mb-1 block">
@@ -830,9 +830,10 @@ export function BookClient({ venue }: BookClientProps) {
                         className="input"
                       />
                     </div>
+                    {venue.clientNotes && (
                     <div>
                       <label className="text-sm font-semibold text-neutral-900 mb-1 block">
-                        Message personnalisé pour le bon (optionnel)
+                        Message que le salon lui transmettra (optionnel)
                       </label>
                       <textarea
                         rows={2}
@@ -842,13 +843,14 @@ export function BookClient({ venue }: BookClientProps) {
                         className="input"
                       />
                     </div>
+                    )}
                   </div>
                 )}
 
                 <div>
                   <label className="text-sm font-semibold text-neutral-900 mb-1 block">
                     {isGift
-                      ? "Votre nom et prénom (acheteur) *"
+                      ? "Votre nom et prénom *"
                       : "Nom et prénom complet *"}
                   </label>
                   <input
@@ -864,7 +866,7 @@ export function BookClient({ venue }: BookClientProps) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm font-semibold text-neutral-900 mb-1 block">
-                      Adresse e-mail (confirmation)
+                      Adresse e-mail (pour la confirmation)
                     </label>
                     <input
                       type="email"
@@ -876,7 +878,7 @@ export function BookClient({ venue }: BookClientProps) {
                   </div>
                   <div>
                     <label className="text-sm font-semibold text-neutral-900 mb-1 block">
-                      Numéro de mobile (SMS de rappel) *
+                      Numéro de mobile *
                     </label>
                     <input
                       type="tel"
@@ -889,48 +891,52 @@ export function BookClient({ venue }: BookClientProps) {
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-sm font-semibold text-neutral-900 mb-1 block">
-                    Remarques ou besoins particuliers (optionnel)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={customerNotes}
-                    onChange={(e) => setCustomerNotes(e.target.value)}
-                    placeholder="Allergies, longueur de cheveux, demande particulière..."
-                    className="input"
-                  />
-                </div>
+                {venue.clientNotes && (
+                  <div>
+                    <label className="text-sm font-semibold text-neutral-900 mb-1 block">
+                      Un mot pour le salon (optionnel)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={customerNotes}
+                      onChange={(e) => setCustomerNotes(e.target.value)}
+                      placeholder="Une précision sur votre demande..."
+                      className="input"
+                    />
+                  </div>
+                )}
+
+                {bookingShop && (
+                  <BookingProductsPicker shop={bookingShop} value={chosenProducts} onChange={setChosenProducts} />
+                )}
 
                 <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/80 text-sm text-neutral-600 flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-primary-600 shrink-0 mt-0.5" />
                   <p className="leading-snug">
-                    {isGift
-                      ? "Le bon cadeau est valable 1 an dans l'établissement sélectionné. Le bénéficiaire pourra choisir sa date et son heure."
-                      : "Règlement sur place auprès de l’artisan. Annulation sans frais possible jusqu’à 24h avant le rendez-vous."}
+                    Rien n’est prélevé maintenant : vous réglez au salon. Annulation : {cancellationLabel(venue.cancellationDelayHours).toLowerCase()} Vos coordonnées servent à gérer ce rendez-vous :{" "}
+                    <Link href="/privacy" target="_blank" className="underline underline-offset-2 hover:text-neutral-950">
+                      confidentialité
+                    </Link>
+                    .
                   </p>
                 </div>
 
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full btn btn-primary py-3.5 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="w-full btn btn-primary hidden lg:inline-flex"
                 >
                   {isSubmitting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
                       <span>
-                        {isGift
-                          ? "Édition du bon en cours..."
-                          : "Confirmation en cours..."}
+                        Confirmation en cours...
                       </span>
                     </>
                   ) : (
                     <>
                       <span>
-                        {isGift
-                          ? `Confirmer et éditer le bon cadeau (${totalPrice} €)`
-                          : `Confirmer mon rendez-vous (${totalPrice} €)`}
+                        {`Confirmer mon rendez-vous (${euros(totalCents + productsCents)})`}
                       </span>
                       <Check className="w-4 h-4" />
                     </>
@@ -942,17 +948,20 @@ export function BookClient({ venue }: BookClientProps) {
         </div>
 
         {/* Colonne Droite : Récapitulatif collant */}
-        <div className="lg:col-span-4 sticky top-24">
+        <div className="lg:col-span-4 lg:sticky lg:top-32">
           <div className="p-6 rounded-2xl bg-white border border-neutral-200/90 shadow-2xs space-y-5">
             <div>
-              <span className="text-xs uppercase font-bold tracking-wider text-primary-600 block mb-1">
-                Récapitulatif de réservation
-              </span>
-              <h3 className="text-xl font-bold text-neutral-950">
-                {venue.name}
-              </h3>
+              {venue.image && (
+                <div className="relative mb-4 h-32 rounded-xl overflow-hidden bg-neutral-100">
+                  <Image src={venue.image} alt="" fill sizes="(max-width: 1024px) 100vw, 380px" className="object-cover" />
+                </div>
+              )}
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="text-xl font-bold text-neutral-950">{venue.name}</h2>
+                <Rating rating={venue.rating} count={venue.reviewCount} />
+              </div>
               <p className="text-sm text-neutral-500">
-                {venue.address}, {venue.city}
+                {venue.address}
               </p>
             </div>
 
@@ -965,7 +974,7 @@ export function BookClient({ venue }: BookClientProps) {
                   <div key={s.id} className="text-sm flex justify-between">
                     <span className="text-neutral-700">{s.name}</span>
                     <span className="font-bold text-neutral-950 num shrink-0">
-                      {s.priceEuros} €
+                      {price(s.priceCents)}
                     </span>
                   </div>
                 ))}
@@ -982,26 +991,68 @@ export function BookClient({ venue }: BookClientProps) {
               <div className="flex items-center justify-between">
                 <span>Date & heure</span>
                 <span className="font-semibold text-neutral-900">
-                  {selectedDayInfo?.dateLabel} ·{" "}
-                  {selectedTimeSlot || "À sélectionner"}
+                  {selectedTimeSlot ? `${selectedDayInfo.dayLabel}, ${selectedTimeSlot}` : "À choisir"}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span>Artisan</span>
+                <span>Avec</span>
                 <span className="font-semibold text-neutral-900">
                   {selectedArtisan === "any"
                     ? "Sans préférence"
-                    : venue.team.find((m) => m.id === selectedArtisan)?.name}
+                    : venue.staff.find((m) => m.id === selectedArtisan)?.name}
                 </span>
               </div>
             </div>
 
+            {productLines.length > 0 && (
+              <div className="pt-4 border-t border-neutral-200/80 space-y-2 text-sm">
+                <div className="font-semibold text-neutral-900">Produits à emporter</div>
+                {productLines.map((l) => (
+                  <div key={l.product.id} className="flex justify-between gap-3">
+                    <span className="text-neutral-700">
+                      {l.quantity} × {l.product.name}
+                    </span>
+                    <span className="font-bold text-neutral-950 num shrink-0">{euros(l.unitPriceCents * l.quantity)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="pt-4 border-t border-neutral-200/80 flex items-center justify-between text-neutral-950">
               <span className="text-sm font-semibold">Total à régler</span>
-              <span className="text-2xl font-bold num">{totalPrice} €</span>
+              <span className="text-2xl font-bold num">{euros(totalCents + productsCents)}</span>
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Téléphone et tablette : le total et l'action suivante restent à portée de pouce */}
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-white border-t border-neutral-200 px-5 py-3 flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-base font-bold text-neutral-950 num">{euros(totalCents + (step === 4 ? productsCents : 0))}</p>
+          <p className="text-sm text-neutral-600 truncate num">
+            {step === 3 && !selectedTimeSlot
+              ? "Choisissez une heure"
+              : step >= 3
+                ? `${selectedDayInfo.dayLabel}, ${selectedTimeSlot}`
+                : `${totalDuration} min`}
+          </p>
+        </div>
+        {step === 4 ? (
+          <button key="confirm" type="submit" form="booking-form" disabled={isSubmitting} className="btn btn-primary shrink-0">
+            {isSubmitting ? "Un instant..." : "Confirmer"}
+          </button>
+        ) : (
+          <button
+            key="next"
+            type="button"
+            onClick={() => setStep(step === 1 ? (allowStaffChoice ? 2 : 3) : step === 2 ? 3 : 4)}
+            disabled={step === 1 ? selectedServices.length === 0 : step === 3 && !selectedTimeSlot}
+            className="btn btn-primary shrink-0"
+          >
+            {step === 1 && allowStaffChoice ? "Choisir la personne" : step === 3 ? "Continuer" : "Choisir l'heure"}
+          </button>
+        )}
       </div>
     </div>
   );

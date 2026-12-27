@@ -1,4 +1,6 @@
+import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
+import { onBookingCancelled, onBookingMoved } from "@/modules/shop/orders.service";
 import { auth } from "@/lib/auth";
 import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
 import { BookingStatus, PaymentStatus } from "@prisma/client";
@@ -222,7 +224,7 @@ export async function getProAppointments(params: {
       startTime: startTimeStr,
       endTime: endTimeStr,
       price: item.priceCents / 100,
-      depositPaid: item.booking.depositCents / 100,
+      depositPaid: paidOnlineCents(item.booking) / 100,
       status: mapPrismaStatusToPro(item.booking.status),
       isRecurring: (item.booking.customer?.totalVisits ?? 0) > 1,
       notes: item.booking.notes || undefined,
@@ -304,8 +306,6 @@ export async function createManualProAppointment(
 
   const priceCents =
     input.price !== undefined ? Math.round(input.price * 100) : service.priceCents;
-  const depositCents =
-    input.depositPaid !== undefined ? Math.round(input.depositPaid * 100) : 0;
 
   if (!customer) {
     const nameParts = input.clientName.trim().split(" ");
@@ -340,9 +340,10 @@ export async function createManualProAppointment(
       clientEmail: input.clientEmail || customer.email || null,
       status: BookingStatus.CONFIRMED,
       totalPriceCents: priceCents,
-      depositCents,
-      remainingCents: Math.max(0, priceCents - depositCents),
-      paymentStatus: depositCents > 0 ? PaymentStatus.SUCCEEDED : PaymentStatus.PENDING,
+      // Saisi par le salon : rien n'est payé en ligne
+      depositCents: 0,
+      remainingCents: priceCents,
+      paymentStatus: PaymentStatus.PENDING,
       notes: input.notes,
       items: {
         create: {
@@ -387,7 +388,7 @@ export async function createManualProAppointment(
     startTime: startTimeStr,
     endTime: endTimeStr,
     price: createdItem.priceCents / 100,
-    depositPaid: booking.depositCents / 100,
+    depositPaid: 0,
     status: mapPrismaStatusToPro(booking.status),
     isRecurring: (customer.totalVisits ?? 0) > 1,
     notes: booking.notes || undefined,
@@ -458,10 +459,12 @@ export async function updateProAppointment(
   let updatedBookingStatus = booking.status;
   let cancelledAt = booking.cancelledAt;
   let cancellationReason = booking.cancellationReason;
+  let cancelledBy = booking.cancelledBy;
 
   if (input.status) {
     updatedBookingStatus = mapProStatusToPrisma(input.status);
-    if (updatedBookingStatus === BookingStatus.CANCELLED) {
+    if (updatedBookingStatus === BookingStatus.CANCELLED && booking.status !== BookingStatus.CANCELLED) {
+      cancelledBy = "VENUE";
       cancelledAt = new Date();
       cancellationReason = input.cancellationReason || "Annulé par le salon";
     }
@@ -544,6 +547,7 @@ export async function updateProAppointment(
         status: updatedBookingStatus,
         cancelledAt,
         cancellationReason,
+        cancelledBy,
         notes: input.notes !== undefined ? input.notes : booking!.notes,
       },
       include: {
@@ -561,10 +565,15 @@ export async function updateProAppointment(
 
   // Annulation par le salon : le client est prévenu (une seule fois, au passage à « annulé »).
   if (booking.status !== BookingStatus.CANCELLED && updated.status === BookingStatus.CANCELLED) {
+    await onBookingCancelled(updated.id);
     await sendCancellationEmails(updated.id, {
       cancelledBy: "venue",
       reason: input.cancellationReason?.trim() || null,
     });
+  }
+
+  if (updated.status !== BookingStatus.CANCELLED && newStartTime.getTime() !== primaryItem.startTime.getTime()) {
+    await onBookingMoved(updated.id, newStartTime);
   }
 
   const updatedItem = updated.items[0];
@@ -587,7 +596,7 @@ export async function updateProAppointment(
     startTime: startTimeStr,
     endTime: endTimeStr,
     price: updatedItem.priceCents / 100,
-    depositPaid: updated.depositCents / 100,
+    depositPaid: paidOnlineCents(updated) / 100,
     status: mapPrismaStatusToPro(updated.status),
     isRecurring: (updated.customer?.totalVisits ?? 0) > 1,
     notes: updated.notes || undefined,

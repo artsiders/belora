@@ -30,6 +30,7 @@ export interface PublicPlan {
   commissionRate: number;
   includesSmsReminders: boolean;
   includesAnalytics: boolean;
+  includesShop: boolean;
   includesPriorityListing: boolean;
   features: string[];
   isHighlighted: boolean;
@@ -48,6 +49,8 @@ export interface AdminPlan extends Omit<PublicPlan, "trialDays" | "commissionRat
 
 export interface PublicPricing {
   plans: PublicPlan[];
+  /** Le salon peut-il payer et changer de forfait seul, depuis son espace ? */
+  selfServiceBilling: boolean;
   commission: {
     mode: CommissionModeValue;
     base: CommissionBaseValue;

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ShieldCheck, Star } from "lucide-react";
+import { ArrowLeft, CalendarCheck, Wallet } from "lucide-react";
 
 export default function AuthLayout({
   children,
@@ -14,7 +14,7 @@ export default function AuthLayout({
         {/* Photographie d’ambiance haute définition */}
         <Image
           src="/images/auth/auth-editorial.jpg"
-          alt="Ambiance feutrée d'un sanctuaire de soin Prestalinea"
+          alt=""
           fill
           priority
           sizes="(min-width: 1024px) 45vw, 100vw"
@@ -57,22 +57,21 @@ export default function AuthLayout({
         <div className="relative z-10 space-y-6">
 
           <h2 className="font-display text-3xl xl:text-4xl leading-[1.15] text-white text-balance font-normal">
-            L’exigence du geste, la beauté du moment suspendu.
+            Votre salon, à portée de main.
           </h2>
 
           <p className="text-sm text-neutral-300 font-normal leading-relaxed text-pretty">
-            Rejoignez une communauté de passionnés et réservez vos soins auprès
-            des salons de coiffure, instituts et spas d&apos;exception.
+            Coiffure, soins, massage, ongles : tout se réserve en ligne, à toute heure.
           </p>
 
           <div className="pt-4 border-t border-white/15 flex items-center justify-between text-sm text-neutral-300">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-white" />
-              <span>Artisans audités</span>
+              <CalendarCheck className="w-5 h-5 text-white" />
+              <span>Réservation en ligne</span>
             </div>
-            <div className="flex items-center gap-1.5 font-medium num text-neutral-100">
-              <Star className="w-4 h-4 text-white" />
-              <span>4,9 / 5 certifié</span>
+            <div className="flex items-center gap-2">
+              <Wallet className="w-5 h-5 text-white" />
+              <span>Paiement au salon</span>
             </div>
           </div>
         </div>
@@ -127,7 +126,7 @@ export default function AuthLayout({
             </Link>
             <span>•</span>
             <Link href="/help" className="hover:text-neutral-900 transition-colors">
-              Assistance
+              Aide
             </Link>
           </div>
         </div>

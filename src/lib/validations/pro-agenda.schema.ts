@@ -18,7 +18,6 @@ export const createProAppointmentSchema = z.object({
   endTime: z.string().regex(/^\d{2}:\d{2}$/, "Format d'heure de fin invalide (HH:mm)").optional(),
   notes: z.string().max(500, "Notes trop longues (max 500 caractères)").optional(),
   price: z.number().nonnegative().optional(),
-  depositPaid: z.number().nonnegative().optional(),
 });
 
 export type CreateProAppointmentInput = z.infer<typeof createProAppointmentSchema>;

@@ -12,8 +12,6 @@ import {
   Star,
   AlertCircle,
   RefreshCw,
-  CheckCircle2,
-  X,
   ShieldCheck,
   Store,
   MapPin,
@@ -25,8 +23,6 @@ import {
   Bell,
   Compass,
   Check,
-  CreditCard,
-  Users,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -37,52 +33,19 @@ import {
   CancelBookingResult,
   AccountUser,
 } from "@/modules/account/account.service";
+import { AccountOrders } from "@/components/shop/account-orders";
+import { ChangePasswordButton } from "@/components/auth/change-password-button";
+import { AccountVenues } from "@/components/venues/account-venues";
 import { Modal } from "@/components/pro-dashboard/ui/modal";
 import { EmailVerificationBanner } from "@/components/auth/email-verification-banner";
 
-const CURATED_FAVORITE_VENUES = [
-  {
-    id: "v-belza",
-    name: "L'Atelier de Beauté Belza",
-    slug: "latelier-de-beaute-belza",
-    address: "18 Rue de la Paix, 75002 Paris",
-    category: "Coiffure & Coloration Végétale",
-    rating: 4.95,
-    reviewsCount: 128,
-    image: "/images/salons/salon-1.jpg",
-    tags: ["Coloration Minérale", "Coupe sur cheveux secs", "Thés bio"],
-  },
-  {
-    id: "v-saint-germain",
-    name: "Maison Botanique Saint-Germain",
-    slug: "maison-botanique-saint-germain",
-    address: "42 Boulevard Saint-Germain, 75005 Paris",
-    category: "Rituels Capillaires & Spa",
-    rating: 4.92,
-    reviewsCount: 94,
-    image: "/images/salons/salon-2.jpg",
-    tags: ["Shirodhara", "Diagnostic cuir chevelu", "Cabine privative"],
-  },
-  {
-    id: "v-marais",
-    name: "Institut Minéral du Marais",
-    slug: "institut-mineral-du-marais",
-    address: "15 Rue Vieille du Temple, 75004 Paris",
-    category: "Soins Visage & Onglerie Haute Précision",
-    rating: 4.88,
-    reviewsCount: 76,
-    image: "/images/salons/salon-3.jpg",
-    tags: ["Manucure japonaise", "Soins kobido", "Éco-certifié"],
-  },
-];
-
 const SIGNATURE_CATEGORIES = [
-  { label: "Coiffure & Balayage", href: "/category/hair" },
-  { label: "Soins & Massages", href: "/category/massage" },
-  { label: "Soins du Visage", href: "/category/facial" },
-  { label: "Onglerie d'Art", href: "/category/nails" },
-  { label: "Barbier Traditionnel", href: "/category/barber" },
-  { label: "Assistance Prestalinea", href: "/help" },
+  { label: "Coiffure", href: "/category/hair" },
+  { label: "Massage et spa", href: "/category/massage" },
+  { label: "Soins du visage", href: "/category/facial" },
+  { label: "Onglerie", href: "/category/nails" },
+  { label: "Barbier", href: "/category/barber" },
+  { label: "Aide", href: "/help" },
 ];
 
 export function AccountClient() {
@@ -90,12 +53,12 @@ export function AccountClient() {
   const searchParams = useSearchParams();
   const { data: session } = useSession();
 
-  const [activeTab, setActiveTab] = useState<"upcoming" | "past" | "favorites" | "profile">("upcoming");
+  const [activeTab, setActiveTab] = useState<"upcoming" | "past" | "orders" | "favorites" | "profile">("upcoming");
 
   // Synchronisation automatique de l'onglet actif avec les query params (ex: ?tab=upcoming ou ?tab=past)
   useEffect(() => {
     const tabParam = searchParams.get("tab");
-    if (tabParam === "upcoming" || tabParam === "past" || tabParam === "favorites" || tabParam === "profile") {
+    if (tabParam === "upcoming" || tabParam === "past" || tabParam === "orders" || tabParam === "favorites" || tabParam === "profile") {
       setActiveTab(tabParam);
     }
   }, [searchParams]);
@@ -108,10 +71,6 @@ export function AccountClient() {
   const [bookingToReview, setBookingToReview] = useState<FormattedAccountBooking | null>(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
-
-  // Préférences utilisateur (stockées localement)
-  const [smsReminders, setSmsReminders] = useState(true);
-  const [emailConfirmations, setEmailConfirmations] = useState(true);
 
   // 1. Récupération des réservations
   const {
@@ -188,7 +147,7 @@ export function AccountClient() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["account", "bookings"] });
-      toast.success("Votre avis certifié a été publié. Merci pour votre retour !");
+      toast.success("Votre avis a été publié. Merci pour votre retour !");
       setBookingToReview(null);
       setComment("");
       setRating(5);
@@ -309,16 +268,16 @@ export function AccountClient() {
                 <h1 className="font-display text-2xl sm:text-3xl text-neutral-950 font-normal">
                   {profileData
                     ? `${profileData.firstName} ${profileData.lastName}`
-                    : session?.user?.name || "Mon Espace Membre"}
+                    : session?.user?.name || "Mon compte"}
                 </h1>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-100 text-neutral-800 border border-neutral-200/80">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
                   <span>
                     {role === "ADMIN"
-                      ? "Super-Administrateur"
+                      ? "Administrateur"
                       : role === "PRO"
-                      ? "Partenaire Prestalinea Pro"
-                      : "Membre Privilège"}
+                      ? "Professionnel"
+                      : "Client"}
                   </span>
                 </span>
               </div>
@@ -380,7 +339,7 @@ export function AccountClient() {
         <div className="p-5 rounded-2xl bg-white border border-neutral-200/90 shadow-2xs space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs uppercase font-bold tracking-wider text-neutral-400">
-              Prochain Rituel
+              Prochain rendez-vous
             </span>
             <div className="w-8 h-8 rounded-full bg-primary-50 text-primary-900 flex items-center justify-center">
               <Calendar className="w-4 h-4 text-primary-700" />
@@ -399,7 +358,7 @@ export function AccountClient() {
             </div>
           ) : (
             <div>
-              <p className="text-sm font-semibold text-neutral-900">Aucun rituel prévu</p>
+              <p className="text-sm font-semibold text-neutral-900">Aucun rendez-vous prévu</p>
               <Link
                 href="/search"
                 className="text-xs text-primary-700 hover:text-primary-800 font-semibold underline"
@@ -414,7 +373,7 @@ export function AccountClient() {
         <div className="p-5 rounded-2xl bg-white border border-neutral-200/90 shadow-2xs space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs uppercase font-bold tracking-wider text-neutral-400">
-              Rituels Réalisés
+              Rendez-vous passés
             </span>
             <div className="w-8 h-8 rounded-full bg-neutral-100 text-neutral-800 flex items-center justify-center">
               <Award className="w-4 h-4 text-neutral-700" />
@@ -425,7 +384,7 @@ export function AccountClient() {
           ) : (
             <div>
               <p className="text-2xl font-bold text-neutral-950">{counts.past}</p>
-              <p className="text-xs text-neutral-500">Expériences beauté & bien-être</p>
+              <p className="text-xs text-neutral-500">Terminés ou annulés</p>
             </div>
           )}
         </div>
@@ -454,15 +413,15 @@ export function AccountClient() {
         <div className="p-5 rounded-2xl bg-white border border-neutral-200/90 shadow-2xs space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs uppercase font-bold tracking-wider text-neutral-400">
-              Protection & Statut
+              Paiement
             </span>
             <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-800 flex items-center justify-center">
               <ShieldCheck className="w-4 h-4 text-emerald-700" />
             </div>
           </div>
           <div>
-            <p className="text-sm font-bold text-emerald-800">Compte Certifié</p>
-            <p className="text-xs text-neutral-500">Paiements & acomptes sécurisés</p>
+            <p className="text-sm font-bold text-emerald-800">Au salon</p>
+            <p className="text-xs text-neutral-500">Rien n&apos;est prélevé en ligne</p>
           </div>
         </div>
       </div>
@@ -472,7 +431,7 @@ export function AccountClient() {
         <div className="flex items-center gap-2">
           <Compass className="w-4 h-4 text-primary-700 shrink-0" />
           <span className="text-xs uppercase font-bold tracking-wider text-neutral-700">
-            Univers & Découvertes :
+            Réserver :
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -517,6 +476,18 @@ export function AccountClient() {
 
           <button
             type="button"
+            onClick={() => setActiveTab("orders")}
+            className={`pb-3 font-semibold transition-colors cursor-pointer relative shrink-0 ${
+              activeTab === "orders"
+                ? "text-neutral-950 border-b-2 border-primary-600"
+                : "text-neutral-500 hover:text-neutral-800"
+            }`}
+          >
+            Commandes
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab("favorites")}
             className={`pb-3 font-semibold transition-colors cursor-pointer relative shrink-0 ${
               activeTab === "favorites"
@@ -524,7 +495,7 @@ export function AccountClient() {
                 : "text-neutral-500 hover:text-neutral-800"
             }`}
           >
-            Maisons Recommandées
+            Salons
           </button>
 
           <button
@@ -536,7 +507,7 @@ export function AccountClient() {
                 : "text-neutral-500 hover:text-neutral-800"
             }`}
           >
-            Mes informations & Sécurité
+            Mes informations
           </button>
         </div>
       </div>
@@ -562,6 +533,8 @@ export function AccountClient() {
       {/* =======================================================================
           ONGLET 1 : RENDEZ-VOUS À VENIR
           ======================================================================= */}
+      {activeTab === "orders" && <AccountOrders />}
+
       {activeTab === "upcoming" && (
         <div className="space-y-4 container mx-auto">
           {isLoadingBookings ? (
@@ -586,19 +559,19 @@ export function AccountClient() {
                   Aucun rendez-vous à venir
                 </h3>
                 <p className="text-sm text-neutral-600 max-w-md mx-auto">
-                  Explorez nos maisons de beauté partenaires et sanctuarisez votre prochain rituel de soin.
+                  Choisissez un salon et un créneau, la réservation prend une minute.
                 </p>
               </div>
 
               <div className="pt-2 flex flex-wrap justify-center gap-2">
                 <Link href="/search?category=hair" className="btn btn-outline btn-xs">
-                  Coiffure Haute Précision
+                  Coiffure
                 </Link>
                 <Link href="/search?category=massage" className="btn btn-outline btn-xs">
-                  Massages & Spas
+                  Massage et spa
                 </Link>
                 <Link href="/search" className="btn btn-primary btn-sm ml-1">
-                  Explorer tous les salons
+                  Voir tous les salons
                 </Link>
               </div>
             </div>
@@ -610,13 +583,15 @@ export function AccountClient() {
               >
                 <div className="flex items-start gap-4">
                   <div className="relative w-18 h-18 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-neutral-100 shrink-0 border border-neutral-200/80">
-                    <Image
-                      src={app.venueImage}
-                      alt={app.venueName}
-                      fill
-                      sizes="80px"
-                      className="object-cover"
-                    />
+                    {app.venueImage && (
+                      <Image
+                        src={app.venueImage}
+                        alt={app.venueName}
+                        fill
+                        sizes="80px"
+                        className="object-cover"
+                      />
+                    )}
                   </div>
 
                   <div className="space-y-1">
@@ -625,7 +600,7 @@ export function AccountClient() {
                         {app.reference} &bull; Confirmé
                       </span>
                       <span className="text-xs text-neutral-400">
-                        Paiement sécurisé
+                        Paiement au salon
                       </span>
                     </div>
 
@@ -651,7 +626,7 @@ export function AccountClient() {
                   </div>
                 </div>
 
-                <div className="flex md:flex-col items-center md:items-end justify-between md:justify-center gap-3 w-full md:w-auto pt-4 md:pt-0 border-t md:border-t-0 border-neutral-100 shrink-0">
+                <div className="flex flex-wrap md:flex-col md:flex-nowrap items-center md:items-end justify-between md:justify-center gap-3 w-full md:w-auto pt-4 md:pt-0 border-t md:border-t-0 border-neutral-100 shrink-0">
                   <div className="text-left md:text-right">
                     <span className="font-display text-xl text-neutral-950 font-bold block">
                       {app.price.toFixed(2)} €
@@ -667,7 +642,7 @@ export function AccountClient() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => handleAddToCalendar(app)}
@@ -701,7 +676,7 @@ export function AccountClient() {
       )}
 
       {/* =======================================================================
-          ONGLET 2 : HISTORIQUE & AVIS CERTIFIÉS
+          ONGLET 2 : HISTORIQUE & AVIS
           ======================================================================= */}
       {activeTab === "past" && (
         <div className="space-y-4 container mx-auto">
@@ -723,7 +698,7 @@ export function AccountClient() {
                 Aucun historique de réservation pour l&apos;instant.
               </p>
               <p className="text-sm text-neutral-500">
-                Vos rendez-vous honorés et vos avis certifiés apparaîtront ici.
+                Vos rendez-vous passés et vos avis apparaîtront ici.
               </p>
             </div>
           ) : (
@@ -735,13 +710,15 @@ export function AccountClient() {
                 <div className="flex flex-col md:flex-row gap-5 items-start md:items-center justify-between">
                   <div className="flex items-start gap-4">
                     <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-neutral-100 shrink-0 border border-neutral-200/80">
-                      <Image
-                        src={app.venueImage}
-                        alt={app.venueName}
-                        fill
-                        sizes="64px"
-                        className="object-cover"
-                      />
+                      {app.venueImage && (
+                        <Image
+                          src={app.venueImage}
+                          alt={app.venueName}
+                          fill
+                          sizes="64px"
+                          className="object-cover"
+                        />
+                      )}
                     </div>
 
                     <div className="space-y-1">
@@ -753,7 +730,7 @@ export function AccountClient() {
                               : "bg-neutral-100 text-neutral-700 border-neutral-200"
                           }`}
                         >
-                          {app.status === "cancelled" ? "Annulé" : "Rituel Honoré"}
+                          {app.status === "cancelled" ? "Annulé" : "Terminé"}
                         </span>
                         <span className="text-xs text-neutral-400 font-mono">
                           {app.reference}
@@ -820,7 +797,7 @@ export function AccountClient() {
                         </span>
                       </div>
                       <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-                        Avis vérifié Prestalinea
+                        Avis vérifié
                       </span>
                     </div>
 
@@ -845,83 +822,11 @@ export function AccountClient() {
       )}
 
       {/* =======================================================================
-          ONGLET 3 : MAISONS RECOMMANDÉES & FAVORIS
+          ONGLET 3 : SALONS
           ======================================================================= */}
       {activeTab === "favorites" && (
         <div className="space-y-4 container mx-auto">
-          <div className="p-4 rounded-xl bg-primary-50/50 border border-primary-100 text-xs sm:text-sm text-primary-900 flex items-center justify-between">
-            <span>
-              Maisons d&apos;artisanat d&apos;art sélectionnées pour l&apos;excellence de leurs rituels et leur charte d&apos;accueil Prestalinea.
-            </span>
-            <Link href="/search" className="font-semibold underline ml-3 shrink-0">
-              Voir tout l&apos;annuaire
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {CURATED_FAVORITE_VENUES.map((venue) => (
-              <div
-                key={venue.id}
-                className="rounded-2xl bg-white border border-neutral-200/90 shadow-2xs overflow-hidden flex flex-col justify-between"
-              >
-                <div>
-                  <div className="relative h-44 w-full bg-neutral-200">
-                    <Image
-                      src={venue.image}
-                      alt={venue.name}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 33vw"
-                      className="object-cover"
-                    />
-                    <div className="absolute top-3 right-3 px-2 py-1 rounded-full bg-white/95 text-neutral-900 text-xs font-bold flex items-center gap-1 shadow-2xs">
-                      <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
-                      <span>{venue.rating}</span>
-                      <span className="text-neutral-400 font-normal">({venue.reviewsCount})</span>
-                    </div>
-                  </div>
-
-                  <div className="p-4 space-y-2">
-                    <span className="text-xs uppercase font-bold tracking-wider text-primary-700">
-                      {venue.category}
-                    </span>
-                    <h3 className="font-display text-base font-semibold text-neutral-950">
-                      {venue.name}
-                    </h3>
-                    <p className="text-xs text-neutral-500 flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-neutral-400 shrink-0" />
-                      <span>{venue.address}</span>
-                    </p>
-
-                    <div className="flex flex-wrap gap-1 pt-1">
-                      {venue.tags.map((t) => (
-                        <span
-                          key={t}
-                          className="text-sm px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700"
-                        >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-4 pt-0 border-t border-neutral-100 flex items-center justify-between gap-2">
-                  <Link
-                    href={`/venue/${venue.slug}`}
-                    className="btn btn-outline btn-xs flex-1 text-center"
-                  >
-                    Découvrir
-                  </Link>
-                  <Link
-                    href={`/book/${venue.slug}`}
-                    className="btn btn-primary btn-xs flex-1 text-center"
-                  >
-                    Réserver
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
+          <AccountVenues />
         </div>
       )}
 
@@ -972,7 +877,7 @@ export function AccountClient() {
                 </div>
 
                 <div>
-                  <label className="label mb-1 block">Adresse e-mail sécurisée</label>
+                  <label className="label mb-1 block">Adresse e-mail</label>
                   <input
                     type="email"
                     value={profileData?.email || ""}
@@ -980,7 +885,7 @@ export function AccountClient() {
                     className="input w-full bg-neutral-100 text-neutral-500 cursor-not-allowed"
                   />
                   <span className="text-xs text-neutral-400 mt-1 block">
-                    Votre adresse e-mail constitue votre identifiant unique de compte Prestalinea.
+                    Elle vous sert à vous connecter.
                   </span>
                 </div>
 
@@ -994,14 +899,11 @@ export function AccountClient() {
                     placeholder="06 12 34 56 78"
                   />
                   <span className="text-xs text-neutral-400 mt-1 block">
-                    Requis pour la réception des SMS de rappel 24h avant chaque rituel.
+                    Le salon s&apos;en sert pour vous joindre en cas d&apos;imprévu.
                   </span>
                 </div>
 
-                <div className="pt-4 border-t border-neutral-100 flex items-center justify-between">
-                  <span className="text-xs text-neutral-500">
-                    Modifications sauvegardées instantanément.
-                  </span>
+                <div className="pt-4 border-t border-neutral-100 flex justify-end">
                   <button
                     type="submit"
                     disabled={profileMutation.isPending}
@@ -1020,61 +922,21 @@ export function AccountClient() {
             <div className="p-6 rounded-2xl bg-white border border-neutral-200/90 shadow-2xs space-y-4 text-sm">
               <h3 className="font-semibold text-neutral-950 flex items-center gap-2">
                 <Bell className="w-4 h-4 text-primary-700" />
-                <span>Rappels & Alertes</span>
+                <span>E-mails</span>
               </h3>
 
-              <div className="space-y-3">
-                <label className="flex items-center justify-between cursor-pointer">
-                  <span className="text-xs text-neutral-700">Rappels par SMS (24h avant)</span>
-                  <input
-                    type="checkbox"
-                    checked={smsReminders}
-                    onChange={(e) => {
-                      setSmsReminders(e.target.checked);
-                      toast.success(
-                        e.target.checked
-                          ? "Rappels SMS activés."
-                          : "Rappels SMS désactivés."
-                      );
-                    }}
-                    className="rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between cursor-pointer">
-                  <span className="text-xs text-neutral-700">Confirmations par e-mail</span>
-                  <input
-                    type="checkbox"
-                    checked={emailConfirmations}
-                    onChange={(e) => {
-                      setEmailConfirmations(e.target.checked);
-                      toast.success(
-                        e.target.checked
-                          ? "Confirmations e-mail activées."
-                          : "Confirmations e-mail désactivées."
-                      );
-                    }}
-                    className="rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
-                  />
-                </label>
-              </div>
+              <p className="text-neutral-600 leading-relaxed">
+                Vous recevez une confirmation après chaque réservation et un rappel avant le rendez-vous, par e-mail.
+              </p>
             </div>
 
             {/* Boîte Sécurité */}
             <div className="p-6 rounded-2xl bg-white border border-neutral-200/90 shadow-2xs space-y-3 text-sm">
               <h3 className="font-semibold text-neutral-950 flex items-center gap-2">
                 <Lock className="w-4 h-4 text-neutral-700" />
-                <span>Sécurité du Compte</span>
+                <span>Mot de passe</span>
               </h3>
-              <p className="text-xs text-neutral-600 leading-relaxed">
-                Votre session utilise un jeton chiffré JWT conforme aux normes bancaires de sécurité.
-              </p>
-              <div className="pt-1">
-                <span className="inline-flex items-center gap-1.5 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full font-semibold">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Mot de passe protégé</span>
-                </span>
-              </div>
+              <ChangePasswordButton email={profileData?.email} />
             </div>
 
             {/* Raccourcis Pro si rôle PRO */}
@@ -1127,7 +989,7 @@ export function AccountClient() {
           description={`Réservation ${bookingToCancel.reference} chez ${bookingToCancel.venueName}`}
           maxWidth="md"
           footer={
-            <div className="flex justify-end gap-2 w-full">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 w-full">
               <button
                 type="button"
                 onClick={() => setBookingToCancel(null)}
@@ -1156,14 +1018,18 @@ export function AccountClient() {
               }`}
             >
               <h4 className="font-bold mb-1">
-                {bookingToCancel.isEligibleForRefund
-                  ? "Remboursement garanti de votre acompte"
-                  : "Délai de prévenance dépassé"}
+                {bookingToCancel.isEligibleForRefund ? "Annulation sans frais" : "Délai de prévenance dépassé"}
               </h4>
-              <p className="text-xs leading-relaxed">
+              <p className="text-sm leading-relaxed">
                 {bookingToCancel.isEligibleForRefund
-                  ? `Vous annulez plus de ${bookingToCancel.cancellationDelayHours}h avant votre créneau. Votre acompte de ${bookingToCancel.depositAmount.toFixed(2)} € vous sera intégralement recrédité sur votre carte bancaire.`
-                  : `La politique de cet établissement prévoit un délai minimum de prévenance de ${bookingToCancel.cancellationDelayHours}h. L'acompte de ${bookingToCancel.depositAmount.toFixed(2)} € sera conservé pour compenser l'immobilisation du créneau de l'artisan.`}
+                  ? bookingToCancel.depositAmount > 0
+                    ? `Votre acompte de ${bookingToCancel.depositAmount.toFixed(2)} € vous sera remboursé sur votre carte bancaire.`
+                    : "Rien n'a été prélevé : vous n'avez rien à régler."
+                  : `Ce salon demande d'être prévenu au moins ${bookingToCancel.cancellationDelayHours}h avant. ${
+                      bookingToCancel.depositAmount > 0
+                        ? `L'acompte de ${bookingToCancel.depositAmount.toFixed(2)} € sera conservé.`
+                        : "Rien n'a été prélevé, mais pensez à l'appeler."
+                    }`}
               </p>
             </div>
 
@@ -1189,7 +1055,7 @@ export function AccountClient() {
           isOpen={Boolean(bookingToReview)}
           onClose={() => setBookingToReview(null)}
           title="Partager votre expérience"
-          description={`Votre avis sur votre rituel chez ${bookingToReview.venueName}`}
+          description={`Votre avis sur ${bookingToReview.venueName}`}
           maxWidth="md"
           footer={
             <div className="flex justify-end gap-2 w-full">
@@ -1206,7 +1072,7 @@ export function AccountClient() {
                 disabled={reviewMutation.isPending || !comment.trim()}
                 className="btn btn-primary btn-sm"
               >
-                {reviewMutation.isPending ? "Publication..." : "Publier mon avis certifié"}
+                {reviewMutation.isPending ? "Publication..." : "Publier mon avis"}
               </button>
             </div>
           }
@@ -1252,7 +1118,7 @@ export function AccountClient() {
                 className="input w-full"
               />
               <span className="text-xs text-neutral-400 mt-1 block">
-                Votre avis sera certifié &laquo; Avis vérifié Prestalinea &raquo; car il est rattaché à un créneau honoré.
+                Il sera affiché comme &laquo; Avis vérifié &raquo;, car il suit un vrai rendez-vous.
               </span>
             </div>
           </form>

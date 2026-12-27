@@ -161,7 +161,7 @@ export function AppointmentModal({
       startTime,
       endTime: calculatedEndTime,
       price: activeService.priceEuros,
-      depositPaid: activeService.depositRequired ? activeService.depositAmountEuros : 0,
+      depositPaid: 0,
       status: "confirmed",
       notes: customNotes,
     });
@@ -312,7 +312,7 @@ export function AppointmentModal({
             </div>
           </div>
 
-          {/* Synthèse Financière & Acompte Stripe */}
+          {/* Synthèse financière */}
           <div className="p-4 rounded-xl border border-neutral-200 bg-white space-y-2.5">
             <div className="flex items-center justify-between text-sm">
               <span className="text-neutral-600">Montant total de la prestation</span>
@@ -321,15 +321,17 @@ export function AppointmentModal({
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-sm text-primary-700">
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Acompte sécurisé Stripe Connect déjà perçu</span>
-              </span>
-              <span className="font-bold tabular-nums">
-                - {appointment.depositPaid} €
-              </span>
-            </div>
+            {appointment.depositPaid > 0 && (
+              <div className="flex items-center justify-between text-sm text-primary-700">
+                <span className="flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Acompte payé en ligne</span>
+                </span>
+                <span className="font-bold tabular-nums">
+                  - {appointment.depositPaid} €
+                </span>
+              </div>
+            )}
 
             <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-sm font-bold text-neutral-950">
               <span>Solde restant à percevoir au salon</span>

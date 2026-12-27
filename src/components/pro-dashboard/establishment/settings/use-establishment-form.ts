@@ -8,6 +8,9 @@ export function toPayload(form: FormattedEstablishment): UpdateEstablishmentInpu
   return {
     name: form.name,
     category: form.category,
+    activityId: form.activityId,
+    serviceVatRateBps: form.serviceVatRateBps as UpdateEstablishmentInput["serviceVatRateBps"],
+    images: form.images,
     description: form.description,
     siret: form.siret,
     vatNumber: form.vatNumber,
@@ -69,8 +72,12 @@ export function useEstablishmentForm(saved: FormattedEstablishment) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [isDirty]);
 
+  /** À partir de la dernière valeur : plusieurs envois de photos peuvent se terminer en même temps. */
+  const update = <K extends keyof FormattedEstablishment>(key: K, next: (value: FormattedEstablishment[K]) => FormattedEstablishment[K]) =>
+    setForm((prev) => ({ ...prev, [key]: next(prev[key]) }));
+
   const set = <K extends keyof FormattedEstablishment>(key: K, value: FormattedEstablishment[K]) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    update(key, () => value);
     setTouched((prev) => (prev.has(key as string) ? prev : new Set(prev).add(key as string)));
   };
 
@@ -83,5 +90,5 @@ export function useEstablishmentForm(saved: FormattedEstablishment) {
     setTouched(new Set());
   };
 
-  return { form, set, isDirty, errors, errorCount: Object.keys(errors).length, fieldError, touchAll, reset };
+  return { form, set, update, isDirty, errors, errorCount: Object.keys(errors).length, fieldError, touchAll, reset };
 }

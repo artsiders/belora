@@ -156,7 +156,7 @@ export function DailyClosingModal({
 
           <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200">
             <span className="text-neutral-500 text-sm block mb-1">
-              TVA Collectée (20%)
+              TVA collectée
             </span>
             <span className="font-bold text-lg text-neutral-950 tabular-nums">
               {totalVat.toFixed(2)} €
@@ -165,7 +165,7 @@ export function DailyClosingModal({
 
           <div className="p-3.5 rounded-xl bg-primary-50/50 border border-primary-200">
             <span className="text-primary-800 text-sm block mb-1 font-semibold">
-              Acomptes Stripe perçus
+              Acomptes payés en ligne
             </span>
             <span className="font-bold text-lg text-primary-900 tabular-nums">
               {totalStripeDeposits.toFixed(2)} €
@@ -192,7 +192,7 @@ export function DailyClosingModal({
               </strong>
             </div>
             <div className="flex justify-between py-2 px-3">
-              <span className="text-neutral-700">Acomptes en ligne (Stripe)</span>
+              <span className="text-neutral-700">Acomptes payés en ligne</span>
               <strong className="text-primary-800 tabular-nums font-semibold">
                 {totalStripeDeposits.toFixed(2)} €
               </strong>

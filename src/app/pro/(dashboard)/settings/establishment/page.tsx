@@ -1,11 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Building2, CalendarClock, CalendarOff, Clock, CreditCard, ExternalLink, MapPin, RefreshCw } from "lucide-react";
+import { AlertCircle, Building2, CalendarClock, CalendarOff, Clock, CreditCard, ExternalLink, Images, MapPin, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, type ApiErrorResponse } from "@/lib/api-client";
-import { FormInput, FormTextarea } from "@/components/pro-dashboard/ui/form-controls";
+import { FormInput, FormSelect, FormTextarea } from "@/components/pro-dashboard/ui/form-controls";
+import { ActivitySelect } from "@/components/activities/activity-select";
+import { VAT_OPTIONS } from "@/modules/activities/vat";
+import { ImageUploader } from "@/components/ui/image-uploader";
+import { MAX_VENUE_IMAGES } from "@/modules/media/limits";
 import { InlineSkeleton } from "@/components/ui/inline-skeleton";
 import { formatSiret } from "@/lib/validations/fr-business";
 import type { FormattedEstablishment } from "@/modules/pro/settings.service";
@@ -23,6 +28,7 @@ const QUERY_KEY = ["pro", "settings", "establishment"] as const;
 
 const SECTIONS = [
   { id: "identity", label: "Identité et contact" },
+  { id: "photos", label: "Photos" },
   { id: "location", label: "Adresse" },
   { id: "hours", label: "Horaires d'ouverture" },
   { id: "closures", label: "Fermetures exceptionnelles" },
@@ -34,7 +40,9 @@ const DESCRIPTION_MAX = 3000;
 
 function EstablishmentForm({ saved }: { saved: FormattedEstablishment }) {
   const queryClient = useQueryClient();
-  const { form, set, isDirty, errors, errorCount, fieldError, touchAll, reset } = useEstablishmentForm(saved);
+  const { form, set, update, isDirty, errors, errorCount, fieldError, touchAll, reset } = useEstablishmentForm(saved);
+
+  const [isUploading, setIsUploading] = useState(false);
 
   const save = useMutation({
     mutationFn: async (payload: UpdateEstablishmentInput) =>
@@ -69,6 +77,14 @@ function EstablishmentForm({ saved }: { saved: FormattedEstablishment }) {
       <SettingsCard id="identity" icon={Building2} title="Identité et contact" description="Informations légales et coordonnées affichées sur votre fiche.">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormInput label="Nom commercial" required value={form.name} error={fieldError("name")} onChange={(e) => set("name", e.target.value)} />
+          <ActivitySelect value={form.activityId} current={saved.activity} onChange={(id) => set("activityId", id)} />
+          <FormSelect
+            label="TVA des prestations"
+            helper="Appliquée en caisse. Choisissez « Sans TVA » si vous êtes en franchise en base."
+            options={[{ value: "", label: "Taux de mon métier" }, ...VAT_OPTIONS]}
+            value={form.serviceVatRateBps === null ? "" : String(form.serviceVatRateBps)}
+            onChange={(e) => set("serviceVatRateBps", e.target.value === "" ? null : Number(e.target.value))}
+          />
           <FormInput
             label="Accroche"
             placeholder="Ex : Coiffure végétale et soins du cuir chevelu"
@@ -116,6 +132,10 @@ function EstablishmentForm({ saved }: { saved: FormattedEstablishment }) {
         />
       </SettingsCard>
 
+      <SettingsCard id="photos" icon={Images} title="Photos" description="La première illustre votre salon sur l'accueil et dans la recherche.">
+        <ImageUploader value={form.images} onChange={(next) => update("images", next)} max={MAX_VENUE_IMAGES} onUploadingChange={setIsUploading} />
+      </SettingsCard>
+
       <SettingsCard id="location" icon={MapPin} title="Adresse" description="Utilisée pour la recherche par ville et l'itinéraire de vos clients.">
         <FormInput label="Adresse" required value={form.address} error={fieldError("address")} onChange={(e) => set("address", e.target.value)} />
         <div className="grid grid-cols-1 md:grid-cols-[1fr_2fr] gap-4">
@@ -151,10 +171,10 @@ function EstablishmentForm({ saved }: { saved: FormattedEstablishment }) {
       </SettingsCard>
 
       <SettingsCard id="payment" icon={CreditCard} title="Paiement en ligne" description="Ce que le client règle au moment de la réservation.">
-        <PaymentPolicySection value={form} onChange={set} />
+        <PaymentPolicySection value={form} isOpen={form.onlinePaymentOpen} onChange={set} />
       </SettingsCard>
 
-      <SaveBar isDirty={isDirty} isSaving={save.isPending} errorCount={errorCount} onReset={reset} onSave={submit} />
+      <SaveBar isDirty={isDirty} isSaving={save.isPending || isUploading} errorCount={errorCount} onReset={reset} onSave={submit} />
     </form>
   );
 }

@@ -1,12 +1,13 @@
-import React from "react";
+import React, { Suspense } from "react";
 import { DashboardHeader } from "@/components/pro-dashboard/header/dashboard-header";
 import { EstablishmentProvider } from "@/contexts/pro-establishment-context";
+import { CompleteProfileBanner } from "@/components/pro-dashboard/onboarding/complete-profile-banner";
 import { SubscriptionBanner } from "@/components/pro-dashboard/subscription/subscription-banner";
 import { EmailVerificationBanner } from "@/components/auth/email-verification-banner";
 
 export const metadata = {
   title: "Prestalinea Pro - Espace de Gestion",
-  description: "Logiciel d'agenda, caisse et relation client pour salons et spas d'exception.",
+  description: "Logiciel d'agenda, caisse et relation client pour salons et instituts.",
 };
 
 export default function ProDashboardLayout({
@@ -19,6 +20,9 @@ export default function ProDashboardLayout({
       <div className="h-dvh flex flex-col overflow-hidden bg-neutral-100/60 text-neutral-900 antialiased">
         {/* Header Permanent Pro */}
         <DashboardHeader />
+        <Suspense fallback={null}>
+          <CompleteProfileBanner />
+        </Suspense>
         <SubscriptionBanner />
         <EmailVerificationBanner className="mx-4 mt-3 sm:mx-6 shrink-0" />
 

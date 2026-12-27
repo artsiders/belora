@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { BookingStatus } from "@prisma/client";
 import { formatInZone, sendBookingReminderEmail } from "@/lib/email";
 import { sendBookingReminderSms } from "@/lib/sms";
+import { processOrderDeadlines } from "@/modules/shop/orders.service";
+import { pruneUnusedImages } from "@/modules/media/media.service";
 
 /** Fenêtre d'envoi : rendez-vous qui commencent entre 3 h et 24 h à partir de maintenant. */
 const WINDOW_MIN_HOURS = 3;
@@ -66,7 +68,11 @@ export async function POST(request: Request) {
       results.push({ reference: booking.reference, emailSent: email.success, smsSent: sms.success });
     }
 
-    return NextResponse.json({ success: true, processedCount: results.length, reminders: results });
+    // Boutique : rappels de retrait, commandes expirées, images inutilisées
+    const shop = await processOrderDeadlines();
+    const prunedImages = await pruneUnusedImages();
+
+    return NextResponse.json({ success: true, shop: { ...shop, prunedImages }, processedCount: results.length, reminders: results });
   } catch (err) {
     console.error("Cron reminders error:", err);
     return NextResponse.json({ error: "Erreur lors du traitement des rappels." }, { status: 500 });

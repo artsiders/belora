@@ -8,6 +8,8 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 import { apiClient, type ApiErrorResponse } from "@/lib/api-client";
 import type { ProProduct } from "@/modules/pro/products.service";
 import { CheckoutTerminal } from "@/components/pro-dashboard/checkout/checkout-terminal";
+import { useVenueOrders } from "@/components/pro-dashboard/shop/shop-queries";
+import { useEstablishment } from "@/contexts/pro-establishment-context";
 import { DailyClosingModal } from "@/components/pro-dashboard/checkout/daily-closing-modal";
 import {
   ProService,
@@ -20,6 +22,8 @@ import {
 function CheckoutContent() {
   const searchParams = useSearchParams();
   const appointmentId = searchParams.get("appointmentId");
+  const orderId = searchParams.get("orderId");
+  const { currentEstablishment } = useEstablishment();
   const queryClient = useQueryClient();
 
   const [isClosingModalOpen, setIsClosingModalOpen] = useState(false);
@@ -137,6 +141,9 @@ function CheckoutContent() {
     staleTime: 15_000,
   });
 
+  // 6. Commandes en ligne à remettre : utiles à la caisse, jamais bloquantes si elles ne chargent pas
+  const { data: openOrders, isLoading: isOrdersLoading } = useVenueOrders("open");
+
   // Mutation création ticket de vente
   const createTicketMutation = useMutation({
     mutationFn: async (payload: Parameters<NonNullable<React.ComponentProps<typeof CheckoutTerminal>["onValidateCheckoutAction"]>>[0]) => {
@@ -151,6 +158,7 @@ function CheckoutContent() {
       queryClient.invalidateQueries({ queryKey: ["pro", "appointments"] });
       queryClient.invalidateQueries({ queryKey: ["pro", "clients"] });
       queryClient.invalidateQueries({ queryKey: ["pro", "products"] });
+      queryClient.invalidateQueries({ queryKey: ["pro", "orders"] });
       toast.success(`Ticket #${newTicket.id} enregistré avec succès`);
     },
     onError: (err: ApiErrorResponse) => {
@@ -214,7 +222,7 @@ function CheckoutContent() {
   }
 
   // Tant que les données ne sont pas là, on n'affiche pas de faux « 0 prestation »
-  if (isServicesLoading || isStaffLoading || isClientsLoading || isAppointmentsLoading || isProductsLoading || isSummaryLoading) {
+  if (isServicesLoading || isStaffLoading || isClientsLoading || isAppointmentsLoading || isProductsLoading || isSummaryLoading || isOrdersLoading) {
     return <CheckoutSkeleton />;
   }
 
@@ -228,6 +236,9 @@ function CheckoutContent() {
         clients={clients}
         appointments={displayAppointments}
         initialAppointmentId={appointmentId}
+        orders={openOrders?.orders}
+        initialOrderId={orderId}
+        serviceVatBps={currentEstablishment?.serviceVatRateBps}
         onTicketCompleted={(newTicket) => {
           queryClient.invalidateQueries({ queryKey: ["pro", "checkout"] });
         }}

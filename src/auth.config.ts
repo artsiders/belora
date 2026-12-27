@@ -41,8 +41,7 @@ export const authConfig: NextAuthConfig = {
 
       // 3. Routes protégées Pro : /pro/* sauf la landing page /pro et inscription /pro/join
       const isProDashboard =
-        pathname.startsWith("/pro") &&
-        pathname !== "/pro" &&
+        pathname.startsWith("/pro/") && // la barre finale évite de bloquer /products
         pathname !== "/pro/join";
 
       if (isProDashboard) {
@@ -59,7 +58,7 @@ export const authConfig: NextAuthConfig = {
 
       return true;
     },
-    async jwt({ token, user, trigger, session }) {
+    async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
         token.role = user.role;
@@ -69,11 +68,6 @@ export const authConfig: NextAuthConfig = {
         token.venueId = user.venueId;
         token.venueSlug = user.venueSlug;
         token.staffId = user.staffId;
-      }
-
-      // Supporte la mise à jour dynamique de session via trigger === "update"
-      if (trigger === "update" && session?.user) {
-        token = { ...token, ...session.user };
       }
 
       return token;

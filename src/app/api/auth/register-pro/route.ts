@@ -6,20 +6,23 @@ import { Role, VenueStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { passwordSchema } from "@/lib/validations/auth.schema";
 import { sendEmailVerification } from "@/modules/auth/auth.service";
+import { ActivityError, resolveSelectedActivity } from "@/modules/activities/activity.service";
 import { resolveSignupPlan } from "@/modules/billing/plan.service";
 import { startTrial } from "@/modules/billing/subscription.service";
 
 const registerProSchema = z.object({
   email: z.string().email("Veuillez saisir une adresse e-mail professionnelle valide"),
   password: passwordSchema,
-  firstName: z.string().min(2, "Le prénom doit comporter au moins 2 caractères"),
-  lastName: z.string().min(2, "Le nom doit comporter au moins 2 caractères"),
-  phone: z.string().min(8, "Numéro de téléphone requis"),
-  venueName: z.string().min(2, "Le nom de l'établissement doit comporter au moins 2 caractères"),
-  venueAddress: z.string().min(5, "L'adresse de l'établissement est requise"),
-  venueCity: z.string().min(2, "La ville est requise"),
-  venuePostalCode: z.string().min(4, "Le code postal est requis"),
+  venueName: z.string().trim().min(2, "Le nom de l'établissement doit comporter au moins 2 caractères").max(80, "Nom de l'établissement : 80 caractères maximum"),
+  // Demandés plus tard, dans l'espace pro. Sans eux, le salon reste en brouillon.
+  firstName: z.string().min(2, "Le prénom doit comporter au moins 2 caractères").optional(),
+  lastName: z.string().min(2, "Le nom doit comporter au moins 2 caractères").optional(),
+  phone: z.string().min(8, "Numéro de téléphone requis").optional(),
+  venueAddress: z.string().min(5, "L'adresse de l'établissement est requise").optional(),
+  venueCity: z.string().min(2, "La ville est requise").optional(),
+  venuePostalCode: z.string().min(4, "Le code postal est requis").optional(),
   tagline: z.string().optional(),
+  activityId: z.string().max(40).optional(),
   planSlug: z.string().max(40).optional(),
   billingInterval: z.enum(["MONTHLY", "ANNUAL"]).optional(),
 });
@@ -47,20 +50,24 @@ export async function POST(req: Request) {
     const {
       email,
       password,
-      firstName,
-      lastName,
-      phone,
+      firstName = "",
+      lastName = "",
+      phone = "",
       venueName,
-      venueAddress,
-      venueCity,
-      venuePostalCode,
+      venueAddress = "",
+      venueCity = "",
+      venuePostalCode = "",
       tagline,
+      activityId,
       planSlug,
       billingInterval,
     } = result.data;
 
+    const isComplete = Boolean(firstName && lastName && phone && venueAddress && venueCity && venuePostalCode);
+
     // Forfait choisi sur la page tarifs (ou forfait par défaut défini par l'équipe Prestalinea)
     const plan = await resolveSignupPlan(planSlug);
+    const activity = await resolveSelectedActivity(activityId);
 
     const normalizedEmail = email.toLowerCase().trim();
 
@@ -96,7 +103,7 @@ export async function POST(req: Request) {
           passwordHash,
           firstName: firstName.trim(),
           lastName: lastName.trim(),
-          phone: phone.trim(),
+          phone: phone.trim() || null,
           role: Role.PRO,
         },
       });
@@ -106,17 +113,18 @@ export async function POST(req: Request) {
           slug: uniqueSlug,
           name: venueName.trim(),
           tagline: tagline?.trim() || null,
-          address: venueAddress.trim(),
+          address: isComplete ? venueAddress.trim() : "", // vide : fiche à compléter (voir onboarding.service)
           city: venueCity.trim(),
           postalCode: venuePostalCode.trim(),
           countryCode: "FR",
-          latitude: 48.8566, // Coordonnées par défaut Paris, enrichies ultérieurement par géocodage
-          longitude: 2.3622,
-          phone: phone.trim(),
+          latitude: 0, // 0, 0 : adresse jamais localisée
+          longitude: 0,
+          phone: phone.trim() || null,
           email: normalizedEmail,
           currency: "EUR",
           timezone: "Europe/Paris",
-          status: VenueStatus.PUBLISHED,
+          status: !isComplete ? VenueStatus.DRAFT : activity?.requiresApproval ? VenueStatus.PENDING_VALIDATION : VenueStatus.PUBLISHED,
+          activityId: activity?.id,
           ownerId: user.id,
         },
       });
@@ -146,7 +154,7 @@ export async function POST(req: Request) {
         data: {
           venueId: venue.id,
           userId: user.id,
-          name: `${firstName} ${lastName}`.trim(),
+          name: `${firstName} ${lastName}`.trim() || venueName,
           role: "Gérant(e) & Artisan",
           color: "#82385a", // Figue
           isActive: true,
@@ -195,6 +203,7 @@ export async function POST(req: Request) {
       { status: 201 }
     );
   } catch (err) {
+    if (err instanceof ActivityError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("Register Pro error:", err);
     return NextResponse.json(
       { error: "Une erreur est survenue lors de l'enregistrement de l'établissement. Veuillez réessayer." },

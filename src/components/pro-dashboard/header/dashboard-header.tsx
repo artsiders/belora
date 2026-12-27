@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -11,7 +11,6 @@ import {
   CreditCard,
   Users,
   Settings,
-  Bell,
   ExternalLink,
   ChevronDown,
   Clock,
@@ -23,8 +22,11 @@ import {
   User,
   Plus,
   MapPin,
+  ShoppingBag,
 } from "lucide-react";
 import { useEstablishment } from "@/contexts/pro-establishment-context";
+import { useVenueOrders } from "@/components/pro-dashboard/shop/shop-queries";
+import { NotificationBell } from "@/components/pro-dashboard/notifications/notification-bell";
 import { NewEstablishmentModal } from "@/components/pro-dashboard/establishment/new-establishment-modal";
 
 export function DashboardHeader() {
@@ -39,15 +41,22 @@ export function DashboardHeader() {
 
   const [currentTime, setCurrentTime] = useState("");
   const [salonSwitcherOpen, setSalonSwitcherOpen] = useState(false);
-  const [unreadNotifications, setUnreadNotifications] = useState(3);
   const [showNotifications, setShowNotifications] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [isNewEstablishmentModalOpen, setIsNewEstablishmentModalOpen] = useState(false);
 
-  const userName = session?.user?.name || "Hélène de Valois";
-  const userEmail = session?.user?.email || "helene@atelierbotanique.fr";
+  const toggleNotifications = useCallback((open: boolean) => {
+    setShowNotifications(open);
+    if (open) {
+      setUserMenuOpen(false);
+      setSalonSwitcherOpen(false);
+    }
+  }, []);
+
+  const userName = session?.user?.name || "Mon compte";
+  const userEmail = session?.user?.email || "";
   const userRoleLabel =
-    session?.user?.role === "ADMIN" ? "Super-Admin" : "Gérante & Coloriste";
+    session?.user?.role === "ADMIN" ? "Super-Admin" : "Professionnel";
   const initials =
     userName
       .split(" ")
@@ -55,7 +64,7 @@ export function DashboardHeader() {
       .filter(Boolean)
       .join("")
       .slice(0, 2)
-      .toUpperCase() || "HV";
+      .toUpperCase();
 
   useEffect(() => {
     const updateTime = () => {
@@ -69,7 +78,9 @@ export function DashboardHeader() {
     return () => clearInterval(interval);
   }, []);
 
-  const NAV_ITEMS = [
+  const { data: orders } = useVenueOrders("todo");
+
+  const NAV_ITEMS: { label: string; href: string; icon: typeof ShoppingBag; active: boolean; count?: number }[] = [
     {
       label: "Agenda",
       href: "/pro/agenda",
@@ -81,6 +92,13 @@ export function DashboardHeader() {
       href: "/pro/checkout",
       icon: CreditCard,
       active: pathname.startsWith("/pro/checkout"),
+    },
+    {
+      label: "Commandes",
+      href: "/pro/orders",
+      icon: ShoppingBag,
+      active: pathname.startsWith("/pro/orders"),
+      count: orders?.counts.todo,
     },
     {
       label: "Clients",
@@ -98,7 +116,7 @@ export function DashboardHeader() {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white border-b border-neutral-200/90 shadow-2xs select-none">
-      <div className="flex items-center justify-between h-14 sm:h-16 px-4 sm:px-6 gap-2 sm:gap-6">
+      <div className="flex flex-wrap xl:flex-nowrap items-center justify-between xl:h-16 px-4 sm:px-6 py-2 xl:py-0 gap-x-2 sm:gap-x-6 gap-y-2">
         {/* Section Gauche : Logo & Sélecteur d'établissement */}
         <div className="flex items-center gap-3 sm:gap-4 shrink-0">
           <Link
@@ -112,9 +130,10 @@ export function DashboardHeader() {
               width={183}
               height={28}
               priority
-              className="h-6 sm:h-7 w-auto object-contain"
+              className="hidden sm:block h-7 w-auto object-contain"
             />
-            <span className="text-sm font-bold uppercase tracking-wider text-primary-700 bg-primary-50 px-1.5 py-0.5 rounded">
+            <Image src="/images/logos/prestalinea-icon.svg" alt="Prestalinea" width={28} height={28} priority className="sm:hidden w-7 h-7" />
+            <span className="hidden sm:inline text-sm font-bold uppercase tracking-wider text-primary-700 bg-primary-50 px-1.5 py-0.5 rounded">
               Pro
             </span>
           </Link>
@@ -213,15 +232,15 @@ export function DashboardHeader() {
           </div>
         </div>
 
-        {/* Section Centre : Les 4 Onglets Principaux */}
-        <nav className="flex items-center gap-1 sm:gap-2">
+        {/* Section Centre : Navigation principale (seconde ligne sous 1280 px) */}
+        <nav aria-label="Espace pro" className="order-last xl:order-none w-full xl:w-auto flex items-center gap-1 overflow-x-auto">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm sm:text-base font-semibold transition-all duration-150 ${
+                className={`flex items-center gap-1.5 sm:gap-2 px-3 2xl:px-4 py-2 rounded-lg text-sm 2xl:text-base font-semibold whitespace-nowrap shrink-0 transition-all duration-150 ${
                   item.active
                     ? "bg-primary-600 text-white shadow-2xs"
                     : "text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100"
@@ -229,6 +248,11 @@ export function DashboardHeader() {
               >
                 <Icon className="w-4 h-4 shrink-0" />
                 <span>{item.label}</span>
+                {Boolean(item.count) && (
+                  <span className="tabular-nums" aria-label={`${item.count} à préparer`}>
+                    ({item.count})
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -237,86 +261,15 @@ export function DashboardHeader() {
         {/* Section Droite : Horloge, Notifications, Profil */}
         <div className="flex items-center gap-2 sm:gap-4 shrink-0">
           {/* Horloge en direct */}
-          <div className="hidden md:flex items-center gap-1.5 text-sm text-neutral-600 font-medium bg-neutral-100/80 px-2.5 py-1 rounded-md">
+          <div className="hidden 2xl:flex items-center gap-1.5 text-sm text-neutral-600 font-medium bg-neutral-100/80 px-2.5 py-1 rounded-md">
             <Clock className="w-3.5 h-3.5 text-neutral-500" />
             <span className="tabular-nums font-semibold text-neutral-900">
-              {currentTime || "14:37"}
+              {currentTime || "--:--"}
             </span>
           </div>
 
           {/* Cloche de notifications */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setShowNotifications(!showNotifications);
-                setUserMenuOpen(false);
-                setSalonSwitcherOpen(false);
-                setUnreadNotifications(0);
-              }}
-              aria-label="Centre de notifications"
-              className="relative p-2 rounded-lg text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100 transition-colors cursor-pointer"
-            >
-              <Bell className="w-4.5 h-4.5" />
-              {unreadNotifications > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-primary-600 text-white text-xs font-bold flex items-center justify-center leading-none">
-                  {unreadNotifications}
-                </span>
-              )}
-            </button>
-
-            {showNotifications && (
-              <>
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setShowNotifications(false)}
-                />
-                <div className="absolute right-0 mt-2 w-80 rounded-xl border border-neutral-200 bg-white p-3 shadow-xl z-50 text-sm">
-                  <div className="flex items-center justify-between pb-2 border-b border-neutral-100 px-2">
-                    <span className="font-bold text-neutral-900">
-                      Notifications du salon
-                    </span>
-                    <span className="text-neutral-400 text-xs">Direct</span>
-                  </div>
-                  <div className="divide-y divide-neutral-100">
-                    <div className="py-2.5 px-2 hover:bg-neutral-50 rounded-lg">
-                      <p className="font-semibold text-neutral-900">
-                        Nouvelle réservation en ligne
-                      </p>
-                      <p className="text-neutral-600 text-xs mt-0.5">
-                        Sophie Martin &bull; Grand Rituel Kobido (14h00)
-                      </p>
-                      <span className="text-neutral-400 text-xs mt-1 block">
-                        Il y a 12 minutes &bull; Acompte 40 € perçu
-                      </span>
-                    </div>
-                    <div className="py-2.5 px-2 hover:bg-neutral-50 rounded-lg">
-                      <p className="font-semibold text-neutral-900">
-                        Rappel SMS envoyé
-                      </p>
-                      <p className="text-neutral-600 text-xs mt-0.5">
-                        Antoine Dupont confirmé pour 10h00 demain
-                      </p>
-                      <span className="text-neutral-400 text-xs mt-1 block">
-                        Il y a 1 heure
-                      </span>
-                    </div>
-                    <div className="py-2.5 px-2 hover:bg-neutral-50 rounded-lg">
-                      <p className="font-semibold text-neutral-900">
-                        Pointage équipe validé
-                      </p>
-                      <p className="text-neutral-600 text-xs mt-0.5">
-                        Clément Roux a pointé son arrivée à 09:55
-                      </p>
-                      <span className="text-neutral-400 text-xs mt-1 block">
-                        Ce matin
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
+          <NotificationBell isOpen={showNotifications} onOpenChange={toggleNotifications} />
 
           {/* Lien externe vers la fiche vitrine */}
           {currentEstablishment?.slug && (
@@ -324,7 +277,7 @@ export function DashboardHeader() {
               href={`/venue/${currentEstablishment.slug}`}
               target="_blank"
               title="Consulter ma fiche en ligne sur Prestalinea"
-              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 text-sm font-semibold transition-colors"
+              className="hidden 2xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 text-sm font-semibold transition-colors"
             >
               <span>Fiche publique</span>
               <ExternalLink className="w-3.5 h-3.5" />

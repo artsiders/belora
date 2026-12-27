@@ -55,7 +55,7 @@ function ServiceEditInnerForm({
   );
   const [priceEuros, setPriceEuros] = useState(service?.priceEuros || 50);
   const [depositRequired, setDepositRequired] = useState(
-    service ? service.depositRequired : true
+    service ? service.depositRequired : false
   );
   const [depositAmountEuros, setDepositAmountEuros] = useState(
     service ? service.depositAmountEuros : 15
@@ -157,11 +157,11 @@ function ServiceEditInnerForm({
         />
       </div>
 
-      {/* Acompte en ligne Stripe Connect */}
+      {/* Acompte en ligne */}
       <div className="p-3.5 rounded-lg border border-neutral-200 bg-neutral-50/60 space-y-3">
         <FormCheckbox
           label="Exiger un acompte à la réservation en ligne"
-          description="Sécurise le créneau contre les no-shows via Stripe Connect."
+          description="S'applique quand le paiement en ligne est ouvert. D'ici là, tout se règle au salon."
           checked={depositRequired}
           onChange={(e) => setDepositRequired(e.target.checked)}
         />

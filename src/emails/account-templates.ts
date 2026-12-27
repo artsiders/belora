@@ -31,6 +31,9 @@ function securityNote(text: string): string {
   return emailCard(`<p style="margin:0;font-size:13px;line-height:1.55;color:${EMAIL_COLORS.muted};">${text}</p>`);
 }
 
+/** Un salon peut s'inscrire sans donner son prénom tout de suite. */
+const greet = (word: string, firstName: string) => (firstName ? `${word}, ${esc(firstName)}` : word);
+
 export function renderEmailVerificationEmail(input: {
   firstName: string;
   token: string;
@@ -44,7 +47,7 @@ export function renderEmailVerificationEmail(input: {
     : "Votre compte est créé. Confirmez votre adresse e-mail pour recevoir vos confirmations de rendez-vous et sécuriser votre compte.";
 
   const body = [
-    emailHeading(`Bienvenue, ${esc(input.firstName)}`),
+    emailHeading(greet("Bienvenue", input.firstName)),
     emailParagraph(intro),
     emailButton("Confirmer mon adresse e-mail", href),
     emailParagraph(`Ce lien est valable ${formatValidity(input.validityMinutes)}.`, { muted: true, small: true }),
@@ -69,7 +72,7 @@ export function renderPasswordResetEmail(input: { firstName: string; token: stri
   const body = [
     emailHeading("Choisissez un nouveau mot de passe"),
     emailParagraph(
-      `Bonjour ${esc(input.firstName)}, nous avons reçu une demande de réinitialisation du mot de passe de votre compte.`
+      `${input.firstName ? `Bonjour ${esc(input.firstName)}` : "Bonjour"}, nous avons reçu une demande de réinitialisation du mot de passe de votre compte.`
     ),
     emailButton("Choisir un nouveau mot de passe", href),
     emailParagraph(`Ce lien est valable ${formatValidity(input.validityMinutes)} et ne peut servir qu'une seule fois.`, {
@@ -93,7 +96,7 @@ export function renderPasswordChangedEmail(input: { firstName: string; email: st
   const body = [
     emailHeading("Mot de passe modifié"),
     emailParagraph(
-      `Bonjour ${esc(input.firstName)}, le mot de passe du compte <strong>${esc(input.email)}</strong> a été modifié le ${esc(input.changedAt)}.`
+      `${input.firstName ? `Bonjour ${esc(input.firstName)}` : "Bonjour"}, le mot de passe du compte <strong>${esc(input.email)}</strong> a été modifié le ${esc(input.changedAt)}.`
     ),
     emailParagraph("Si c'est bien vous, vous n'avez rien à faire."),
     securityNote(
@@ -116,7 +119,7 @@ export function renderProInvitationEmail(input: {
   const href = appUrl(`/reset-password?token=${encodeURIComponent(input.token)}`);
   const subject = `${input.venueName} est sur Prestalinea : activez votre espace pro`;
   const body = [
-    emailHeading(`Bienvenue, ${esc(input.firstName)}`),
+    emailHeading(greet("Bienvenue", input.firstName)),
     emailParagraph(
       `L'équipe Prestalinea a créé l'espace de <strong>${esc(input.venueName)}</strong>. Choisissez votre mot de passe pour accéder à votre agenda, vos clients et vos réglages.`
     ),

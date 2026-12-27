@@ -21,6 +21,8 @@ export interface RateSources {
   /** Taux négocié pour le salon (prioritaire tant qu'il est valide). */
   venueRate: number | null;
   venueRateUntil: Date | null;
+  /** Taux du métier exercé (0 = aucun prélèvement pour ce métier). */
+  activityRate?: number | null;
   /** Taux du forfait souscrit. */
   planRate: number | null;
   /** Taux plateforme par défaut. */
@@ -49,6 +51,7 @@ export function resolveCommissionRate(sources: RateSources, now: Date = new Date
     sources.venueRate !== null &&
     (sources.venueRateUntil === null || sources.venueRateUntil.getTime() > now.getTime());
   if (venueRateValid) return sources.venueRate as number;
+  if (sources.activityRate != null) return sources.activityRate;
   if (sources.planRate !== null) return sources.planRate;
   return sources.platformRate;
 }

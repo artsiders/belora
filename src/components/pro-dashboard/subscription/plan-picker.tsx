@@ -5,7 +5,7 @@ import { AlertTriangle } from "lucide-react";
 import { BillingIntervalToggle } from "@/components/billing/billing-interval-toggle";
 import { PlanCard } from "@/components/billing/plan-card";
 import { InlineSkeleton } from "@/components/ui/inline-skeleton";
-import { maxAnnualDiscountPercent, planCommissionLine } from "@/modules/billing/format";
+import { annualDiscountPercent, planAudience, planExtras } from "@/modules/billing/format";
 import type { BillingIntervalValue, PublicPlan, PublicPricing, VenueSubscriptionSummary } from "@/modules/billing/types";
 
 interface PlanPickerProps {
@@ -21,7 +21,7 @@ interface PlanPickerProps {
 export function PlanPicker({ pricing, subscription, isLoading, hasError, onRetry, onSelect, pendingPlanId }: PlanPickerProps) {
   const [interval, setInterval] = useState<BillingIntervalValue>(subscription?.interval ?? "MONTHLY");
   const plans = pricing?.plans ?? [];
-  const discount = maxAnnualDiscountPercent(plans.filter((p) => !p.isContactSales));
+  const discount = annualDiscountPercent(plans.filter((p) => !p.isContactSales));
   const currentPlanId = subscription?.plan?.id;
   const isPaying = subscription?.hasPaymentMethod && subscription.state !== "canceled";
   const salesEmail = pricing?.commission.salesContactEmail;
@@ -59,9 +59,9 @@ export function PlanPicker({ pricing, subscription, isLoading, hasError, onRetry
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-neutral-950">Changer de forfait</h2>
-          <p className="text-sm text-neutral-500">
-            Le changement est immédiat ; la différence de prix est calculée au prorata.
-          </p>
+          {subscription?.billingAvailable && (
+            <p className="text-sm text-neutral-500">Le changement est immédiat ; la différence de prix est calculée au prorata.</p>
+          )}
         </div>
         {discount > 0 && <BillingIntervalToggle value={interval} onChange={setInterval} annualDiscountPercent={discount} />}
       </div>
@@ -97,9 +97,10 @@ export function PlanPicker({ pricing, subscription, isLoading, hasError, onRetry
             <PlanCard
               key={plan.id}
               plan={plan}
+              audience={planAudience(plan, plans)}
               interval={interval}
               highlighted={plan.id === currentPlanId}
-              commissionLine={pricing ? planCommissionLine(plan, pricing.commission.mode) : null}
+              extras={pricing ? planExtras(plan, plans, pricing.commission.mode) : []}
               action={actionFor(plan)}
             />
           ))}

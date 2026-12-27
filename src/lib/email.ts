@@ -1,3 +1,4 @@
+import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { Resend } from "resend";
 import { PaymentStatus } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -98,7 +99,7 @@ async function loadBookingEmailData(bookingId: string): Promise<BookingEmailData
 
   const first = booking.items[0];
   const { day, time } = formatInZone(first ? new Date(first.startTime) : booking.createdAt, booking.venue.timezone);
-  const paidOnlineCents = booking.paymentStatus === PaymentStatus.SUCCEEDED ? booking.depositCents : 0;
+  const paidCents = paidOnlineCents(booking);
   const clientName = booking.customer
     ? `${booking.customer.firstName} ${booking.customer.lastName}`.trim() || booking.clientName
     : booking.clientName;
@@ -122,8 +123,8 @@ async function loadBookingEmailData(bookingId: string): Promise<BookingEmailData
       priceCents: item.priceCents,
     })),
     totalPriceCents: booking.totalPriceCents,
-    paidOnlineCents,
-    remainingCents: Math.max(0, booking.totalPriceCents - paidOnlineCents),
+    paidOnlineCents: paidCents,
+    remainingCents: Math.max(0, booking.totalPriceCents - paidCents),
     cancellationDelayHours: booking.venue.cancellationDelayHours,
   };
 }

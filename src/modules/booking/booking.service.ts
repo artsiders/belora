@@ -1,4 +1,6 @@
+import { isOnlinePaymentOpen } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
+import { onBookingCancelled } from "@/modules/shop/orders.service";
 import { BookingChannel, BookingStatus, PaymentStatus } from "@prisma/client";
 import { bookingWindowError, computeOnlinePaymentCents, findClosure } from "@/modules/booking/booking-policy";
 import { computeCommission, resolveCommissionRate } from "@/modules/billing/commission";
@@ -40,6 +42,7 @@ export async function createBookingTransaction(input: CreateBookingInput) {
   const venue = await db.venue.findUnique({
     where: { id: venueId },
     include: {
+      activity: true,
       staff: { where: { isActive: true } },
       openingHours: true,
       closures: { where: { endDate: { gte: new Date(startDate.toISOString().slice(0, 10)) } } },
@@ -102,7 +105,7 @@ export async function createBookingTransaction(input: CreateBookingInput) {
   // Montant réglé en ligne selon la politique du salon (aucun, acompte ou totalité).
   // Un rendez-vous saisi en salon n'est jamais soumis à paiement en ligne.
   const depositCents =
-    channel === BookingChannel.IN_SALON
+    channel === BookingChannel.IN_SALON || !isOnlinePaymentOpen()
       ? 0
       : computeOnlinePaymentCents(services, {
           mode: venue.onlinePaymentMode,
@@ -115,6 +118,7 @@ export async function createBookingTransaction(input: CreateBookingInput) {
   const commissionRate = resolveCommissionRate({
     venueRate: venue.commissionRate,
     venueRateUntil: venue.commissionRateUntil,
+    activityRate: venue.activity?.commissionRate,
     planRate: venue.subscription?.plan.commissionRate ?? null,
     platformRate: platformSetting.defaultCommissionRate,
   });
@@ -269,7 +273,8 @@ export async function createBookingTransaction(input: CreateBookingInput) {
         commissionCents: commission.commissionCents,
         commissionCollectedCents: commission.collectedCents,
         paymentFeeCents: commission.paymentFeeCents,
-        notes: notes || null,
+        // Champ masqué pour ce métier : rien n'est conservé, même si l'appel l'envoie
+        notes: channel !== BookingChannel.IN_SALON && venue.activity?.clientNotes === false ? null : notes || null,
         items: {
           create: itemsData,
         },
@@ -396,7 +401,7 @@ export async function cancelBooking(bookingId: string, reason?: string) {
     return booking;
   }
 
-  return await db.booking.update({
+  const cancelled = await db.booking.update({
     where: { id: bookingId },
     data: {
       status: BookingStatus.CANCELLED,
@@ -404,4 +409,6 @@ export async function cancelBooking(bookingId: string, reason?: string) {
       cancelledAt: new Date(),
     },
   });
+  await onBookingCancelled(bookingId);
+  return cancelled;
 }

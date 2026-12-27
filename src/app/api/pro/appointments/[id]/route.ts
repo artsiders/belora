@@ -1,3 +1,4 @@
+import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { NextResponse } from "next/server";
 import {
   getProVenueContext,
@@ -65,7 +66,7 @@ export async function GET(request: Request, { params }: RouteParams) {
       startTime,
       endTime,
       price: (item?.priceCents || booking.totalPriceCents) / 100,
-      depositPaid: booking.depositCents / 100,
+      depositPaid: paidOnlineCents(booking) / 100,
       status: booking.status.toLowerCase(),
       notes: booking.notes || undefined,
     };

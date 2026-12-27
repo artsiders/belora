@@ -85,7 +85,7 @@ export default function AdminPlansPage() {
           description="Créez au moins un forfait pour permettre l'inscription des professionnels."
         />
       ) : (
-        <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-xs overflow-x-auto">
+        <div className="relative bg-white rounded-2xl border border-neutral-200/80 shadow-xs overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-neutral-500 border-b border-neutral-200/80">

@@ -55,7 +55,7 @@ export function AppointmentCard({
               </span>
             )}
             {appointment.depositPaid > 0 && (
-              <span title={`Acompte de ${appointment.depositPaid} € perçu via Stripe Connect`}>
+              <span title={`Acompte de ${appointment.depositPaid} € payé en ligne`}>
                 <ShieldCheck className="w-3.5 h-3.5 text-primary-700" />
               </span>
             )}
