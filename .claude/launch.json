@@ -1,0 +1,20 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "belora-dev", "runtimeExecutable": "pnpm", "runtimeArgs": ["dev"], "port": 3000 },
+    {
+      "name": "prestalinea-local",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["exec", "next", "dev", "-p", "3002"],
+      "port": 3002,
+      "env": {
+        "DATABASE_URL": "postgresql://postgres:postgrespassword@127.0.0.1:5433/belora_dev",
+        "DIRECT_URL": "postgresql://postgres:postgrespassword@127.0.0.1:5433/belora_dev",
+        "AUTH_URL": "http://localhost:3002",
+        "NEXTAUTH_URL": "http://localhost:3002",
+        "NEXT_PUBLIC_APP_URL": "http://localhost:3002",
+        "RESEND_API_KEY": ""
+      }
+    }
+  ]
+}

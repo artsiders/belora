@@ -1,0 +1,57 @@
+import { db } from "@/lib/db";
+import { mediaUrl } from "@/modules/media/limits";
+import { publicVenueWhere } from "@/modules/shop/marketplace.service";
+import { averageRating, findNextSlot } from "./venue-summary";
+
+export interface BookableService {
+  id: string;
+  name: string;
+  durationMinutes: number;
+  priceCents: number;
+}
+
+export interface BookingVenue {
+  id: string;
+  slug: string;
+  name: string;
+  address: string;
+  phone: string | null;
+  timezone: string;
+  image: string | null;
+  rating: number | null;
+  reviewCount: number;
+  onlineBookingEnabled: boolean;
+  allowStaffChoice: boolean;
+  maxAdvanceDays: number;
+  cancellationDelayHours: number;
+  /** Champ libre du client, selon le métier. */
+  clientNotes: boolean;
+  /** Premier jour avec un créneau libre, présélectionné. */
+  nextDate: string | null;
+  services: BookableService[];
+  staff: { id: string; name: string; role: string; avatarUrl: string | null }[];
+}
+
+/** Tout ce dont le tunnel a besoin ; null si le salon n'est pas visible du public. */
+export async function getBookingVenue(slug: string): Promise<BookingVenue | null> {
+  const v = await db.venue.findFirst({
+    where: { AND: [{ slug: slug.toLowerCase().trim() }, publicVenueWhere()] },
+    include: {
+      activity: { select: { clientNotes: true } },
+      reviews: { select: { rating: true } },
+      serviceCategories: { orderBy: { order: "asc" }, include: { services: { where: { isActive: true }, orderBy: { order: "asc" } } } },
+      staff: { where: { isActive: true }, select: { id: true, name: true, role: true, avatarUrl: true } },
+    },
+  });
+  if (!v) return null;
+  const services = v.serviceCategories.flatMap((c) => c.services);
+  return {
+    id: v.id, slug: v.slug, name: v.name, address: `${v.address}, ${v.postalCode} ${v.city}`, phone: v.phone, timezone: v.timezone,
+    image: v.images[0] ? mediaUrl(v.images[0]) : null, rating: averageRating(v.reviews), reviewCount: v.reviews.length,
+    onlineBookingEnabled: v.onlineBookingEnabled, allowStaffChoice: v.allowStaffChoice, maxAdvanceDays: v.maxBookingAdvanceDays,
+    cancellationDelayHours: v.cancellationDelayHours, clientNotes: v.activity?.clientNotes ?? true,
+    nextDate: (await findNextSlot({ ...v, services }))?.date ?? null,
+    services: services.map((s) => ({ id: s.id, name: s.name, durationMinutes: s.durationMinutes, priceCents: s.priceCents })),
+    staff: v.staff,
+  };
+}

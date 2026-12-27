@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, Suspense, useEffect } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { signIn, useSession } from "next-auth/react";
 import {
   Eye,
   EyeOff,
@@ -10,11 +12,51 @@ import {
   Mail,
   Phone,
   ArrowRight,
+  AlertCircle,
   CheckCircle2,
 } from "lucide-react";
+import { SelectedPlanNotice } from "@/components/billing/selected-plan-notice";
 
-export default function RegisterPage() {
-  const [role, setRole] = useState<"client" | "pro">("client");
+function RegisterFormContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialRole = searchParams.get("role") === "pro" ? "pro" : "client";
+  // Forfait choisi sur la page tarifs /pro
+  const planSlug = searchParams.get("plan");
+  const billingInterval = searchParams.get("interval") === "ANNUAL" ? "ANNUAL" : "MONTHLY";
+  const errorParam = searchParams.get("error");
+  const { data: session, status } = useSession();
+
+  // Redirection immédiate si déjà authentifié
+  useEffect(() => {
+    if (status === "authenticated" && session?.user) {
+      const role = session.user.role;
+      if (role === "ADMIN") {
+        router.replace("/admin/dashboard");
+      } else if (role === "PRO") {
+        router.replace("/pro/agenda");
+      } else {
+        router.replace("/account");
+      }
+    }
+  }, [status, session, router]);
+
+  const getInitialErrorMessage = () => {
+    if (!errorParam) return null;
+    switch (errorParam) {
+      case "OAuthSignin":
+      case "OAuthCallbackError":
+        return "Impossible de finaliser l'inscription avec Google. Veuillez réessayer ou utiliser le formulaire ci-dessous.";
+      case "OAuthAccountNotLinked":
+        return "Cette adresse e-mail est déjà associée à un compte existant. Connectez-vous avec vos identifiants.";
+      case "AccessDenied":
+        return "Accès refusé lors de la connexion Google. Vous devez autoriser l'accès pour continuer.";
+      default:
+        return "Une erreur est survenue lors de l'inscription. Veuillez réessayer.";
+    }
+  };
+
+  const [role, setRole] = useState<"client" | "pro">(initialRole);
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -22,77 +64,145 @@ export default function RegisterPage() {
     phone: "",
     password: "",
     businessName: "",
-    businessCategory: "coiffure",
-    city: "",
   });
   const [showPassword, setShowPassword] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(getInitialErrorMessage);
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleGoogleSignUp = async () => {
+    setIsGoogleLoading(true);
+    setErrorMessage(null);
+    try {
+      await signIn("google", { callbackUrl: "/account" });
+    } catch {
+      setErrorMessage("Impossible de joindre le service Google. Veuillez réessayer.");
+      setIsGoogleLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!acceptTerms) return;
 
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
+    setErrorMessage(null);
+
+    try {
+      const endpoint = role === "pro" ? "/api/auth/register-pro" : "/api/auth/register";
+      const payload =
+        role === "pro"
+          ? {
+              email: formData.email,
+              password: formData.password,
+              venueName: formData.businessName,
+              planSlug: planSlug || undefined,
+              billingInterval,
+            }
+          : {
+              email: formData.email,
+              password: formData.password,
+              firstName: formData.firstName,
+              lastName: formData.lastName,
+              phone: formData.phone,
+            };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setErrorMessage(data.error || "Impossible d'effectuer l'inscription. Veuillez vérifier vos informations.");
+        setIsLoading(false);
+        return;
+      }
+
       setSubmitted(true);
-    }, 900);
+
+      // Connexion automatique après inscription
+      const loginRes = await signIn("credentials", {
+        email: formData.email,
+        password: formData.password,
+        redirect: false,
+      });
+
+      setTimeout(() => {
+        if (!loginRes?.error) {
+          if (role === "pro") {
+            router.push("/pro/agenda?welcome=1");
+          } else {
+            router.push("/account");
+          }
+          router.refresh();
+        } else {
+          router.push("/login");
+        }
+      }, 1000);
+    } catch {
+      setErrorMessage("Une erreur réseau est survenue. Veuillez réessayer.");
+      setIsLoading(false);
+    }
   };
 
   return (
     <div className="w-full">
-      {/* 1. Sélecteur de profil éditorial */}
+      {/* 1. Titre et introduction */}
       <div className="mb-6">
-        <span className="text-[11px] uppercase tracking-wider font-semibold text-primary-600 block mb-1.5">
+        <span className="text-sm font-semibold uppercase tracking-wider text-primary-700 block mb-1">
           Inscription
         </span>
-        <h1 className="text-3xl sm:text-4xl text-sand-950 tracking-tight">
-          Rejoindre Belora
+        <h1 className="font-display text-3xl sm:text-4xl text-neutral-950 tracking-tight font-normal">
+          Rejoindre Prestalinea
         </h1>
-        <p className="text-xs sm:text-sm text-sand-600 mt-2 font-normal leading-relaxed">
-          Choisissez l’expérience qui vous correspond pour débuter votre parcours.
+        <p className="text-sm sm:text-base text-neutral-600 mt-2 font-normal leading-relaxed">
+          {role === "pro" ? "Trois champs suffisent. Le reste se complète ensuite, dans votre espace." : "Réservez chez vos salons et retrouvez vos rendez-vous au même endroit."}
         </p>
       </div>
 
-      {/* 2. Choix du profil en 2 cartes distinctes */}
+      {/* 2. Choix du profil en 2 cartes modernes */}
       <div className="grid grid-cols-2 gap-3 mb-6">
         <button
           type="button"
           onClick={() => {
             setRole("client");
             setSubmitted(false);
+            setErrorMessage(null);
           }}
-          className={`p-3.5 rounded-[var(--radius-sm)] border text-left transition-all cursor-pointer ${
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
             role === "client"
-              ? "bg-sand-50 border-primary-600 ring-1 ring-primary-600 shadow-2xs"
-              : "bg-sand-50/50 border-sand-300 hover:border-sand-400"
+              ? "bg-primary-50/20 border-primary-600 ring-1 ring-primary-600 shadow-xs"
+              : "bg-white border-neutral-200/90 hover:border-neutral-300"
           }`}
         >
-          <div className="flex items-center justify-between mb-1.5">
+          <div className="flex items-center justify-between mb-2">
             <User
-              className={`w-4 h-4 ${
-                role === "client" ? "text-primary-600" : "text-sand-500"
+              className={`w-5 h-5 ${
+                role === "client" ? "text-primary-600" : "text-neutral-500"
               }`}
             />
             <span
-              className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
+              className={`w-4 h-4 rounded-full border flex items-center justify-center ${
                 role === "client"
                   ? "border-primary-600 bg-primary-600"
-                  : "border-sand-400"
+                  : "border-neutral-300"
               }`}
             >
               {role === "client" && (
-                <span className="w-1.5 h-1.5 rounded-full bg-sand-50" />
+                <span className="w-1.5 h-1.5 rounded-full bg-white" />
               )}
             </span>
           </div>
-          <span className="block text-xs font-semibold text-sand-900">
+          <span className="block text-sm font-semibold text-neutral-950">
             Particulier
           </span>
-          <span className="block text-[11px] text-sand-500 mt-0.5 leading-snug">
-            Réserver des soins d’exception
+          <span className="block text-sm text-neutral-500 mt-0.5 leading-snug">
+            Réserver des soins
           </span>
         </button>
 
@@ -101,74 +211,127 @@ export default function RegisterPage() {
           onClick={() => {
             setRole("pro");
             setSubmitted(false);
+            setErrorMessage(null);
           }}
-          className={`p-3.5 rounded-[var(--radius-sm)] border text-left transition-all cursor-pointer ${
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
             role === "pro"
-              ? "bg-sand-50 border-primary-600 ring-1 ring-primary-600 shadow-2xs"
-              : "bg-sand-50/50 border-sand-300 hover:border-sand-400"
+              ? "bg-primary-50/20 border-primary-600 ring-1 ring-primary-600 shadow-xs"
+              : "bg-white border-neutral-200/90 hover:border-neutral-300"
           }`}
         >
-          <div className="flex items-center justify-between mb-1.5">
+          <div className="flex items-center justify-between mb-2">
             <Building2
-              className={`w-4 h-4 ${
-                role === "pro" ? "text-primary-600" : "text-sand-500"
+              className={`w-5 h-5 ${
+                role === "pro" ? "text-primary-600" : "text-neutral-500"
               }`}
             />
             <span
-              className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
+              className={`w-4 h-4 rounded-full border flex items-center justify-center ${
                 role === "pro"
                   ? "border-primary-600 bg-primary-600"
-                  : "border-sand-400"
+                  : "border-neutral-300"
               }`}
             >
               {role === "pro" && (
-                <span className="w-1.5 h-1.5 rounded-full bg-sand-50" />
+                <span className="w-1.5 h-1.5 rounded-full bg-white" />
               )}
             </span>
           </div>
-          <span className="block text-xs font-semibold text-sand-900">
+          <span className="block text-sm font-semibold text-neutral-950">
             Artisan & Salon
           </span>
-          <span className="block text-[11px] text-sand-500 mt-0.5 leading-snug">
-            Développer mon établissement
+          <span className="block text-sm text-neutral-500 mt-0.5 leading-snug">
+            Gérer mon salon
           </span>
         </button>
       </div>
 
       {submitted ? (
-        <div className="p-6 rounded-[var(--radius-sm)] bg-sand-50 border border-sand-300 text-center space-y-4">
-          <div className="w-12 h-12 rounded-full bg-primary-50 text-primary-600 mx-auto flex items-center justify-center">
-            <CheckCircle2 className="w-6 h-6" />
+        <div className="p-8 rounded-2xl bg-primary-50/20 border border-primary-200 text-center space-y-4">
+          <div className="w-14 h-14 rounded-full bg-primary-50 text-primary-600 mx-auto flex items-center justify-center">
+            <CheckCircle2 className="w-7 h-7 stroke-[2]" />
           </div>
-          <div>
-            <h3 className="text-xl text-sand-950 mb-1">
-              Bienvenue dans la Maison Belora
+          <div className="space-y-1">
+            <h3 className="text-xl text-neutral-950 font-medium">
+              Bienvenue sur Prestalinea
             </h3>
-            <p className="text-xs text-sand-600">
-              Votre compte a été initialisé avec succès. Un e-mail de confirmation
-              a été envoyé à votre adresse.
+            <p className="text-sm text-neutral-600">
+              Votre compte a été créé avec succès. Connexion et redirection en cours…
             </p>
           </div>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary-600 hover:underline"
-          >
-            <span>Explorer les ateliers</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
         </div>
       ) : (
         <>
-          {/* 3. Formulaire adapté */}
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          {errorMessage && (
+            <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 flex items-start gap-3 text-red-800 text-sm">
+              <AlertCircle className="w-5 h-5 shrink-0 text-red-600 mt-0.5" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          {/* Google ne crée qu'un compte client : proposé aux particuliers seulement */}
+          {role === "client" && <div className="mb-6 space-y-4">
+            <button
+              type="button"
+              onClick={handleGoogleSignUp}
+              disabled={isGoogleLoading || isLoading}
+              className="w-full h-13 rounded-2xl border border-neutral-300 bg-white hover:bg-neutral-50 hover:border-neutral-400 text-sm font-medium text-neutral-800 shadow-2xs transition-all flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isGoogleLoading ? (
+                <span className="inline-block w-5 h-5 border-2 border-neutral-600 border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <>
+                  <svg
+                    className="w-5 h-5 shrink-0"
+                    width={20}
+                    height={20}
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
+                    />
+                  </svg>
+                  <span>
+                    S’inscrire avec Google
+                  </span>
+                </>
+              )}
+            </button>
+
+            <div className="relative text-center">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-neutral-200/80" />
+              </div>
+              <span className="relative px-4 bg-white text-xs uppercase tracking-wider text-neutral-400 font-semibold">
+                ou par e-mail
+              </span>
+            </div>
+          </div>}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {role === "pro" && <SelectedPlanNotice planSlug={planSlug} interval={billingInterval} />}
             {role === "pro" && (
               <>
                 <div>
                   <label
                     htmlFor="reg-business-name"
-                    className="block text-xs uppercase tracking-wider font-semibold text-sand-700 mb-1"
+                    className="block text-sm font-semibold text-neutral-800 mb-1.5"
                   >
-                    Nom de votre établissement
+                    Nom de votre salon
                   </label>
                   <input
                     id="reg-business-name"
@@ -178,62 +341,18 @@ export default function RegisterPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, businessName: e.target.value })
                     }
-                    placeholder="Ex: L’Atelier des Ciseaux, Studio Séquoia…"
-                    className="w-full px-3.5 py-2.5 text-sm bg-sand-50 border border-sand-300 rounded-[var(--radius-sm)] text-sand-900 placeholder:text-sand-400 focus:outline-none focus:border-primary-600"
+                    placeholder="Ex : Atelier Saint-Honoré"
+                    className="input"
                   />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      htmlFor="reg-category"
-                      className="block text-xs uppercase tracking-wider font-semibold text-sand-700 mb-1"
-                    >
-                      Activité principale
-                    </label>
-                    <select
-                      id="reg-category"
-                      value={formData.businessCategory}
-                      onChange={(e) =>
-                        setFormData({ ...formData, businessCategory: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 text-sm bg-sand-50 border border-sand-300 rounded-[var(--radius-sm)] text-sand-900 focus:outline-none focus:border-primary-600"
-                    >
-                      <option value="coiffure">Coiffure</option>
-                      <option value="visage">Soins Visage & Institut</option>
-                      <option value="massage">Massage & Spa</option>
-                      <option value="barbier">Barbier</option>
-                      <option value="onglerie">Onglerie</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="reg-city"
-                      className="block text-xs uppercase tracking-wider font-semibold text-sand-700 mb-1"
-                    >
-                      Ville
-                    </label>
-                    <input
-                      id="reg-city"
-                      type="text"
-                      required
-                      value={formData.city}
-                      onChange={(e) =>
-                        setFormData({ ...formData, city: e.target.value })
-                      }
-                      placeholder="Paris, Lyon…"
-                      className="w-full px-3.5 py-2.5 text-sm bg-sand-50 border border-sand-300 rounded-[var(--radius-sm)] text-sand-900 placeholder:text-sand-400 focus:outline-none focus:border-primary-600"
-                    />
-                  </div>
                 </div>
               </>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            {role === "client" && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label
                   htmlFor="reg-first-name"
-                  className="block text-xs uppercase tracking-wider font-semibold text-sand-700 mb-1"
+                  className="block text-sm font-semibold text-neutral-800 mb-1.5"
                 >
                   Prénom
                 </label>
@@ -247,13 +366,13 @@ export default function RegisterPage() {
                   }
                   placeholder="Camille"
                   autoComplete="given-name"
-                  className="w-full px-3.5 py-2.5 text-sm bg-sand-50 border border-sand-300 rounded-[var(--radius-sm)] text-sand-900 placeholder:text-sand-400 focus:outline-none focus:border-primary-600"
+                  className="input"
                 />
               </div>
               <div>
                 <label
                   htmlFor="reg-last-name"
-                  className="block text-xs uppercase tracking-wider font-semibold text-sand-700 mb-1"
+                  className="block text-sm font-semibold text-neutral-800 mb-1.5"
                 >
                   Nom
                 </label>
@@ -267,15 +386,15 @@ export default function RegisterPage() {
                   }
                   placeholder="Dupont"
                   autoComplete="family-name"
-                  className="w-full px-3.5 py-2.5 text-sm bg-sand-50 border border-sand-300 rounded-[var(--radius-sm)] text-sand-900 placeholder:text-sand-400 focus:outline-none focus:border-primary-600"
+                  className="input"
                 />
               </div>
-            </div>
+            </div>}
 
             <div>
               <label
                 htmlFor="reg-email"
-                className="block text-xs uppercase tracking-wider font-semibold text-sand-700 mb-1"
+                className="block text-sm font-semibold text-neutral-800 mb-1.5"
               >
                 Adresse e-mail
               </label>
@@ -290,44 +409,42 @@ export default function RegisterPage() {
                   }
                   placeholder="nom@exemple.com"
                   autoComplete="email"
-                  className="w-full px-3.5 py-2.5 text-sm bg-sand-50 border border-sand-300 rounded-[var(--radius-sm)] text-sand-900 placeholder:text-sand-400 focus:outline-none focus:border-primary-600"
+                  className="input pr-12"
                 />
-                <Mail className="w-4 h-4 text-sand-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Mail className="w-5 h-5 text-neutral-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
 
-            <div>
+            {role === "client" && <div>
               <label
                 htmlFor="reg-phone"
-                className="block text-xs uppercase tracking-wider font-semibold text-sand-700 mb-1"
+                className="block text-sm font-semibold text-neutral-800 mb-1.5"
               >
-                Téléphone mobile{" "}
-                <span className="text-[11px] font-normal text-sand-500 lowercase">
-                  (pour les rappels SMS de rdv)
-                </span>
+                Téléphone mobile
               </label>
               <div className="relative">
                 <input
                   id="reg-phone"
                   type="tel"
+                  required
                   value={formData.phone}
                   onChange={(e) =>
                     setFormData({ ...formData, phone: e.target.value })
                   }
                   placeholder="06 12 34 56 78"
                   autoComplete="tel"
-                  className="w-full px-3.5 py-2.5 text-sm bg-sand-50 border border-sand-300 rounded-[var(--radius-sm)] text-sand-900 placeholder:text-sand-400 focus:outline-none focus:border-primary-600"
+                  className="input pr-12"
                 />
-                <Phone className="w-4 h-4 text-sand-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Phone className="w-5 h-5 text-neutral-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
-            </div>
+            </div>}
 
             <div>
               <label
                 htmlFor="reg-password"
-                className="block text-xs uppercase tracking-wider font-semibold text-sand-700 mb-1"
+                className="block text-sm font-semibold text-neutral-800 mb-1.5"
               >
-                Mot de passe (8 caractères minimum)
+                Mot de passe (8 car. min, 1 majuscule, 1 chiffre)
               </label>
               <div className="relative">
                 <input
@@ -341,34 +458,38 @@ export default function RegisterPage() {
                   }
                   placeholder="••••••••••••"
                   autoComplete="new-password"
-                  className="w-full px-3.5 py-2.5 text-sm bg-sand-50 border border-sand-300 rounded-[var(--radius-sm)] text-sand-900 placeholder:text-sand-400 focus:outline-none focus:border-primary-600"
+                  className="input pr-12"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sand-400 hover:text-sand-700 focus:outline-none"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 focus:outline-none p-1 cursor-pointer"
                   aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
               </div>
             </div>
 
             <div className="pt-1">
-              <label className="flex items-start gap-2.5 cursor-pointer text-xs text-sand-600 leading-snug">
+              <label className="flex items-start gap-3 cursor-pointer text-sm text-neutral-600 leading-snug">
                 <input
                   type="checkbox"
                   required
                   checked={acceptTerms}
                   onChange={(e) => setAcceptTerms(e.target.checked)}
-                  className="mt-0.5 rounded-[2px] border-sand-300 text-primary-600 focus:ring-primary-500 w-4 h-4"
+                  className="checkbox mt-0.5"
                 />
                 <span>
                   J’accepte les{" "}
-                  <Link href="/terms" className="text-sand-900 underline underline-offset-2">
+                  <Link href="/terms" target="_blank" className="text-neutral-900 underline underline-offset-2 hover:text-primary-600">
                     conditions générales d’utilisation
                   </Link>{" "}
-                  et confirme avoir pris connaissance de la politique de confidentialité.
+                  et la{" "}
+                  <Link href="/privacy" target="_blank" className="text-neutral-900 underline underline-offset-2 hover:text-primary-600">
+                    politique de confidentialité
+                  </Link>
+                  .
                 </span>
               </label>
             </div>
@@ -376,14 +497,14 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={isLoading || !acceptTerms}
-              className="btn btn-primary btn-block mt-3"
+              className="btn btn-primary w-full h-13 rounded-2xl text-sm font-semibold normal-case mt-4"
             >
               {isLoading ? (
-                <span className="inline-block w-4 h-4 border-2 border-sand-50 border-t-transparent rounded-full animate-spin" />
+                <span className="inline-block w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>
                   <span>
-                    {role === "client" ? "Créer mon compte" : "Inscrire mon salon"}
+                    {role === "client" ? "Créer mon compte" : "Créer mon espace"}
                   </span>
                   <ArrowRight className="w-4 h-4" />
                 </>
@@ -391,10 +512,9 @@ export default function RegisterPage() {
             </button>
           </form>
 
-          {/* 4. Lien de retour connexion */}
-          <div className="mt-6 pt-5 border-t border-sand-200 text-center">
-            <p className="text-xs text-sand-600">
-              Déjà membre de la Maison Belora ?{" "}
+          <div className="mt-8 pt-6 border-t border-neutral-200/80 text-center">
+            <p className="text-sm text-neutral-600">
+              Déjà inscrit ?{" "}
               <Link
                 href="/login"
                 className="font-semibold text-primary-600 hover:text-primary-700 hover:underline"
@@ -406,5 +526,13 @@ export default function RegisterPage() {
         </>
       )}
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="w-full h-80 animate-pulse bg-neutral-100 rounded-2xl" />}>
+      <RegisterFormContent />
+    </Suspense>
   );
 }

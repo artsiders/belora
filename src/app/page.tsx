@@ -1,46 +1,60 @@
-import { MainNav } from "@/components/layout/main-nav";
+import { Suspense } from "react";
+import Link from "next/link";
+import { connection } from "next/server";
 import { HeroCentered } from "@/components/home/hero-centered";
-import { EditorialMarquee } from "@/components/home/editorial-marquee";
-import { CategoryCircles } from "@/components/home/category-circles";
-import { SanctuaryExperience } from "@/components/home/sanctuary-experience";
-import { CuratedVenues } from "@/components/home/curated-venues";
-import { ArtisanSpotlight } from "@/components/home/artisan-spotlight";
-import { ResultsGallery } from "@/components/home/results-gallery";
-import { CityDirectory } from "@/components/home/city-directory";
+import { HomeSection } from "@/components/home/home-sections";
 import { Footer } from "@/components/layout/footer";
+import { MainNav } from "@/components/layout/main-nav";
+import { getCachedHomeData } from "@/modules/home/home.cache";
+import type { HomeData } from "@/modules/home/home.service";
 
 export default function HomePage() {
   return (
-    <div className="flex flex-col min-h-screen selection:bg-primary-100 selection:text-primary-900 bg-sand-100 text-sand-900">
-      {/* 1. Header & Navigation Moderne & Épurée */}
+    <div className="flex flex-col min-h-screen bg-white text-neutral-900">
       <MainNav />
-
-      {/* 2. Hero Centré Pleine Largeur avec Recherche */}
-      <HeroCentered />
-
-      {/* 3. Ruban de Réassurance Moderne avec Masque de Fondu */}
-      <EditorialMarquee />
-
-      {/* 4. Explorer par Univers de Soins (Vignettes Circulaires) */}
-      <CategoryCircles />
-
-      {/* 5. L'Expérience Sanctuaire (Charte d'Excellence & Intérieur Architectural) */}
-      <SanctuaryExperience />
-
-      {/* 6. Maisons & Ateliers Recommandés (Sélection Audités) */}
-      <CuratedVenues />
-
-      {/* 7. Rencontre avec les Maîtres Artisans (Portraits & Citations) */}
-      <ArtisanSpotlight />
-
-      {/* 8. Le Geste en Image (Mosaïque de Réalisations & Résultats Réels) */}
-      <ResultsGallery />
-
-      {/* 10. Répertoire par Villes */}
-      <CityDirectory />
-
-      {/* 11. Pied de Page Institutionnel */}
+      <main className="flex-1 pb-6">
+        <Suspense
+          fallback={
+            <div aria-busy="true">
+              <HeroCentered />
+              <div className="h-38 border-b border-neutral-200/80" />
+            </div>
+          }
+        >
+          <HomeContent />
+        </Suspense>
+      </main>
       <Footer />
     </div>
+  );
+}
+
+async function HomeContent() {
+  await connection(); // créneaux et produits du moment, gardés une minute
+  let data: HomeData;
+  let hasProducts: boolean;
+  try {
+    data = await getCachedHomeData();
+    hasProducts = data.productTotal > 0;
+  } catch (err) {
+    console.error("Accueil indisponible :", err);
+    return (
+      <div className="container-belora py-16 text-center space-y-4">
+        <h1 className="text-2xl font-bold text-neutral-950">L&apos;accueil ne s&apos;affiche pas correctement</h1>
+        <p className="text-base text-neutral-600">Réessayez dans un instant.</p>
+        <Link href="/" className="btn btn-primary">
+          Réessayer
+        </Link>
+      </div>
+    );
+  }
+  const { settings } = data;
+  return (
+    <>
+      <HeroCentered title={settings.heroTitle} activities={data.activities} cities={data.cities.map((c) => c.name)} withProducts={settings.productSearch && hasProducts} />
+      {settings.sections.filter((s) => s.enabled).map((s) => (
+        <HomeSection key={s.id} id={s.id} title={s.title} data={data} />
+      ))}
+    </>
   );
 }

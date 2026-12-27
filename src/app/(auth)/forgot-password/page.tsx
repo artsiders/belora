@@ -2,81 +2,76 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Mail, ArrowLeft, ArrowRight, CheckCircle2, KeyRound } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { Mail, ArrowRight, CheckCircle2, KeyRound } from "lucide-react";
+import { apiClient, type ApiErrorResponse } from "@/lib/api-client";
+import { Alert } from "@/components/ui/alert";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+
+  const request = useMutation({
+    mutationFn: async (value: string) => (await apiClient.post("/auth/forgot-password", { email: value })).data,
+  });
+  const isLoading = request.isPending;
+  const submitted = request.isSuccess;
+  const error = request.error as ApiErrorResponse | null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
-
-    setTimeout(() => {
-      setIsLoading(false);
-      setSubmitted(true);
-    }, 700);
+    request.mutate(email.trim());
   };
 
   return (
     <div className="w-full">
       <div className="mb-8">
-        <Link
-          href="/login"
-          className="inline-flex items-center gap-1.5 text-xs text-sand-600 hover:text-sand-950 transition-colors mb-6 group"
-        >
-          <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
-          <span>Retour à la connexion</span>
-        </Link>
 
-        <div className="w-10 h-10 rounded-[var(--radius-sm)] bg-sand-200/80 border border-sand-300 text-sand-800 flex items-center justify-center mb-4">
-          <KeyRound className="w-5 h-5 text-primary-600" />
+        <div className="w-12 h-12 rounded-2xl bg-neutral-100 border border-neutral-200/80 flex items-center justify-center mb-4 text-primary-600">
+          <KeyRound className="w-6 h-6 stroke-[1.75]" />
         </div>
 
-        <span className="text-[11px] uppercase tracking-wider font-semibold text-primary-600 block mb-1">
-          Sécurité du compte
-        </span>
-        <h1 className="text-3xl sm:text-4xl text-sand-950 tracking-tight">
+        <h1 className="font-display text-3xl sm:text-4xl text-neutral-950 tracking-tight font-normal">
           Mot de passe oublié
         </h1>
-        <p className="text-xs sm:text-sm text-sand-600 mt-2 font-normal leading-relaxed">
-          Saisissez l’adresse e-mail associée à votre compte Belora. Nous vous
+        <p className="text-sm sm:text-base text-neutral-600 mt-2 font-normal leading-relaxed">
+          Saisissez l’adresse e-mail associée à votre compte Prestalinea. Nous vous
           enverrons un lien sécurisé à usage unique pour en définir un nouveau.
         </p>
       </div>
 
       {submitted ? (
-        <div className="p-6 rounded-[var(--radius-sm)] bg-sand-50 border border-sand-300 text-center space-y-4">
-          <div className="w-12 h-12 rounded-full bg-primary-50 text-primary-600 mx-auto flex items-center justify-center">
-            <CheckCircle2 className="w-6 h-6" />
+        <div className="p-8 rounded-2xl bg-primary-50/20 border border-primary-200 text-center space-y-4">
+          <div className="w-14 h-14 rounded-full bg-primary-50 text-primary-600 mx-auto flex items-center justify-center">
+            <CheckCircle2 className="w-7 h-7 stroke-[2]" />
           </div>
-          <div>
-            <h3 className="text-xl text-sand-950 mb-1">
+          <div className="space-y-1">
+            <h3 className="text-xl text-neutral-950 font-medium">
               Vérifiez votre boîte de réception
             </h3>
-            <p className="text-xs text-sand-600 leading-relaxed">
-              Un e-mail contenant les instructions de réinitialisation vient d’être
-              adressé à <span className="font-semibold text-sand-900">{email}</span>. Ce
-              lien expirera dans 60 minutes.
+            <p className="text-sm text-neutral-600 leading-relaxed">
+              Si un compte existe pour{" "}
+              <span className="font-semibold text-neutral-900">{email}</span>, vous allez
+              recevoir un lien pour choisir un nouveau mot de passe. Il est valable 1 heure.
+              Pensez à vérifier vos courriers indésirables.
             </p>
           </div>
           <div className="pt-2">
             <Link
               href="/login"
-              className="inline-flex items-center justify-center gap-2 py-3 px-6 rounded-[var(--radius-sm)] bg-primary-600 hover:bg-primary-700 text-sand-50 text-xs font-semibold uppercase tracking-wider transition-colors"
+              className="btn btn-dark inline-flex"
             >
               <span>Retour à la connexion</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4.5">
+          {error && <Alert variant="error" description={error.error} />}
           <div>
             <label
               htmlFor="forgot-email"
-              className="block text-xs uppercase tracking-wider font-semibold text-sand-700 mb-1.5"
+              className="block text-sm font-semibold text-neutral-800 mb-2"
             >
               Adresse e-mail du compte
             </label>
@@ -89,31 +84,44 @@ export default function ForgotPasswordPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nom@exemple.com"
                 autoComplete="email"
-                className="input pr-10"
+                className="input pr-12"
               />
-              <Mail className="w-4 h-4 text-sand-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Mail className="w-5 h-5 text-neutral-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
 
           <button
             type="submit"
             disabled={isLoading}
-            className="btn btn-primary btn-block mt-2"
+            className="btn btn-primary w-full h-13 rounded-2xl text-sm font-semibold normal-case mt-4 shadow-sm"
           >
             {isLoading ? (
-              <span className="inline-block w-4 h-4 border-2 border-sand-50 border-t-transparent rounded-full animate-spin" />
+              <span className="inline-block w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
             ) : (
               <>
-                <span>Transmettre le lien</span>
+                <span>Recevoir le lien</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
           </button>
 
-          <p className="text-[11px] text-sand-500 text-center pt-2">
+          <p className="text-sm text-neutral-500 text-center pt-3">
+            Vous vous souvenez de votre mot de passe ?{" "}
+            <Link
+              href="/login"
+              className="text-neutral-900 font-semibold underline underline-offset-2 hover:text-primary-600 transition-colors"
+            >
+              Se connecter
+            </Link>
+          </p>
+
+          <p className="text-sm text-neutral-500 text-center">
             Vous n’avez plus accès à cet e-mail ?{" "}
-            <Link href="/help" className="text-sand-800 underline underline-offset-2">
-              Contacter l’assistance Belora
+            <Link
+              href="/help"
+              className="text-neutral-900 font-semibold underline underline-offset-2 hover:text-primary-600 transition-colors"
+            >
+              Contacter l’assistance Prestalinea
             </Link>
           </p>
         </form>

@@ -1,0 +1,114 @@
+# Feuille de route : accorder l'app et les forfaits
+
+*État au 27 décembre 2026. À relire à chaque étape terminée.*
+
+La page tarifs et l'app doivent dire la même chose, dans les deux sens :
+
+- **la page n'annonce que ce qui marche** : tant qu'un point n'est pas fait, il n'y figure pas ;
+- **l'app rattrape ce qu'on veut vendre** : quand un point est fait, on applique sa ligne « Sur la page ».
+
+## Ce qui est déjà accordé
+
+| Annoncé | Dans l'app |
+|---|---|
+| 14 jours d'essai sans carte bancaire | Démarre à l'inscription ; durée réglable dans l'administration |
+| 1 personne, 6 personnes, équipe illimitée | L'ajout est bloqué au-delà de la limite |
+| Un ou plusieurs salons | L'ajout d'un salon est bloqué au-delà de la limite |
+| Commission sur le premier rendez-vous d'un nouveau client | Calculée ainsi à chaque réservation |
+| Mêmes fonctions pour tous | Aucune fonction n'est réservée à un forfait |
+
+## Étape 1 : pouvoir vendre un abonnement
+
+À finir avant d'ouvrir l'inscription aux vrais salons.
+
+### 1.1 Payer et changer de forfait seul
+- **Aujourd'hui :** le parcours est écrit, mais aucun compte de paiement n'est branché. À la fin de l'essai, les réservations en ligne se ferment, et seule l'équipe peut activer un forfait.
+- **À faire :** ouvrir le compte Stripe au nom de la cliente, renseigner les clés, tester un abonnement, un changement et une résiliation.
+- **Fini quand :** un salon en fin d'essai paie, change de forfait et résilie sans nous écrire.
+- **Sur la page :** rien à changer, les questions fréquentes s'adaptent dès que les clés sont en place.
+
+### 1.2 Prévenir avant la fin de l'essai
+- **Aujourd'hui :** un bandeau s'affiche dans l'espace pro, mais aucun e-mail ne part. Un salon qui ne se connecte pas n'est pas prévenu.
+- **À faire :** un e-mail 3 jours avant, et un autre le dernier jour.
+- **Fini quand :** aucun salon ne perd ses réservations en ligne sans avoir été prévenu.
+- **Sur la page :** ajouter « Nous vous prévenons avant la fin de l'essai » dans les questions fréquentes.
+
+### 1.3 Facturer la commission
+- **Aujourd'hui :** elle est calculée, mais jamais prélevée.
+- **À faire :** un relevé mensuel par salon, ajouté à la facture de l'abonnement, avec le détail des rendez-vous concernés. Exclure les rendez-vous annulés ou non honorés.
+- **Fini quand :** un salon peut vérifier chaque ligne de commission et la contester.
+- **Sur la page :** préciser « facturée une fois par mois » dans la question sur la commission.
+- **Dépend de :** 1.1.
+
+### 1.4 Une adresse pour les demandes de devis
+- **Aujourd'hui :** « Nous contacter » mène à la page d'aide.
+- **À faire :** renseigner l'e-mail commercial dans l'administration. Aucun développement.
+
+## Étape 2 : ce qui justifie de changer de forfait
+
+### 2.1 Gérer ses cabines et ses postes
+- **Aujourd'hui :** le salon voit ses cabines dans l'agenda, mais ne peut ni en ajouter, ni les renommer, ni les supprimer. La limite prévue par forfait n'est donc pas appliquée.
+- **À faire :** une page dans les réglages, avec la limite du forfait vérifiée à l'ajout.
+- **Fini quand :** un salon ajoute une cabine et la voit dans l'agenda ; au-delà de la limite, on lui propose le forfait supérieur.
+- **Sur la page :** on pourra ajouter « 2 cabines », « 10 cabines » et « illimité » sur les cartes.
+
+### 2.2 Des statistiques utiles
+- **Aujourd'hui :** la case « Statistiques » existe dans l'administration, mais aucun écran n'y correspond. Elle n'est plus affichée sur la page.
+- **À faire :** chiffre d'affaires, taux de remplissage, clients qui reviennent, meilleures ventes ; par personne et par période.
+- **Fini quand :** les chiffres correspondent aux clôtures de caisse.
+- **Sur la page :** à décider, voir « Décisions à prendre ».
+
+### 2.3 Des accès selon le rôle
+- **Aujourd'hui :** le rôle d'un collaborateur est un simple libellé, sans droits associés.
+- **À faire :** gérant, responsable et collaborateur, avec des droits sur la caisse, les réglages et les clients.
+- **Fini quand :** un collaborateur consulte son agenda sans voir le chiffre d'affaires du salon.
+- **Sur la page :** « Un accès pour chaque collaborateur ».
+
+### 2.4 Piloter plusieurs salons
+- **Aujourd'hui :** on passe d'un salon à l'autre, sans vue commune, et chaque salon a son propre abonnement.
+- **À faire :** un tableau de bord commun, une facture unique, la copie des prestations d'un salon à l'autre.
+- **Fini quand :** un gérant de trois salons suit et paie tout au même endroit.
+- **Sur la page :** remplacer « Sur devis » par un prix, si on le souhaite.
+- **Dépend de :** 1.1 et 2.2.
+
+## Étape 3 : des options en plus
+
+### 3.1 Rappels par SMS
+- **Aujourd'hui :** l'envoi est écrit, mais aucun compte SMS n'est branché.
+- **À faire :** ouvrir le compte, fixer un nombre de SMS inclus et le prix au-delà. Un SMS a un coût, contrairement à un e-mail.
+- **Sur la page :** le mot « SMS » apparaît tout seul dès que le compte est branché.
+
+### 3.2 Acompte à la réservation
+- **Aujourd'hui :** le salon peut le régler, mais il n'est pas demandé, faute d'écran de paiement.
+- **À faire :** l'écran de paiement, le versement au salon et le remboursement en cas d'annulation. Ensuite seulement, activer `ONLINE_PAYMENTS_ENABLED`.
+- **Sur la page :** réécrire la question « Puis-je demander un acompte ? ».
+- **Dépend de :** 1.1.
+
+### 3.3 Import des clients
+- **Aujourd'hui :** les clients s'ajoutent un par un.
+- **À faire :** import d'un fichier, avec aperçu et détection des doublons.
+- **Attention :** un client importé compte comme un habitué, donc sans commission.
+- **Sur la page :** réécrire la question sur l'import.
+
+### 3.4 Mise en avant dans la recherche
+- **Aujourd'hui :** la case existe dans l'administration, sans aucun effet. Elle n'est plus affichée sur la page.
+- **À faire :** soit la construire, avec la mention « Sponsorisé » visible des clients, soit supprimer la case.
+
+## Décisions à prendre
+
+| Question | Ma recommandation |
+|---|---|
+| Statistiques pour tous, ou à partir de « Maison & Équipe » ? | Les chiffres simples pour tous, le détail par personne à partir de « Maison & Équipe » |
+| Remise annuelle : garder 20 % ou « 2 mois offerts » ? | « 2 mois offerts », plus parlant ; il faudrait passer à 32,50 € et 57,50 € par mois |
+| Commission sur les produits ? | Aucune au lancement ; si elle est activée, l'annoncer dans les questions fréquentes |
+| Mise en avant payante ? | Non : elle abîmerait la confiance dans la recherche |
+
+## Ordre conseillé
+
+1. Compte de paiement (1.1) et e-mail commercial (1.4)
+2. Alerte de fin d'essai (1.2)
+3. Cabines (2.1) : court, et rend la limite réelle
+4. Relevé de commission (1.3)
+5. Accès par rôle (2.3), puis statistiques (2.2)
+6. Acompte (3.2) et SMS (3.1)
+7. Import (3.3), plusieurs salons (2.4)

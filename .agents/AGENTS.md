@@ -1,4 +1,4 @@
-# Directives de Style & Règles de Code (Auto-Stop)
+# Directives de Style & Règles de Code
 
 ## 1. Interdiction des Icônes & Badges Génériques IA
 - **Ne jamais utiliser l'icône Sparkles** (`LuSparkles`, `IoSparkles`, `✨`, etc.).
@@ -6,14 +6,14 @@
 - Conserver des titres de section propres, sobres, et directement alignés avec l'identité éditoriale de la marque.
 
 ## 2. Standardisation Typographique & Composants Tailwind
-- **Privilégier systématiquement les classes typographiques standard de Tailwind CSS** (`text-xs`, `text-sm`, `text-base`, `text-lg`, `text-xl`, `text-2xl`, `text-3xl`, `text-4xl`, `text-5xl`).
+- **Privilégier systématiquement les classes typographiques standard de Tailwind CSS** (`text-sm` minumum, `text-base`, `text-lg`, `text-xl`, `text-2xl`, `text-3xl`, `text-4xl`, `text-5xl`).
 - **Éviter les valeurs arbitraires en crochets** (ex : `text-[11px]`, `text-[20px]`, `text-[13px]`) sauf contrainte de layout SVG indispensable.
 - **Réutilisation des composants d'interface** : Utiliser les classes de composants globales déclarées dans `globals.css` (`.btn-primary`, `.btn-secondary`, `.btn-dark`, `.btn-outline`, `.btn-ghost`, `.input`, etc.) ou des composants UI modulaires pour éviter les répétitions de classes utilitaires et garantir une uniformité parfaite.
 
 ## 3. Direction Artistique (DA) & Palette de Couleurs
 - **Conserver la palette primaire et secondaire officielle** définie dans `globals.css` :
-  - Primaire : Bleu Marine (`var(--primary-500)` `#82385a`, `bg-primary-500`, `text-primary-600`, etc.).
-  - Secondaire : Or / Ambre (`var(--secondary-500)` `#6b6256`, `bg-secondary-500`, `text-secondary-600`, etc.).
+  - Primaire : Bleu Marine (`var(--primary-500)`, `bg-primary-500`, `text-primary-600`, etc.).
+  - Secondaire : Or / Ambre (`var(--secondary-500)`, `bg-secondary-500`, `text-secondary-600`, etc.).
 - **Interdiction Formelle des Dégradés (NO GRADIENT)** :
   - Ne jamais utiliser de dégradés (`linear-gradient`, `bg-gradient-to-*`, etc.) sur l'application. Utiliser uniquement des aplats de couleurs solides ou des masques opaques unis.
 - **Ne jamais réintroduire de vert `#0E7C66` en dur** ni de couleurs hors charte graphique.
@@ -39,7 +39,7 @@
 ## 8. Interdiction de la Surcharge des Composants Tailwind
 - **Interdiction de surcharger excessivement les composants Tailwind globaux** (ex : `btn-navy`, `btn-outline`, `input`, etc.).
 - Lorsqu'un composant réutilisable est appliqué, ne pas ré-ajouter une longue liste de classes utilitaires redondantes (paddings, typographies, ombres, flexions).
-- **Mauvais exemple à proscrire** : `className="shrink-0 text-xs sm:text-sm px-5 py-2.5 inline-flex items-center gap-1.5 font-extrabold shadow-sm"`
+- **Mauvais exemple à proscrire** : `className="shrink-0 text-sm sm:text-base px-5 py-2.5 inline-flex items-center gap-1.5 font-extrabold shadow-sm"`
 - **Bon exemple à privilégier** : `className="shrink-0"` (laisser la classe composant globale de `globals.css` gérer le style, le padding, l'alignement et la typographie).
 
 ## 9. Interdiction des Couleurs Hexadécimales en Dur (`bg-[#...]`, `text-[#...]`)
@@ -99,3 +99,13 @@
 ## 18. Affichage Conditionnel & Feature Gating pendant le Chargement
 - **Interdiction de charger un état verrouillé (Feature Gated) par défaut** : Si l'accès à une fonctionnalité dépend d'une donnée en cours de chargement (ex : plan d'abonnement `subscriptionPlan`), ne jamais afficher l'UI de verrouillage (ex : icône de cadenas) pendant le chargement.
 - **Squelette Ciblé pour le Chargement** : Afficher un squelette (skeleton inline) ciblé à la place du cadenas ou de l'indicateur de restriction pendant le chargement de la donnée, pour éviter le "flickering" (l'icône apparaît puis disparaît une fois la donnée chargée). L'expérience utilisateur (UX) ne doit jamais tromper l'utilisateur.
+
+## 19. Interdiction Formelle des Effets de Zoom / Agrandissement au Survol (`hover:scale`)
+- **Interdiction absolue d'utiliser `hover:scale-*` ou `group-hover:scale-*`** (ex : `hover:scale-105`, `group-hover:scale-104`, `hover:scale-102`, `scale-105`, etc.) sur les images, cartes, icônes, conteneurs ou boutons.
+- **Interdiction des règles CSS appliquant un `scale` au survol** (ex : `.tile:hover .tile-media { @apply scale-105 }`).
+- **Privilégier des micro-interactions sobres, stables et luxueuses** conformes à la DA Belora :
+  - Transitions douces de bordure (`hover:border-neutral-300`, `hover:border-primary-600/80`).
+  - Ombres portées délicates (`hover:shadow-md`, `hover:shadow-xs`).
+  - Changements de teintes de fond ou de texte (`group-hover:text-primary-600`, `hover:bg-neutral-50`).
+  - Déplacements discrets d'icônes d'action (`group-hover:translate-x-0.5`, `group-hover:-translate-y-0.5`).
+- Les éléments doivent rester stables et fixes dans leur conteneur sans zoom ni effet de pulsation saccadé.
