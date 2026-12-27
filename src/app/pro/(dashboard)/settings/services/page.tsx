@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import {
+  Armchair,
   Plus,
   Trash2,
   Copy,
@@ -13,6 +14,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api-client";
+import { ResourcesModal } from "@/components/pro-dashboard/settings/resources-modal";
 import { ServiceEditModal } from "@/components/pro-dashboard/settings/service-edit-modal";
 import { MassPriceModal } from "@/components/pro-dashboard/settings/mass-price-modal";
 import { Modal } from "@/components/pro-dashboard/ui/modal";
@@ -71,7 +73,8 @@ export default function ServicesSettingsPage() {
     staleTime: 60_000,
   });
 
-  const { data: resourcesData } = useQuery({
+  const [isResourcesOpen, setIsResourcesOpen] = useState(false);
+  const { data: resourcesData, isError: isResourcesError, refetch: refetchResources } = useQuery({
     queryKey: ["pro", "resources"],
     queryFn: async () => {
       const res = await apiClient.get<{ resources: ProResource[] }>(
@@ -301,6 +304,15 @@ export default function ServicesSettingsPage() {
 
         <button
           type="button"
+          onClick={() => setIsResourcesOpen(true)}
+          className="btn btn-outline btn-xs flex items-center gap-1.5"
+        >
+          <Armchair className="w-3.5 h-3.5" />
+          <span>Cabines et postes</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => {
             setEditingService(null);
             setIsServiceModalOpen(true);
@@ -418,7 +430,7 @@ export default function ServicesSettingsPage() {
 
                             {srv.breakDurationMinutes && srv.breakDurationMinutes > 0 ? (
                               <span className="text-xs text-primary-700 font-medium block mt-0.5">
-                                Temps de pose autonome : {srv.breakDurationMinutes} min
+                                Dont {srv.breakDurationMinutes} min de pose
                               </span>
                             ) : null}
                           </div>
@@ -481,6 +493,14 @@ export default function ServicesSettingsPage() {
         staffList={staffList}
         resourceList={resourceList}
         onSave={handleSaveService}
+      />
+
+      <ResourcesModal
+        isOpen={isResourcesOpen}
+        onClose={() => setIsResourcesOpen(false)}
+        resources={resourceList}
+        isError={isResourcesError}
+        onRetry={() => refetchResources()}
       />
 
       {/* Modale Édition des prix en masse */}

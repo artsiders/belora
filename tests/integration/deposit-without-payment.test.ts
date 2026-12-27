@@ -11,6 +11,8 @@ let venueId: string;
 let serviceId: string;
 let staffId: string;
 
+const week = [0, 1, 2, 3, 4, 5, 6];
+
 const inDays = (days: number, hour: number) => {
   const d = new Date();
   d.setDate(d.getDate() + days);
@@ -35,7 +37,8 @@ beforeAll(async () => {
     data: {
       slug, name: "Salon Acompte", address: "1 rue du Test", postalCode: "75001", city: "Paris", latitude: 0, longitude: 0, ownerId,
       onlinePaymentMode: "DEPOSIT", depositScope: "ALL_SERVICES", depositPercentage: 30,
-      staff: { create: { name: "Zoé", role: "Coiffeuse", color: "#82385a" } },
+      openingHours: { create: week.map((dayOfWeek) => ({ dayOfWeek, isOpen: true, openTime: "08:00", closeTime: "20:00" })) },
+      staff: { create: { name: "Zoé", role: "Coiffeuse", color: "#82385a", schedules: { create: week.map((dayOfWeek) => ({ dayOfWeek, plannedStart: "08:00", plannedEnd: "20:00" })) } } },
       serviceCategories: { create: { name: "Coupes" } },
     },
     include: { staff: true, serviceCategories: true },
@@ -46,6 +49,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (!venueId) return; // sans identifiant, le filtre viserait tous les salons
   await db.saleTicket.deleteMany({ where: { venueId } });
   await db.booking.deleteMany({ where: { venueId } });
   await db.venue.deleteMany({ where: { id: venueId } });

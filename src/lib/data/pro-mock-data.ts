@@ -44,6 +44,8 @@ export interface ProResource {
   id: string;
   name: string;
   type: "cabin" | "chair" | "room";
+  /** Libellé saisi par le salon : « Cabine », « Fauteuil »… */
+  typeLabel?: string;
   color: string;
   active: boolean;
 }
@@ -57,8 +59,12 @@ export interface ProService {
   priceEuros: number;
   depositRequired: boolean;
   depositAmountEuros: number;
+  /** Début de la pose ; null = au milieu de la prestation. */
+  breakStartMinutes?: number | null;
+  /** Vide = toute l'équipe. */
   assignedStaffIds: string[];
-  requiredResourceId?: string;
+  /** Une place libre parmi celles-ci ; vide = aucune requise. */
+  requiredResourceIds?: string[];
   description: string;
 }
 
@@ -84,6 +90,9 @@ export interface ProAppointment {
   date: string; // "2026-11-04"
   startTime: string; // "10:00"
   endTime: string; // "10:45"
+  /** Temps de pose : le collaborateur est libre entre les deux. */
+  pauseStart?: string;
+  pauseEnd?: string;
   price: number;
   depositPaid: number;
   status: "confirmed" | "in_progress" | "completed" | "cancelled" | "no_show";
@@ -340,7 +349,7 @@ export const MOCK_SERVICES: ProService[] = [
     depositRequired: true,
     depositAmountEuros: 15,
     assignedStaffIds: ["staff-1", "staff-2", "staff-4"],
-    requiredResourceId: "res-1",
+    requiredResourceIds: ["res-1"],
     description:
       "Diagnostic morphologique, lavage aux poudres ayurvédiques, coupe sur cheveux secs et mise en forme délicate.",
   },
@@ -353,7 +362,7 @@ export const MOCK_SERVICES: ProService[] = [
     depositRequired: true,
     depositAmountEuros: 25,
     assignedStaffIds: ["staff-1", "staff-2"],
-    requiredResourceId: "res-1",
+    requiredResourceIds: ["res-1"],
     description:
       "Coupe d'auteur accompagnée d'un masque restructurant sous vapeur tiède.",
   },
@@ -366,7 +375,7 @@ export const MOCK_SERVICES: ProService[] = [
     depositRequired: false,
     depositAmountEuros: 0,
     assignedStaffIds: ["staff-2", "staff-4"],
-    requiredResourceId: "res-1",
+    requiredResourceIds: ["res-1"],
     description: "Rafraîchissement des pointes et contours pour habitué.",
   },
   // Coloration Végétale
@@ -380,7 +389,7 @@ export const MOCK_SERVICES: ProService[] = [
     depositRequired: true,
     depositAmountEuros: 45,
     assignedStaffIds: ["staff-1", "staff-4"],
-    requiredResourceId: "res-2",
+    requiredResourceIds: ["res-2"],
     description:
       "Bilan couleur exhaustif, gommage à l'argile, application des pigments 100% naturels et séchage texturé.",
   },
@@ -394,7 +403,7 @@ export const MOCK_SERVICES: ProService[] = [
     depositRequired: true,
     depositAmountEuros: 60,
     assignedStaffIds: ["staff-1"],
-    requiredResourceId: "res-2",
+    requiredResourceIds: ["res-2"],
     description:
       "Éclaircissement sans ammoniaque à base de silice et d'argile blanche. Nuances fondues et reflets soyeux.",
   },
@@ -407,7 +416,7 @@ export const MOCK_SERVICES: ProService[] = [
     depositRequired: true,
     depositAmountEuros: 20,
     assignedStaffIds: ["staff-1", "staff-4"],
-    requiredResourceId: "res-2",
+    requiredResourceIds: ["res-2"],
     description:
       "Rituel d'entretien pour réveiller la brillance naturelle et gainer la fibre capillaire.",
   },
@@ -421,7 +430,7 @@ export const MOCK_SERVICES: ProService[] = [
     depositRequired: true,
     depositAmountEuros: 40,
     assignedStaffIds: ["staff-3"],
-    requiredResourceId: "res-3",
+    requiredResourceIds: ["res-3"],
     description:
       "Massage ancestral lifting naturel combinant pressions faciales et décontraction de la nuque en cabine privée.",
   },
@@ -434,7 +443,7 @@ export const MOCK_SERVICES: ProService[] = [
     depositRequired: false,
     depositAmountEuros: 0,
     assignedStaffIds: ["staff-3", "staff-1"],
-    requiredResourceId: "res-3",
+    requiredResourceIds: ["res-3"],
     description:
       "Purification en profondeur, application d'un cataplasme chaud et massage crânien apaisant.",
   },

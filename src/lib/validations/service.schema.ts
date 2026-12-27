@@ -47,3 +47,28 @@ export const updateServiceSchema = serviceObjectSchema.partial().extend({
 });
 
 export type UpdateServiceInput = z.infer<typeof updateServiceSchema>;
+
+/** Durée, temps de pose, personnes habilitées et cabines d'une prestation. */
+export const serviceCapacitySchema = z
+  .object({
+    durationMinutes: z.number({ error: "Indiquez la durée." }).int().min(5, "La durée minimale est de 5 minutes").max(480, "La durée maximale est de 8 heures (480 min)"),
+    breakDurationMinutes: z.number({ error: "Indiquez le temps de pose." }).int().min(0, "Le temps de pose ne peut pas être négatif").max(240, "Le temps de pose maximal est de 4 heures"),
+    breakStartMinutes: z.number({ error: "Indiquez le début de la pose." }).int().min(0, "Le début de la pose ne peut pas être négatif").nullable(),
+    assignedStaffIds: z.array(z.string()).optional(),
+    requiredResourceIds: z.array(z.string()).optional(),
+  })
+  .refine((s) => s.breakDurationMinutes === 0 || s.breakDurationMinutes < s.durationMinutes, {
+    message: "Le temps de pose doit être plus court que la durée totale.",
+    path: ["breakDurationMinutes"],
+  })
+  .refine((s) => s.breakDurationMinutes === 0 || s.breakStartMinutes === null || s.breakStartMinutes + s.breakDurationMinutes <= s.durationMinutes, {
+    message: "La pose doit se terminer avant la fin de la prestation.",
+    path: ["breakStartMinutes"],
+  });
+
+export const resourceSchema = z.object({
+  name: z.string().trim().min(2, "Indiquez un nom.").max(60, "60 caractères maximum."),
+  type: z.string().trim().min(2, "Indiquez un type.").max(30, "30 caractères maximum."),
+});
+
+export type ResourceInput = z.infer<typeof resourceSchema>;

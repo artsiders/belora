@@ -73,7 +73,7 @@ export function AppointmentModal({
   const [selectedClientId, setSelectedClientId] = useState(clientsList[0]?.id || "");
   const [selectedServiceId, setSelectedServiceId] = useState(servicesList[0]?.id || "");
   const [selectedStaffId, setSelectedStaffId] = useState(defaultStaffId || staffList[0]?.id || "");
-  const [selectedResourceId, setSelectedResourceId] = useState(defaultResourceId || resourceList[0]?.id || "");
+  const [selectedResourceId, setSelectedResourceId] = useState(defaultResourceId || "");
   const [startTime, setStartTime] = useState(defaultTime);
   const [customNotes, setCustomNotes] = useState("");
 
@@ -88,11 +88,10 @@ export function AppointmentModal({
       if (defaultStaffId) setSelectedStaffId(defaultStaffId);
       else if (staffList[0]?.id && !selectedStaffId) setSelectedStaffId(staffList[0].id);
       if (defaultResourceId) setSelectedResourceId(defaultResourceId);
-      else if (resourceList[0]?.id && !selectedResourceId) setSelectedResourceId(resourceList[0].id);
       if (defaultTime) setStartTime(defaultTime);
       setIsQuickAddClientOpen(false);
     }
-  }, [isOpen, localClients, servicesList, staffList, resourceList, defaultStaffId, defaultResourceId, defaultTime, selectedClientId, selectedServiceId, selectedStaffId, selectedResourceId]);
+  }, [isOpen, localClients, servicesList, staffList, defaultStaffId, defaultResourceId, defaultTime, selectedClientId, selectedServiceId, selectedStaffId]);
 
   const activeService = servicesList.find((s) => s.id === selectedServiceId);
   const activeClient = localClients.find((c) => c.id === selectedClientId);
@@ -499,7 +498,7 @@ export function AppointmentModal({
             value: s.id,
             label: s.name,
             sublabel: `${s.durationMinutes} min${
-              s.breakDurationMinutes ? ` • Pause pose : ${s.breakDurationMinutes} min` : ""
+              s.breakDurationMinutes ? `, dont ${s.breakDurationMinutes} min de pose` : ""
             }`,
             badge: `${s.priceEuros} €`,
             badgeVariant: "info",
@@ -518,14 +517,12 @@ export function AppointmentModal({
             options={staffList.map((st) => ({
               value: st.id,
               label: st.name,
-              sublabel: st.role,
               avatarInitials: st.name
                 .split(" ")
                 .map((n) => n[0])
                 .join("")
                 .slice(0, 2)
                 .toUpperCase(),
-              badge: st.role,
             }))}
           />
 
@@ -537,13 +534,11 @@ export function AppointmentModal({
             options={[
               {
                 value: "",
-                label: "Sans cabine assignée",
-                sublabel: "Attribution automatique selon disponibilité",
+                label: activeService?.requiredResourceIds?.length ? "La première libre" : "Aucune",
               },
               ...resourceList.map((r) => ({
                 value: r.id,
                 label: r.name,
-                sublabel: r.type,
               })),
             ]}
           />

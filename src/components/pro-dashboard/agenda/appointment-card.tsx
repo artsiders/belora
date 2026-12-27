@@ -12,7 +12,51 @@ interface AppointmentCardProps {
   onClick: (appointment: ProAppointment) => void;
 }
 
-export function AppointmentCard({
+interface AppointmentBlocksProps extends Pick<AppointmentCardProps, "appointment" | "colorBorder" | "onClick"> {
+  /** Sépare les moments avec le client du temps de pose. */
+  split: boolean;
+  getPosition: (start: string, end: string) => { topPx: number; heightPx: number };
+}
+
+/** Un rendez-vous dans la grille ; pendant la pose, la colonne reste libre pour un autre client. */
+export function AppointmentBlocks({ appointment, split, getPosition, colorBorder = "#82385a", onClick }: AppointmentBlocksProps) {
+  const { startTime, endTime, pauseStart, pauseEnd } = appointment;
+  if (!split || !pauseStart || !pauseEnd) {
+    return <AppointmentCard appointment={appointment} {...getPosition(startTime, endTime)} colorBorder={colorBorder} onClick={onClick} />;
+  }
+  const pause = getPosition(pauseStart, pauseEnd);
+  const after = getPosition(pauseEnd, endTime);
+  return (
+    <>
+      {pauseStart > startTime && (
+        <AppointmentCard appointment={appointment} {...getPosition(startTime, pauseStart)} colorBorder={colorBorder} onClick={onClick} />
+      )}
+      {/* Sous les cartes, et sans capter le clic : on peut y placer un autre rendez-vous */}
+      <div
+        style={{ top: pause.topPx, height: pause.heightPx - 2 }}
+        className="absolute inset-x-1 pointer-events-none border border-dashed border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-600 truncate"
+      >
+        Pose, libre jusqu&apos;à {pauseEnd}
+      </div>
+      {endTime > pauseEnd && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onClick(appointment);
+          }}
+          style={{ top: after.topPx, height: after.heightPx - 2 }}
+          className="absolute inset-x-1 z-10 flex items-start overflow-hidden border border-neutral-200/90 bg-white px-3 py-2 text-start text-sm shadow-2xs hover:border-neutral-400/90 transition-colors cursor-pointer"
+        >
+          <span className="absolute start-0 inset-y-0 w-0.5" style={{ backgroundColor: colorBorder }} />
+          <span className="truncate font-semibold text-neutral-900">Suite, {appointment.clientName}</span>
+        </button>
+      )}
+    </>
+  );
+}
+
+function AppointmentCard({
   appointment,
   topPx,
   heightPx,

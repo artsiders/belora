@@ -8,6 +8,8 @@ export interface BookableService {
   name: string;
   durationMinutes: number;
   priceCents: number;
+  /** Personnes habilitées ; vide = toute l'équipe. */
+  staffIds: string[];
 }
 
 export interface BookingVenue {
@@ -39,7 +41,7 @@ export async function getBookingVenue(slug: string): Promise<BookingVenue | null
     include: {
       activity: { select: { clientNotes: true } },
       reviews: { select: { rating: true } },
-      serviceCategories: { orderBy: { order: "asc" }, include: { services: { where: { isActive: true }, orderBy: { order: "asc" } } } },
+      serviceCategories: { orderBy: { order: "asc" }, include: { services: { where: { isActive: true }, orderBy: { order: "asc" }, include: { staff: { select: { id: true } } } } } },
       staff: { where: { isActive: true }, select: { id: true, name: true, role: true, avatarUrl: true } },
     },
   });
@@ -51,7 +53,7 @@ export async function getBookingVenue(slug: string): Promise<BookingVenue | null
     onlineBookingEnabled: v.onlineBookingEnabled, allowStaffChoice: v.allowStaffChoice, maxAdvanceDays: v.maxBookingAdvanceDays,
     cancellationDelayHours: v.cancellationDelayHours, clientNotes: v.activity?.clientNotes ?? true,
     nextDate: (await findNextSlot({ ...v, services }))?.date ?? null,
-    services: services.map((s) => ({ id: s.id, name: s.name, durationMinutes: s.durationMinutes, priceCents: s.priceCents })),
+    services: services.map((s) => ({ id: s.id, name: s.name, durationMinutes: s.durationMinutes, priceCents: s.priceCents, staffIds: s.staff.map((x) => x.id) })),
     staff: v.staff,
   };
 }

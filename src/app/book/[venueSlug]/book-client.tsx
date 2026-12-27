@@ -178,6 +178,12 @@ export function BookClient({ venue }: BookClientProps) {
     setSelectedTimeSlot("");
   }, [selectedDayCode, selectedArtisan]);
 
+  // Une même personne réalise tout le rendez-vous : on ne propose que celles habilitées partout
+  const ableStaff = venue.staff.filter((m) =>
+    selectedServices.every((s) => s.staffIds.length === 0 || s.staffIds.includes(m.id)),
+  );
+  const needsTwoBookings = selectedServices.length > 1 && ableStaff.length === 0;
+
   // Calculs financiers
   const totalDuration = selectedServices.reduce(
     (acc, s) => acc + s.durationMinutes,
@@ -187,6 +193,7 @@ export function BookClient({ venue }: BookClientProps) {
 
   const toggleService = (service: BookableService) => {
     setSelectedTimeSlot(""); // la durée change : le créneau est à rechoisir
+    setSelectedArtisan("any"); // la personne choisie ne fait peut-être pas cette prestation
     const exists = selectedServices.some((s) => s.id === service.id);
     if (exists) {
       if (selectedServices.length > 1) {
@@ -205,7 +212,7 @@ export function BookClient({ venue }: BookClientProps) {
   // Soumission finale de la réservation vers /api/bookings
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedTimeSlot && !isGift) {
+    if (!selectedTimeSlot) {
       setSubmitError("Veuillez sélectionner un horaire de rendez-vous.");
       setStep(3);
       return;
@@ -218,13 +225,12 @@ export function BookClient({ venue }: BookClientProps) {
 
     try {
       // Heure exacte du créneau calculée par le moteur (dans le fuseau du salon)
-      const effectiveSlot = selectedTimeSlot || "10:00";
-      const slotStart = availableSlots.find((s) => s.time === effectiveSlot)?.startTime;
-      const [hours, minutes] = effectiveSlot.split(":").map(Number);
-      const bookingDate = slotStart
-        ? new Date(slotStart)
-        : new Date(`${selectedDayCode || upcomingDays[0]?.dayCode}T00:00:00Z`);
-      if (!slotStart) bookingDate.setUTCHours(hours, minutes, 0, 0);
+      const slotStart = availableSlots.find((s) => s.time === selectedTimeSlot)?.startTime;
+      if (!slotStart) {
+        setSubmitError("Ce créneau n'est plus libre. Choisissez un autre horaire.");
+        setStep(3);
+        return;
+      }
 
       const computedNotes = [
         isGift ? "[RENDEZ-VOUS OFFERT]" : null,
@@ -243,7 +249,7 @@ export function BookClient({ venue }: BookClientProps) {
         venueId: venue.id,
         serviceIds: selectedServices.map((s) => s.id),
         staffId: selectedArtisan !== "any" ? selectedArtisan : null,
-        startTime: bookingDate.toISOString(),
+        startTime: slotStart,
         clientName:
           isGift && recipientName.trim()
             ? `${customerName.trim()} (pour ${recipientName.trim()})`
@@ -280,6 +286,7 @@ export function BookClient({ venue }: BookClientProps) {
         err?.error ||
         "Impossible de finaliser la réservation. Veuillez vérifier vos informations et réessayer.";
       setSubmitError(message);
+      void refetchSlots(); // le créneau a pu partir entre-temps
       stepRefs.current[4]?.scrollIntoView({ behavior: "smooth", block: "start" });
     } finally {
       setIsSubmitting(false);
@@ -501,11 +508,16 @@ export function BookClient({ venue }: BookClientProps) {
                   );
                 })}
 
+                {needsTwoBookings && (
+                  <p role="alert" className="text-sm text-rose-700">
+                    Ces prestations ne sont pas faites par la même personne. Réservez-les en deux rendez-vous.
+                  </p>
+                )}
                 <div className="pt-4 hidden lg:flex justify-end">
                   <button
                     type="button"
                     onClick={() => setStep(allowStaffChoice ? 2 : 3)}
-                    disabled={selectedServices.length === 0}
+                    disabled={selectedServices.length === 0 || needsTwoBookings}
                     className="btn btn-primary inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <span>{allowStaffChoice ? "Choisir la personne" : "Choisir la date et l'heure"}</span>
@@ -586,7 +598,7 @@ export function BookClient({ venue }: BookClientProps) {
                 </div>
 
                 {/* Liste des membres de l'équipe */}
-                {venue.staff.map((member) => (
+                {ableStaff.map((member) => (
                   <div
                     key={member.id}
                     onClick={() => setSelectedArtisan(member.id)}
@@ -1047,7 +1059,7 @@ export function BookClient({ venue }: BookClientProps) {
             key="next"
             type="button"
             onClick={() => setStep(step === 1 ? (allowStaffChoice ? 2 : 3) : step === 2 ? 3 : 4)}
-            disabled={step === 1 ? selectedServices.length === 0 : step === 3 && !selectedTimeSlot}
+            disabled={step === 1 ? selectedServices.length === 0 || needsTwoBookings : step === 3 && !selectedTimeSlot}
             className="btn btn-primary shrink-0"
           >
             {step === 1 && allowStaffChoice ? "Choisir la personne" : step === 3 ? "Continuer" : "Choisir l'heure"}

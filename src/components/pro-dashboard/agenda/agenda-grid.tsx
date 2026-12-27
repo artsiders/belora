@@ -14,7 +14,7 @@ import {
   ProResource,
   ProAppointment,
 } from "@/lib/data/pro-mock-data";
-import { AppointmentCard } from "@/components/pro-dashboard/agenda/appointment-card";
+import { AppointmentBlocks } from "@/components/pro-dashboard/agenda/appointment-card";
 
 interface AgendaGridProps {
   staffList: ProStaffMember[];
@@ -39,13 +39,16 @@ const HOUR_HEIGHT = 80; // 80px per hour
 export function AgendaGrid({
   staffList,
   resourceList,
-  appointments,
+  appointments: allAppointments,
   intervalMinutes,
   viewMode = "day",
   currentDate = new Date(),
   onSelectAppointment,
   onSlotClick,
 }: AgendaGridProps) {
+  // Un rendez-vous annulé libère sa place : il ne doit pas cacher le créneau
+  const appointments = useMemo(() => allAppointments.filter((a) => a.status !== "cancelled"), [allAppointments]);
+
   // Filtre d'affichage des colonnes en vue Jour (Collaborateurs vs Cabines vs Tous)
   const [dayColumnFilter, setDayColumnFilter] = useState<
     "staff" | "resource" | "all"
@@ -116,7 +119,7 @@ export function AgendaGrid({
     return Array.from({ length: 7 }).map((_, i) => {
       const d = new Date(monday);
       d.setDate(monday.getDate() + i);
-      const iso = d.toISOString().split("T")[0];
+      const iso = d.toLocaleDateString("en-CA"); // date locale : en UTC, minuit tombe la veille
       const dayName = d.toLocaleDateString("fr-FR", { weekday: "short" });
       const dayNum = d.toLocaleDateString("fr-FR", {
         day: "numeric",
@@ -222,9 +225,7 @@ export function AgendaGrid({
                 options={staffList.map((s) => ({
                   value: s.id,
                   label: s.name,
-                  sublabel: s.role,
                   avatarInitials: s.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase(),
-                  badge: s.role,
                 }))}
               />
             </div>
@@ -302,7 +303,7 @@ export function AgendaGrid({
           <div className="flex-1 flex divide-x divide-neutral-200/80 min-w-max">
             {weekDays.map((day) => {
               const count = appointments.filter(
-                (apt) => apt.staffId === activeWeekStaff.id
+                (apt) => apt.staffId === activeWeekStaff.id && apt.date === day.iso
               ).length;
 
               return (
@@ -413,16 +414,13 @@ export function AgendaGrid({
 
                   {/* Rendez-vous positionnés */}
                   {colAppointments.map((apt) => {
-                    const { topPx, heightPx } = getPosition(
-                      apt.startTime,
-                      apt.endTime
-                    );
                     return (
-                      <AppointmentCard
-                        key={`${col.type}-${apt.id}`}
+                      <AppointmentBlocks
+                        key={`${col.type}-${apt.id}-${apt.startTime}`}
                         appointment={apt}
-                        topPx={topPx}
-                        heightPx={heightPx}
+                        // La cabine reste prise pendant la pose
+                        split={col.type === "staff"}
+                        getPosition={getPosition}
                         colorBorder={col.color}
                         onClick={onSelectAppointment}
                       />
@@ -441,7 +439,7 @@ export function AgendaGrid({
           <div className="flex-1 flex divide-x divide-neutral-200/80">
             {weekDays.map((day) => {
               const dayAppointments = appointments.filter(
-                (apt) => apt.staffId === activeWeekStaff.id
+                (apt) => apt.staffId === activeWeekStaff.id && apt.date === day.iso
               );
 
               return (
@@ -484,16 +482,12 @@ export function AgendaGrid({
 
                   {/* Rendez-vous positionnés */}
                   {dayAppointments.map((apt) => {
-                    const { topPx, heightPx } = getPosition(
-                      apt.startTime,
-                      apt.endTime
-                    );
                     return (
-                      <AppointmentCard
-                        key={`week-apt-${apt.id}`}
+                      <AppointmentBlocks
+                        key={`week-apt-${apt.id}-${apt.startTime}`}
                         appointment={apt}
-                        topPx={topPx}
-                        heightPx={heightPx}
+                        split
+                        getPosition={getPosition}
                         colorBorder={activeWeekStaff.color}
                         onClick={onSelectAppointment}
                       />

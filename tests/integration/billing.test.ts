@@ -4,6 +4,7 @@ import { GET as getPlansRoute } from "@/app/api/plans/route";
 import { POST as createPlanRoute } from "@/app/api/admin/plans/route";
 import { DELETE as deletePlanRoute } from "@/app/api/admin/plans/[id]/route";
 import { POST as createBookingRoute } from "@/app/api/bookings/route";
+import { firstFreeSlot } from "../helpers/free-slot";
 import { assertWithinPlanLimit, PlanLimitError } from "@/modules/billing/subscription.service";
 
 const adminEmail = "admin@yopmail.com";
@@ -97,10 +98,8 @@ describe("Forfaits, limites et commission d'acquisition", () => {
     }
   });
 
-  const book = async (email: string, source: "marketplace" | "direct", dayOffset: number) => {
-    const start = new Date();
-    start.setDate(start.getDate() + dayOffset);
-    start.setUTCHours(9, 0, 0, 0);
+  const book = async (email: string, source: "marketplace" | "direct") => {
+    const slot = await firstFreeSlot({ venueId, serviceIds: [serviceId], staffId });
     const res = await createBookingRoute(
       new Request("http://localhost:3000/api/bookings", {
         method: "POST",
@@ -109,7 +108,7 @@ describe("Forfaits, limites et commission d'acquisition", () => {
           venueId,
           serviceIds: [serviceId],
           staffId,
-          startTime: start.toISOString(),
+          startTime: slot.startTime,
           clientName: "Client Facturation",
           clientPhone: `06${Math.floor(10000000 + Math.random() * 89999999)}`,
           clientEmail: email,
@@ -126,16 +125,16 @@ describe("Forfaits, limites et commission d'acquisition", () => {
     const saved = { commissionMode: setting.commissionMode };
     await db.platformSetting.update({ where: { id: setting.id }, data: { commissionMode: "NEW_CLIENTS_ONLY" } });
     try {
-      const first = await book(testEmails[0], "marketplace", 40);
+      const first = await book(testEmails[0], "marketplace");
       expect(first.isNewClient).toBe(true);
       expect(first.channel).toBe("MARKETPLACE");
       expect(first.commissionCents).toBeGreaterThan(0);
 
-      const repeat = await book(testEmails[0], "marketplace", 41);
+      const repeat = await book(testEmails[0], "marketplace");
       expect(repeat.isNewClient).toBe(false);
       expect(repeat.commissionCents).toBe(0);
 
-      const direct = await book(testEmails[1], "direct", 42);
+      const direct = await book(testEmails[1], "direct");
       expect(direct.channel).toBe("DIRECT_LINK");
       expect(direct.commissionCents).toBe(0);
     } finally {
