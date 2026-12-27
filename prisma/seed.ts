@@ -4,6 +4,7 @@ import { PrismaClient, Role, VenueStatus, BookingStatus, PaymentStatus, PaymentM
 import bcrypt from "bcryptjs";
 import "dotenv/config";
 import { bootstrapBilling } from "../src/modules/billing/bootstrap";
+import { seedDemoVenues } from "./seed/demo";
 
 const connectionString = process.env.DIRECT_URL || process.env.DATABASE_URL;
 const pool = new Pool({ connectionString });
@@ -1018,7 +1019,7 @@ async function main() {
       name: "Clara Vasseur",
       role: "Responsable Salon & Coloriste Experte",
       color: "#82385a",
-      avatarUrl: "/images/artisans/artisan-1.jpg",
+      avatarUrl: "/images/artisans/artisan-4.jpg",
       isActive: true,
     },
   });
@@ -1072,6 +1073,9 @@ async function main() {
 
   console.log("🏛️ Created 2nd establishment (L'Atelier Botanique - Saint-Germain) for multi-site Pro.");
   console.log("⭐ Created verified reviews with owner replies.");
+  const demo = await seedDemoVenues(prisma, commonPasswordHash);
+  console.log("Salons de démonstration :", demo);
+
   // Forfaits, forfait par défaut et abonnements des établissements de démonstration
   const billing = await bootstrapBilling(prisma);
   console.log("Facturation initialisée :", billing);
@@ -1082,9 +1086,11 @@ async function main() {
 main()
   .catch((e) => {
     console.error("❌ Seed error:", e);
-    process.exit(1);
+    process.exitCode = 1;
   })
   .finally(async () => {
     await prisma.$disconnect();
     await pool.end();
+    // Les services partagés gardent leur propre connexion ouverte
+    process.exit(process.exitCode ?? 0);
   });

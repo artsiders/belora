@@ -40,6 +40,12 @@ enum PaymentStatus {
   FAILED
 }
 
+enum CancelledBy {
+  CLIENT
+  VENUE
+  PLATFORM
+}
+
 enum BookingChannel {
   MARKETPLACE // Réservation trouvée via la recherche / les pages Prestalinea
   DIRECT_LINK // Lien direct du salon (site, réseaux sociaux, QR code)
@@ -111,6 +117,8 @@ model User {
   crmProfiles   CustomerCRM[]
   reviews       Review[]
   authTokens    AuthToken[]
+  productOrders     ProductOrder[]
+  notificationsSeen NotificationSeen[]
 
   @@map("users")
 }
@@ -123,13 +131,13 @@ enum AuthTokenType {
 
 /// Jetons à usage unique envoyés par e-mail. Seul le hash SHA-256 est stocké.
 model AuthToken {
-  id        String        @id @default(cuid())
+  id            String    @id @default(cuid())
   userId    String
   type      AuthTokenType
   tokenHash String        @unique
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime      @default(now())
+  createdAt     DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -138,8 +146,8 @@ model AuthToken {
 }
 
 model Account {
-  id                String  @id @default(cuid())
-  userId            String
+  id            String    @id @default(cuid())
+  userId    String
   type              String
   provider          String
   providerAccountId String
@@ -151,8 +159,8 @@ model Account {
   id_token          String? @db.Text
   session_state     String?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -161,14 +169,14 @@ model Account {
 }
 
 model Session {
-  id           String   @id @default(cuid())
+  id            String    @id @default(cuid())
   sessionToken String   @unique
-  userId       String
+  userId    String
   expires      DateTime
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@map("sessions")
 }
@@ -176,7 +184,7 @@ model Session {
 model VerificationToken {
   identifier String
   token      String   @unique
-  expires    DateTime
+  expires      DateTime
 
   @@unique([identifier, token])
   @@map("verification_tokens")
@@ -187,7 +195,7 @@ model VerificationToken {
 // -----------------------------------------------------------------------------
 
 model Venue {
-  id                   String      @id @default(cuid())
+  id            String    @id @default(cuid())
   slug                 String      @unique
   name                 String
   tagline              String?
@@ -198,7 +206,7 @@ model Venue {
   countryCode          String      @default("FR")
   latitude             Float
   longitude            Float
-  phone                String?
+  phone         String?
   email                String?
   currency             String      @default("EUR")
   timezone             String      @default("Europe/Paris")
@@ -223,10 +231,17 @@ model Venue {
   allowStaffChoice     Boolean     @default(true) // Le client peut choisir son artisan
   cashSettings         Json?
   notificationSettings Json?
-  createdAt            DateTime    @default(now())
-  updatedAt            DateTime    @updatedAt
+  shopSettings            Json? // Réglages boutique propres au salon (voir modules/shop/settings.ts)
+  shopBlocked             Boolean           @default(false) // Boutique suspendue par l'administration
+  shopCommissionRate      Float? // Taux boutique négocié (null = taux plateforme)
+  activityId              String?
+  serviceVatRateBps       Int? // TVA des prestations propre au salon (null = taux du métier)
+  images                  String[] // Identifiants MediaAsset ; la première photo est la principale
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   owner             User               @relation("VenueOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  activity          Activity?          @relation(fields: [activityId], references: [id], onDelete: SetNull)
   openingHours      VenueOpeningHour[]
   closures          VenueClosure[]
   staff             StaffMember[]
@@ -237,15 +252,41 @@ model Venue {
   bookings          Booking[]
   saleTickets       SaleTicket[]
   products          Product[]
+  productOrders     ProductOrder[]
+  stockMovements    StockMovement[]
+  mediaAssets       MediaAsset[]
   dailyClosings     DailyClosing[]
-  reviews           Review[]
+  reviews       Review[]
   subscription      VenueSubscription?
+  notificationsSeen NotificationSeen[]
 
+  @@index([activityId])
   @@map("venues")
 }
 
+/// Métier proposé sur la plateforme, géré dans l'administration.
+model Activity {
+  id            String    @id @default(cuid())
+  slug             String   @unique // Filtre de recherche : /search?category=slug
+  name                 String
+  isActive         Boolean  @default(true) // Proposé à l'inscription et dans la recherche
+  order   Int    @default(0)
+  vatRateBps       Int      @default(2000) // TVA des prestations par défaut (0 = sans TVA)
+  commissionRate   Float? // Commission sur les rendez-vous (null = taux du forfait ou de la plateforme)
+  shopAllowed      Boolean  @default(true) // Peut ouvrir une boutique en ligne
+  clientNotes      Boolean  @default(true) // Champ libre du client à la réservation
+  icon             String? // Icône du filtre (voir modules/activities/icons.ts)
+  requiresApproval Boolean  @default(false) // Validation par l'équipe avant publication
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  venues Venue[]
+
+  @@map("activities")
+}
+
 model VenueOpeningHour {
-  id        String  @id @default(cuid())
+  id            String    @id @default(cuid())
   venueId   String
   dayOfWeek Int     // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
   openTime  String  // "09:00"
@@ -262,12 +303,12 @@ model VenueOpeningHour {
 
 /// Fermeture exceptionnelle (congés, jours fériés, travaux) : aucune réservation en ligne.
 model VenueClosure {
-  id        String   @id @default(cuid())
+  id            String    @id @default(cuid())
   venueId   String
   startDate DateTime @db.Date
   endDate   DateTime @db.Date
   label     String?
-  createdAt DateTime @default(now())
+  createdAt     DateTime  @default(now())
 
   venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
 
@@ -280,18 +321,18 @@ model VenueClosure {
 // -----------------------------------------------------------------------------
 
 model StaffMember {
-  id        String   @id @default(cuid())
+  id            String    @id @default(cuid())
   venueId   String
   userId    String?
-  name      String
+  name                 String
   role      String   // "Maître Coiffeur", "Artisan Coloriste", "Gérante"
   color     String   // Badge color for agenda e.g. "#82385a", "#b45309"
   avatarUrl String?
   isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  venue        Venue           @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
   user         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   schedules    StaffSchedule[]
   timeOffs     StaffTimeOff[]
@@ -302,14 +343,14 @@ model StaffMember {
 }
 
 model StaffSchedule {
-  id          String   @id @default(cuid())
+  id            String    @id @default(cuid())
   staffId     String
   dayOfWeek   Int      // 0-6
   plannedStart String  // "09:00"
   plannedEnd   String  // "19:00"
   breakStart   String? // "13:00"
   breakEnd     String? // "14:00"
-  isActive    Boolean  @default(true)
+  isActive  Boolean  @default(true)
 
   staff StaffMember @relation(fields: [staffId], references: [id], onDelete: Cascade)
 
@@ -318,8 +359,8 @@ model StaffSchedule {
 }
 
 model StaffTimeOff {
-  id        String   @id @default(cuid())
-  staffId   String
+  id            String    @id @default(cuid())
+  staffId     String
   startDate DateTime
   endDate   DateTime
   reason    String?
@@ -330,8 +371,8 @@ model StaffTimeOff {
 }
 
 model StaffClockIn {
-  id           String    @id @default(cuid())
-  staffId      String
+  id            String    @id @default(cuid())
+  staffId     String
   date         DateTime  @db.Date
   clockInTime  DateTime
   clockOutTime DateTime?
@@ -346,14 +387,14 @@ model StaffClockIn {
 // -----------------------------------------------------------------------------
 
 model Resource {
-  id       String  @id @default(cuid())
-  venueId  String
+  id            String    @id @default(cuid())
+  venueId   String
   name     String  // "Fauteuil 1", "Cabine Soin Cuir Chevelu", "Bac Shampoing 1"
   type     String  // "Fauteuil", "Cabine", "Bac"
   color    String?
-  isActive Boolean @default(true)
+  isActive  Boolean  @default(true)
 
-  venue        Venue         @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
   bookingItems BookingItem[]
 
   @@map("resources")
@@ -364,32 +405,32 @@ model Resource {
 // -----------------------------------------------------------------------------
 
 model ServiceCategory {
-  id      String @id @default(cuid())
-  venueId String
-  name    String
+  id            String    @id @default(cuid())
+  venueId   String
+  name                 String
   order   Int    @default(0)
 
-  venue    Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  services Service[]
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  services          Service[]
 
   @@map("service_categories")
 }
 
 model Service {
-  id                    String  @id @default(cuid())
-  venueId               String
+  id            String    @id @default(cuid())
+  venueId   String
   categoryId            String
-  name                  String
-  description           String? @db.Text
+  name                 String
+  description          String?     @db.Text
   durationMinutes       Int     // Ex: 60 minutes
   processingTimeMinutes Int     @default(0) // Temps de pose (libère le coiffeur)
   priceCents            Int     // En centimes (ex: 8500 = 85.00 €)
   depositRequired       Boolean @default(true)
   depositCents          Int     @default(0) // En centimes (ex: 2500 = 25.00 €)
-  order                 Int     @default(0)
-  isActive              Boolean @default(true)
+  order   Int    @default(0)
+  isActive  Boolean  @default(true)
 
-  venue        Venue           @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
   category     ServiceCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   bookingItems BookingItem[]
 
@@ -401,25 +442,26 @@ model Service {
 // -----------------------------------------------------------------------------
 
 model CustomerCRM {
-  id             String    @id @default(cuid())
-  venueId        String
-  userId         String?
-  firstName      String
-  lastName       String
+  id            String    @id @default(cuid())
+  venueId   String
+  userId    String?
+  firstName     String
+  lastName      String
   phone          String
-  email          String?
+  email                String?
   isVip          Boolean   @default(false)
   notes          String?   @db.Text
   techFormulas   Json?     // Ex: { "coloration": "Majirel 6.34 + 20vol", "diagnostic": "Sensible" }
   totalVisits    Int       @default(0)
   totalSpentCents Int      @default(0)
   lastVisitAt    DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  venue    Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
-  bookings Booking[]
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  user         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  bookings          Booking[]
+  productOrders ProductOrder[]
 
   @@index([venueId, phone])
   @@index([venueId, email])
@@ -431,9 +473,9 @@ model CustomerCRM {
 // -----------------------------------------------------------------------------
 
 model Booking {
-  id                    String        @id @default(cuid())
+  id            String    @id @default(cuid())
   reference             String        @unique // Ex: "#BEL-8492"
-  venueId               String
+  venueId   String
   customerId            String?
   clientName            String
   clientPhone           String
@@ -450,17 +492,19 @@ model Booking {
   commissionCents       Int           @default(0) // Commission Prestalinea totale due
   commissionCollectedCents Int        @default(0) // Part prélevée automatiquement au paiement en ligne
   paymentFeeCents       Int           @default(0) // Frais de paiement plateforme
-  notes                 String?       @db.Text
+  notes          String?   @db.Text
   cancellationReason    String?
   cancelledAt           DateTime?
+  cancelledBy              CancelledBy?
   reminderSentAt        DateTime? // Rappel J-1 envoyé (évite les doublons du cron)
-  createdAt             DateTime      @default(now())
-  updatedAt             DateTime      @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  venue       Venue         @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
   customer    CustomerCRM?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
   items       BookingItem[]
-  saleTickets SaleTicket[]
+  saleTickets       SaleTicket[]
+  productOrders ProductOrder[]
   review      Review?
 
   @@index([venueId, status])
@@ -469,10 +513,10 @@ model Booking {
 }
 
 model BookingItem {
-  id         String   @id @default(cuid())
+  id            String    @id @default(cuid())
   bookingId  String
   serviceId  String
-  staffId    String
+  staffId     String
   resourceId String?
   startTime  DateTime // UTC
   endTime    DateTime // UTC
@@ -493,10 +537,10 @@ model BookingItem {
 // -----------------------------------------------------------------------------
 
 model HoldingLock {
-  id        String   @id @default(cuid())
+  id            String    @id @default(cuid())
   lockKey   String   @unique // Ex: "venue:staff:slot_timestamp"
   expiresAt DateTime
-  createdAt DateTime @default(now())
+  createdAt     DateTime  @default(now())
 
   @@index([expiresAt])
   @@map("holding_locks")
@@ -507,11 +551,11 @@ model HoldingLock {
 // -----------------------------------------------------------------------------
 
 model SaleTicket {
-  id                  String        @id @default(cuid())
+  id            String    @id @default(cuid())
   ticketNumber        String        @unique // Ex: "TK-2026-0042"
-  venueId             String
+  venueId   String
   bookingId           String?
-  clientName          String
+  clientName            String
   totalTtcCents       Int
   subtotalHtCents     Int
   vatAmountCents      Int
@@ -519,11 +563,12 @@ model SaleTicket {
   cardAmountCents     Int           @default(0)
   cashAmountCents     Int           @default(0)
   depositDeductedCents Int          @default(0)
-  createdAt           DateTime      @default(now())
+  createdAt     DateTime  @default(now())
 
-  venue   Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
   booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
   lines   SaleTicketLine[]
+  productOrders ProductOrder[]
 
   @@index([venueId, createdAt])
   @@map("sale_tickets")
@@ -536,7 +581,7 @@ enum SaleLineType {
 
 // Détail d'un ticket : ce qui a été vendu, par qui, à quel prix et quel taux de TVA
 model SaleTicketLine {
-  id             String       @id @default(cuid())
+  id            String    @id @default(cuid())
   ticketId       String
   type           SaleLineType
   label          String
@@ -558,33 +603,189 @@ model SaleTicketLine {
 
 // Produits de revente gérés par chaque établissement
 model Product {
-  id                String   @id @default(cuid())
-  venueId           String
-  name              String
+  id            String    @id @default(cuid())
+  venueId   String
+  name                 String
   brand             String?
   category          String?
-  priceCents        Int
+  priceCents Int
   vatRateBps        Int      @default(2000)
-  stock             Int?     // null = stock non suivi
+  stock             Int? // Disponible à la vente (hors réservations). null = stock non suivi
+  stockReserved     Int     @default(0) // Mis de côté pour des commandes en cours
   lowStockThreshold Int      @default(3)
-  isActive          Boolean  @default(true)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  isActive  Boolean  @default(true)
 
-  venue Venue            @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  lines SaleTicketLine[]
+  // Fiche publique
+  description          String?     @db.Text
+  usageTips        String?                 @db.Text
+  ingredients      String?                 @db.Text
+  size             String? // Contenance, ex : "250 ml"
+  manufacturer     String?
+  ean              String? // Code-barres
+  images           String[] // Identifiants MediaAsset, dans l'ordre d'affichage
+  isOnline         Boolean                 @default(false) // Visible dans la boutique en ligne
+  isFeatured       Boolean                 @default(false) // Mis en avant et proposé à la réservation
+  maxPerOrder      Int? // null = limite de la boutique
+  order            Int                     @default(0) // Position dans la boutique
+  moderationStatus ProductModerationStatus @default(APPROVED)
+  moderationNote   String?
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  lines   SaleTicketLine[]
+  orderLines ProductOrderLine[]
+  movements  StockMovement[]
 
   @@index([venueId, isActive])
   @@map("products")
 }
 
+enum ProductModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// -----------------------------------------------------------------------------
+// BOUTIQUE : COMMANDES À RETIRER AU SALON
+// -----------------------------------------------------------------------------
+
+enum ProductOrderStatus {
+  PENDING // En attente d'acceptation par le salon
+  CONFIRMED // Acceptée, produits mis de côté
+  READY // Prête à être retirée
+  COLLECTED // Remise et encaissée
+  CANCELLED
+  EXPIRED // Non retirée à temps
+}
+
+/// Réservation de produits, réglée au salon lors du retrait. Un seul salon par commande.
+model ProductOrder {
+  id            String    @id @default(cuid())
+  reference       String             @unique // Ex : "CMD-7K2QXM"
+  publicToken     String             @unique // Lien de suivi sans compte
+  venueId   String
+  bookingId       String? // Retrait lors de ce rendez-vous
+  userId    String?
+  customerId            String?
+  clientName            String
+  clientEmail           String?
+  clientPhone           String
+  note            String?
+  status          ProductOrderStatus @default(CONFIRMED)
+  subtotalCents   Int
+  discountPercent Int                @default(0) // Remise de retrait pendant un rendez-vous
+  totalCents      Int
+  channel               BookingChannel @default(MARKETPLACE)
+  isNewClient           Boolean       @default(false)
+  commissionRate  Float              @default(0) // Figé à la commande
+  commissionCents Int                @default(0) // Calculée sur le montant réellement encaissé
+  pickupFrom      DateTime // Retrait possible à partir de
+  expiresAt       DateTime // Au-delà, le stock est libéré
+  reminderSentAt  DateTime?
+  readyAt         DateTime?
+  collectedAt     DateTime?
+  closedAt        DateTime? // Annulation ou expiration
+  closeReason     String?
+  cancelledBy     CancelledBy?
+  saleTicketId    String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  user         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customer    CustomerCRM?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  saleTicket SaleTicket?        @relation(fields: [saleTicketId], references: [id], onDelete: SetNull)
+  lines      ProductOrderLine[]
+
+  @@index([venueId, status])
+  @@index([status, expiresAt])
+  @@index([bookingId])
+  @@index([userId])
+  @@map("product_orders")
+}
+
+model ProductOrderLine {
+  id            String    @id @default(cuid())
+  orderId           String
+  productId      String?
+  name              String // Nom, prix et TVA figés à la commande
+  brand             String?
+  image         String?
+  unitPriceCents    Int // Après remise éventuelle
+  vatRateBps        Int
+  quantity       Int
+  collectedQuantity Int     @default(0)
+  stockTracked      Boolean @default(true) // Le stock a été mis de côté pour cette ligne
+
+  order   ProductOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("product_order_lines")
+}
+
+enum StockMovementType {
+  SALE // Vente en caisse
+  RESERVATION // Mis de côté pour une commande
+  RELEASE // Remis en vente (annulation, expiration)
+  PICKUP // Commande remise au client
+  RECEIPT // Livraison fournisseur
+  CABIN_USE // Utilisé en prestation
+  LOSS // Casse, vol, périmé
+  RETURN // Retour client
+  COUNT // Correction d'inventaire
+}
+
+/// Journal du stock : on ajoute des lignes, on ne les modifie jamais.
+model StockMovement {
+  id            String    @id @default(cuid())
+  venueId   String
+  productId    String
+  type         StockMovementType
+  delta        Int // Variation du stock disponible
+  quantity     Int // Nombre d'unités concernées
+  balance      Int // Stock disponible après l'opération
+  note         String?
+  orderId      String?
+  saleTicketId String?
+  userId    String?
+  createdAt     DateTime  @default(now())
+
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
+  @@index([venueId, createdAt])
+  @@map("stock_movements")
+}
+
+/// Image téléversée par un salon. Le fichier est sur disque (UPLOAD_DIR).
+model MediaAsset {
+  id            String    @id @default(cuid())
+  venueId   String
+  width     Int
+  height    Int
+  bytes     Int
+  createdAt     DateTime  @default(now())
+
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@index([venueId])
+  @@map("media_assets")
+}
+
 model DailyClosing {
-  id                 String   @id @default(cuid())
-  venueId            String
-  date               DateTime @db.Date
-  totalTtcCents      Int
+  id            String    @id @default(cuid())
+  venueId   String
+  date         DateTime  @db.Date
+  totalTtcCents       Int
   totalHtCents       Int
-  vatAmountCents     Int
+  vatAmountCents      Int
   totalCardCents     Int
   totalCashCents     Int
   totalDepositsCents Int
@@ -603,21 +804,21 @@ model DailyClosing {
 // -----------------------------------------------------------------------------
 
 model Review {
-  id         String    @id @default(cuid())
-  venueId    String
+  id            String    @id @default(cuid())
+  venueId   String
   bookingId  String    @unique
-  userId     String?
+  userId    String?
   authorName String
   rating     Int       // 1 to 5
   comment    String    @db.Text
   isVerified Boolean   @default(true)
   reply      String?   @db.Text
   replyAt    DateTime?
-  createdAt  DateTime  @default(now())
+  createdAt     DateTime  @default(now())
 
-  venue   Venue   @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  booking  Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  user         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([venueId, rating])
   @@map("reviews")
@@ -628,7 +829,7 @@ model Review {
 // -----------------------------------------------------------------------------
 
 model PlatformSetting {
-  id                    String         @id @default(cuid())
+  id            String    @id @default(cuid())
   defaultCommissionRate Float          @default(0.018) // Taux plateforme par défaut
   commissionMode        CommissionMode @default(NEW_CLIENTS_ONLY)
   commissionBase        CommissionBase @default(BOOKING_TOTAL)
@@ -640,7 +841,11 @@ model PlatformSetting {
   defaultPlanId         String?                      // Forfait attribué si aucun n'est choisi
   salesContactEmail     String?                      // Contact commercial (forfaits sur devis)
   maintenanceMode       Boolean        @default(false)
-  updatedAt             DateTime       @updatedAt
+  shopSettings          Json? // Règles de la boutique (voir modules/shop/settings.ts)
+  homeSettings          Json? // Accueil et menu (voir modules/home/settings.ts)
+  legalSettings         Json? // Pages légales (voir modules/legal/legal.ts)
+  legalUpdatedAt        DateTime?
+  updatedAt     DateTime  @updatedAt
 
   @@map("platform_settings")
 }
@@ -650,13 +855,13 @@ model PlatformSetting {
 // -----------------------------------------------------------------------------
 
 model SubscriptionPlan {
-  id                     String   @id @default(cuid())
-  slug                   String   @unique
-  name                   String
+  id            String    @id @default(cuid())
+  slug                 String      @unique
+  name                 String
   description            String?
   monthlyPriceCents      Int      // Prix HT mensuel, sans engagement
   annualPriceCents       Int      // Prix HT mensuel équivalent, engagement annuel
-  currency               String   @default("EUR")
+  currency             String      @default("EUR")
   trialDays              Int?     // null = durée d'essai plateforme
   maxStaff               Int?     // null = illimité
   maxResources           Int?     // null = illimité
@@ -665,16 +870,17 @@ model SubscriptionPlan {
   includesSmsReminders   Boolean  @default(true)
   includesAnalytics      Boolean  @default(false)
   includesPriorityListing Boolean @default(false)
+  includesShop            Boolean  @default(true) // Boutique en ligne
   features               String[] // Arguments affichés sur la page tarifs
   isHighlighted          Boolean  @default(false)
   highlightLabel         String?
   isContactSales         Boolean  @default(false) // Forfait sur devis : pas d'inscription directe
   isPublic               Boolean  @default(true)  // Affiché sur la page tarifs
   isActive               Boolean  @default(true)  // Souscriptible
-  order                  Int      @default(0)
+  order   Int    @default(0)
   stripeProductId        String?
-  createdAt              DateTime @default(now())
-  updatedAt              DateTime @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   subscriptions VenueSubscription[]
 
@@ -682,7 +888,7 @@ model SubscriptionPlan {
 }
 
 model VenueSubscription {
-  id                   String             @id @default(cuid())
+  id            String    @id @default(cuid())
   venueId              String             @unique
   planId               String
   status               SubscriptionStatus @default(TRIALING)
@@ -693,12 +899,25 @@ model VenueSubscription {
   isComplimentary      Boolean            @default(false) // Offert par l'équipe Prestalinea (pas de facturation)
   stripeCustomerId     String?
   stripeSubscriptionId String?            @unique
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  venue Venue            @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
   plan  SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
 
   @@index([status])
   @@map("venue_subscriptions")
+}
+
+/// Dernière notification vue par un membre du salon. Les notifications sont lues dans les rendez-vous et commandes.
+model NotificationSeen {
+  userId    String
+  venueId   String
+  seenAt  DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@id([userId, venueId])
+  @@map("notification_seen")
 }
