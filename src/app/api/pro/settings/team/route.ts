@@ -11,7 +11,7 @@ import { createStaffMemberSchema } from "@/lib/validations/settings.schema";
 
 export async function GET(request: Request) {
   try {
-    const venueContext = await getProVenueContext(request);
+    const venueContext = await getProVenueContext(request, "TEAM_HOURS");
     if ("error" in venueContext) {
       return NextResponse.json(
         { error: venueContext.error },
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const venueContext = await getProVenueContext(request);
+    const venueContext = await getProVenueContext(request, "MANAGER");
     if ("error" in venueContext) {
       return NextResponse.json(
         { error: venueContext.error },

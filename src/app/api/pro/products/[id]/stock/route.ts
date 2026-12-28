@@ -8,13 +8,13 @@ import { applyStockOperation, listMovements } from "@/modules/shop/stock.service
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, { params }: Ctx) {
-  const ctx = await getProVenueContext(request);
+  const ctx = await getProVenueContext(request, "SHOP");
   if ("error" in ctx) return jsonError(ctx.error, ctx.status);
   return NextResponse.json({ movements: await listMovements(ctx.venueId, (await params).id) });
 }
 
 export async function POST(request: Request, { params }: Ctx) {
-  const ctx = await getProVenueContext(request);
+  const ctx = await getProVenueContext(request, "SHOP");
   if ("error" in ctx) return jsonError(ctx.error, ctx.status);
   const parsed = await parseBody(request, stockOperationSchema);
   if ("response" in parsed) return parsed.response;

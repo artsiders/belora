@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AlertCircle, RefreshCw } from "lucide-react";
+import { useAccess } from "@/contexts/pro-establishment-context";
 import { apiClient } from "@/lib/api-client";
 import { AgendaToolbar } from "@/components/pro-dashboard/agenda/agenda-toolbar";
 import { AgendaSidebar } from "@/components/pro-dashboard/agenda/agenda-sidebar";
@@ -37,6 +38,8 @@ function toFormerStaff(apt: ProAppointment): ProStaffMember {
 function AgendaContent() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { can, staffId: ownStaffId } = useAccess();
+  const isOwn = (s: ProStaffMember) => s.id === ownStaffId;
 
   // État date & affichage
   // `?date=AAAA-MM-JJ` ouvre l'agenda sur un jour précis (depuis une notification)
@@ -87,7 +90,8 @@ function AgendaContent() {
     },
     staleTime: 60_000,
   });
-  const staffList = Array.isArray(rawStaff) ? rawStaff : [];
+  const team = Array.isArray(rawStaff) ? rawStaff : [];
+  const staffList = can("TEAM_AGENDA") ? team : team.filter(isOwn);
 
   // 2. Requête Ressources (Fauteuils / Cabines)
   const {
@@ -116,6 +120,7 @@ function AgendaContent() {
 
   // 4. Requête Clients CRM
   const { data: rawClients } = useQuery<ProClient[]>({
+    enabled: can("CLIENTS"),
     queryKey: ["pro", "clients"],
     queryFn: async () => {
       const res = await apiClient.get<{ clients?: ProClient[] }>("/pro/clients");
@@ -192,7 +197,7 @@ function AgendaContent() {
       toast.success("Rendez-vous créé avec succès");
     },
     onError: (err: any) => {
-      const msg = err.response?.data?.error || err.message || "Erreur lors de la création du rendez-vous.";
+      const msg = err.error || "Erreur lors de la création du rendez-vous.";
       toast.error(msg);
     },
   });
@@ -222,7 +227,7 @@ function AgendaContent() {
       toast.success("Rendez-vous mis à jour");
     },
     onError: (err: any) => {
-      const msg = err.response?.data?.error || err.message || "Erreur lors de la modification.";
+      const msg = err.error || "Erreur lors de la modification.";
       toast.error(msg);
     },
   });
@@ -240,7 +245,7 @@ function AgendaContent() {
       toast.success(data.message);
     },
     onError: (err: any) => {
-      const msg = err.response?.data?.error || err.message || "Erreur lors du pointage.";
+      const msg = err.error || "Erreur lors du pointage.";
       toast.error(msg);
     },
   });
@@ -258,7 +263,7 @@ function AgendaContent() {
       toast.success("Horaires de présence enregistrés");
     },
     onError: (err: any) => {
-      const msg = err.response?.data?.error || err.message || "Erreur d'enregistrement des horaires.";
+      const msg = err.error || "Erreur d'enregistrement des horaires.";
       toast.error(msg);
     },
   });
@@ -440,7 +445,7 @@ function AgendaContent() {
             selectedResourceIds={selectedResourceIds}
             onToggleResource={handleToggleResource}
             onToggleAllResources={handleToggleAllResources}
-            onOpenPresenceModal={() => setIsPresenceModalOpen(true)}
+            onOpenPresenceModal={can("TEAM_HOURS") ? () => setIsPresenceModalOpen(true) : undefined}
             onOpenClockInModal={() => setIsClockInModalOpen(true)}
           />
         )}
@@ -498,7 +503,7 @@ function AgendaContent() {
       <PresenceModal
         isOpen={isPresenceModalOpen}
         onClose={() => setIsPresenceModalOpen(false)}
-        staffList={staffList}
+        staffList={team}
         onUpdatePresence={handleUpdatePresence}
       />
 
@@ -506,7 +511,7 @@ function AgendaContent() {
       <ClockInModal
         isOpen={isClockInModalOpen}
         onClose={() => setIsClockInModalOpen(false)}
-        staffList={staffList}
+        staffList={can("TEAM_HOURS") ? team : team.filter(isOwn)}
         onToggleClockIn={handleToggleClockIn}
       />
     </div>

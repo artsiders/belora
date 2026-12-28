@@ -9,7 +9,7 @@ import { errorResponse, jsonError, parseBody } from "@/lib/api-route";
 /** Souscription ou changement de forfait. Réservé au propriétaire de l'établissement. */
 export async function POST(request: Request) {
   try {
-    const venue = await getProVenueContext(request);
+    const venue = await getProVenueContext(request, "MANAGER");
     if ("error" in venue) return jsonError(venue.error, venue.status);
 
     const session = await auth();

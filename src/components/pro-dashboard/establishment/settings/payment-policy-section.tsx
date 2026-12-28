@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiClient, type ApiErrorResponse } from "@/lib/api-client";
+import { useAccess } from "@/contexts/pro-establishment-context";
 import { FormInput, FormRadio } from "@/components/pro-dashboard/ui/form-controls";
 import { computeOnlinePaymentCents } from "@/modules/booking/booking-policy";
 import type { FormattedEstablishment } from "@/modules/pro/settings.service";
@@ -55,6 +56,7 @@ const PAYOUT_TEXT = {
 /** Où va l'argent payé en ligne. */
 function PayoutStatus({ payouts, paymentMode }: Pick<PaymentPolicySectionProps, "payouts" | "paymentMode">) {
   const queryClient = useQueryClient();
+  const { isManager } = useAccess();
   const setup = useMutation({
     mutationFn: async () => (await apiClient.post<{ url: string | null }>("/pro/payouts", {})).data,
     onSuccess: ({ url }) => {
@@ -72,7 +74,7 @@ function PayoutStatus({ payouts, paymentMode }: Pick<PaymentPolicySectionProps, 
         <p className="text-neutral-600">{copy.text}</p>
         {payouts === "NONE" && paymentMode === "LIVE" && <p className="text-neutral-600">Sans compte relié, vos rendez-vous se règlent au salon.</p>}
       </div>
-      {copy.action && (
+      {copy.action && isManager && (
         <button type="button" onClick={() => setup.mutate()} disabled={setup.isPending} className="btn btn-outline btn-sm shrink-0">
           {setup.isPending ? "Ouverture..." : copy.action}
         </button>

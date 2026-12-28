@@ -2,9 +2,11 @@ import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { NextResponse } from "next/server";
 import {
   getProVenueContext,
+  isOwnAppointment,
   updateProAppointment,
   deleteProAppointment,
 } from "@/modules/pro/pro-agenda.service";
+import { ownAgendaOnly } from "@/modules/pro/access";
 import { updateProAppointmentSchema } from "@/lib/validations/pro-agenda.schema";
 import { db } from "@/lib/db";
 import { formatUtcToLocalParts } from "@/modules/availability/time-utils";
@@ -19,6 +21,10 @@ export async function GET(request: Request, { params }: RouteParams) {
     const venueContext = await getProVenueContext(request);
     if ("error" in venueContext) {
       return NextResponse.json({ error: venueContext.error }, { status: venueContext.status });
+    }
+    const ownStaffId = ownAgendaOnly(venueContext.access);
+    if (ownStaffId !== undefined && !(await isOwnAppointment(venueContext.venueId, id, ownStaffId))) {
+      return NextResponse.json({ error: "Rendez-vous introuvable." }, { status: 404 });
     }
 
     const booking = await db.booking.findFirst({
@@ -85,6 +91,10 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     if ("error" in venueContext) {
       return NextResponse.json({ error: venueContext.error }, { status: venueContext.status });
     }
+    const ownStaffId = ownAgendaOnly(venueContext.access);
+    if (ownStaffId !== undefined && !(await isOwnAppointment(venueContext.venueId, id, ownStaffId))) {
+      return NextResponse.json({ error: "Rendez-vous introuvable." }, { status: 404 });
+    }
 
     const body = await request.json();
     const parseResult = updateProAppointmentSchema.safeParse(body);
@@ -92,6 +102,10 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     if (!parseResult.success) {
       const firstError = parseResult.error.issues[0]?.message || "Données invalides.";
       return NextResponse.json({ error: firstError }, { status: 400 });
+    }
+
+    if (ownStaffId !== undefined && (parseResult.data.staffId ?? ownStaffId) !== ownStaffId) {
+      return NextResponse.json({ error: "Seul un collègue qui gère l'agenda de l'équipe peut confier ce rendez-vous à quelqu'un d'autre." }, { status: 403 });
     }
 
     const updated = await updateProAppointment(id, {
@@ -112,6 +126,10 @@ export async function DELETE(request: Request, { params }: RouteParams) {
     const venueContext = await getProVenueContext(request);
     if ("error" in venueContext) {
       return NextResponse.json({ error: venueContext.error }, { status: venueContext.status });
+    }
+    const ownStaffId = ownAgendaOnly(venueContext.access);
+    if (ownStaffId !== undefined && !(await isOwnAppointment(venueContext.venueId, id, ownStaffId))) {
+      return NextResponse.json({ error: "Rendez-vous introuvable." }, { status: 404 });
     }
 
     const result = await deleteProAppointment(id, venueContext.venueId);

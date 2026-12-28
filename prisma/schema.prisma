@@ -18,6 +18,17 @@ enum Role {
   ADMIN
 }
 
+/// Accès qu'un gérant peut ouvrir à un collaborateur (voir modules/pro/access.ts)
+enum StaffPermission {
+  TEAM_AGENDA
+  CHECKOUT
+  CLIENTS
+  SHOP
+  SERVICES
+  TEAM_HOURS
+  SETTINGS
+}
+
 enum VenueStatus {
   DRAFT
   PENDING_VALIDATION
@@ -339,6 +350,8 @@ model StaffMember {
   color     String   // Badge color for agenda e.g. "#82385a", "#b45309"
   avatarUrl String?
   isActive  Boolean  @default(true)
+  /// Vide : seulement son propre agenda et son pointage
+  permissions StaffPermission[] @default([])
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

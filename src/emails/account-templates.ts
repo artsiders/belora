@@ -115,15 +115,21 @@ export function renderProInvitationEmail(input: {
   venueName: string;
   token: string;
   validityMinutes: number;
+  /** Collaborateur invité par le gérant de l'établissement. */
+  isStaff?: boolean;
 }): RenderedEmail {
   const href = appUrl(`/reset-password?token=${encodeURIComponent(input.token)}`);
-  const subject = `${input.venueName} est sur Prestalinea : activez votre espace pro`;
+  const subject = input.isStaff
+    ? `${input.venueName} vous ouvre un accès à son agenda`
+    : `${input.venueName} est sur Prestalinea : activez votre espace pro`;
   const body = [
     emailHeading(greet("Bienvenue", input.firstName)),
     emailParagraph(
-      `L'équipe Prestalinea a créé l'espace de <strong>${esc(input.venueName)}</strong>. Choisissez votre mot de passe pour accéder à votre agenda, vos clients et vos réglages.`
+      input.isStaff
+        ? `<strong>${esc(input.venueName)}</strong> vous a ajouté à son équipe sur Prestalinea. Choisissez votre mot de passe pour consulter votre agenda.`
+        : `L'équipe Prestalinea a créé l'espace de <strong>${esc(input.venueName)}</strong>. Choisissez votre mot de passe pour accéder à votre agenda, vos clients et vos réglages.`
     ),
-    emailButton("Activer mon espace pro", href),
+    emailButton(input.isStaff ? "Activer mon accès" : "Activer mon espace pro", href),
     emailParagraph(`Ce lien d'activation est valable ${formatValidity(input.validityMinutes)}.`, { muted: true, small: true }),
     linkFallback(href),
   ].join("");

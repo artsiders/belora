@@ -1,6 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useAccess } from "@/contexts/pro-establishment-context";
 import { apiClient } from "@/lib/api-client";
 import type { PublicPricing, VenueSubscriptionSummary } from "@/modules/billing/types";
 
@@ -21,13 +22,14 @@ export function usePublicPricing() {
   });
 }
 
-/** Abonnement de l'établissement actif dans l'espace pro. */
+/** Abonnement de l'établissement actif dans l'espace pro. Réservé au gérant : rien n'est chargé pour un collaborateur. */
 export function useProSubscription(venueId: string | null | undefined) {
+  const { isManager } = useAccess();
   return useQuery<VenueSubscriptionSummary>({
     queryKey: billingKeys.proSubscription(venueId),
     queryFn: async () =>
       (await apiClient.get<{ subscription: VenueSubscriptionSummary }>("/pro/subscription")).data.subscription,
-    enabled: Boolean(venueId),
+    enabled: Boolean(venueId) && isManager,
     staleTime: 60_000,
     gcTime: 10 * 60_000,
     placeholderData: keepPreviousData,

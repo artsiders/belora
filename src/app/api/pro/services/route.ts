@@ -30,7 +30,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const venueContext = await getProVenueContext(request);
+    const venueContext = await getProVenueContext(request, "SERVICES");
     if ("error" in venueContext) {
       return NextResponse.json(
         { error: venueContext.error },

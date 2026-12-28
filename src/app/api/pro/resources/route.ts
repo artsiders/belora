@@ -20,7 +20,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const context = await getProVenueContext(request);
+  const context = await getProVenueContext(request, "SERVICES");
   if ("error" in context) return NextResponse.json({ error: context.error }, { status: context.status });
   const body = await parseBody(request, resourceSchema);
   if ("response" in body) return body.response;

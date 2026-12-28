@@ -47,7 +47,7 @@ export function CompleteProfileBanner() {
     onError: (err: ApiErrorResponse) => toast.error(err.error),
   });
 
-  if (!currentEstablishment || currentEstablishment.status !== "DRAFT" || currentEstablishment.address) return null;
+  if (!currentEstablishment?.access?.isManager || currentEstablishment.status !== "DRAFT" || currentEstablishment.address) return null;
   const isOpen = openChoice ?? isWelcome;
 
   return (

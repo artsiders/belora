@@ -25,7 +25,8 @@ import {
   MapPin,
   ShoppingBag,
 } from "lucide-react";
-import { useEstablishment } from "@/contexts/pro-establishment-context";
+import { firstSettingsPage, pageNeed } from "@/modules/pro/access";
+import { useAccess, useEstablishment } from "@/contexts/pro-establishment-context";
 import { useVenueOrders } from "@/components/pro-dashboard/shop/shop-queries";
 import { NotificationBell } from "@/components/pro-dashboard/notifications/notification-bell";
 import { NewEstablishmentModal } from "@/components/pro-dashboard/establishment/new-establishment-modal";
@@ -82,6 +83,8 @@ export function DashboardHeader() {
   }, []);
 
   const { data: orders } = useVenueOrders("todo");
+  const { can, ...access } = useAccess();
+  const settingsHref = firstSettingsPage(access);
 
   const isHealth = currentEstablishment?.isHealth;
   const NAV_ITEMS = ([
@@ -112,11 +115,15 @@ export function DashboardHeader() {
     },
     {
       label: "Réglages",
-      href: "/pro/settings/services",
+      href: settingsHref ?? "",
       icon: Settings,
       active: pathname.startsWith("/pro/settings"),
     },
-  ] as NavItem[]).filter((item) => !isHealth || item.href !== "/pro/orders");
+  ] as NavItem[]).filter((item) => {
+    if (!item.href || (isHealth && item.href === "/pro/orders")) return false;
+    const need = pageNeed(item.href);
+    return !need || can(need);
+  });
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white border-b border-neutral-200/90 shadow-2xs select-none">
@@ -207,7 +214,7 @@ export function DashboardHeader() {
                   </div>
 
                   <div className="pt-2 border-t border-neutral-100 space-y-1">
-                    <button
+                    {access.isManager && <button
                       type="button"
                       onClick={() => {
                         setSalonSwitcherOpen(false);
@@ -217,7 +224,7 @@ export function DashboardHeader() {
                     >
                       <Plus className="w-4 h-4" />
                       <span>Ajouter un établissement</span>
-                    </button>
+                    </button>}
 
                     {currentEstablishment?.slug && (
                       <Link
@@ -355,21 +362,21 @@ export function DashboardHeader() {
 
                     {/* Liens Opérationnels & Paramètres */}
                     <div className="space-y-0.5 py-1">
-                      <Link
+                      {can("TEAM_HOURS") && <Link
                         href="/pro/settings/team"
                         onClick={() => setUserMenuOpen(false)}
                         className="flex items-center gap-3 px-3 py-2 rounded-lg text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100 transition-colors font-medium"
                       >
                         <User className="w-4 h-4 text-neutral-500 shrink-0" />
                         <div className="truncate">
-                          <div>Mon profil & équipe</div>
+                          <div>Mon équipe</div>
                           <span className="text-xs text-neutral-400 font-normal block">
-                            Plannings, absences et rôles
+                            Plannings et accès
                           </span>
                         </div>
-                      </Link>
+                      </Link>}
 
-                      <Link
+                      {can("SETTINGS") && <Link
                         href="/pro/settings/establishment"
                         onClick={() => setUserMenuOpen(false)}
                         className="flex items-center gap-3 px-3 py-2 rounded-lg text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100 transition-colors font-medium"
@@ -381,9 +388,9 @@ export function DashboardHeader() {
                             Horaires, coordonnées & acomptes
                           </span>
                         </div>
-                      </Link>
+                      </Link>}
 
-                      <Link
+                      {can("SERVICES") && <Link
                         href="/pro/settings/services"
                         onClick={() => setUserMenuOpen(false)}
                         className="flex items-center gap-3 px-3 py-2 rounded-lg text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100 transition-colors font-medium"
@@ -395,7 +402,7 @@ export function DashboardHeader() {
                             Tarifs, durées & temps de pose
                           </span>
                         </div>
-                      </Link>
+                      </Link>}
 
                       {currentEstablishment?.slug && (
                         <Link

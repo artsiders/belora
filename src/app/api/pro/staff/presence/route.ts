@@ -4,7 +4,7 @@ import { updateStaffPresenceSchema } from "@/lib/validations/pro-agenda.schema";
 
 export async function POST(request: Request) {
   try {
-    const venueContext = await getProVenueContext(request);
+    const venueContext = await getProVenueContext(request, "TEAM_HOURS");
     if ("error" in venueContext) {
       return NextResponse.json({ error: venueContext.error }, { status: venueContext.status });
     }

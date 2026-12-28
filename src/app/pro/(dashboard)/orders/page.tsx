@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PackageCheck, Phone, Search } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, type ApiErrorResponse } from "@/lib/api-client";
+import { useAccess } from "@/contexts/pro-establishment-context";
 import { FormTextarea } from "@/components/pro-dashboard/ui/form-controls";
 import { proShopKeys, useProShop, useVenueOrders } from "@/components/pro-dashboard/shop/shop-queries";
 import { ProductImage } from "@/components/shop/product-image";
@@ -40,6 +41,7 @@ function pickupText(o: ProOrder) {
 }
 
 function OrderCard({ order: o, onAction, onCancel, isPending }: { order: ProOrder; onAction: (a: OrderAction) => void; onCancel: () => void; isPending: boolean }) {
+  const { can } = useAccess();
   const isOpen = ["PENDING", "CONFIRMED", "READY"].includes(o.status);
   return (
     <li className="p-5 rounded-xl bg-white border border-neutral-200 shadow-2xs">
@@ -89,7 +91,7 @@ function OrderCard({ order: o, onAction, onCancel, isPending }: { order: ProOrde
               Marquer prête
             </button>
           )}
-          {o.status !== "PENDING" && (
+          {o.status !== "PENDING" && can("CHECKOUT") && (
             <Link
               href={`/pro/checkout?orderId=${o.id}${o.booking ? `&appointmentId=${o.booking.id}` : ""}`}
               className={`btn btn-sm ${o.status === "READY" ? "btn-primary" : "btn-outline"}`}

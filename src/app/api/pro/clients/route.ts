@@ -5,7 +5,7 @@ import { createClientSchema } from "@/lib/validations/client.schema";
 
 export async function GET(request: Request) {
   try {
-    const venueContext = await getProVenueContext(request);
+    const venueContext = await getProVenueContext(request, "CLIENTS");
     if ("error" in venueContext) {
       return NextResponse.json({ error: venueContext.error }, { status: venueContext.status });
     }
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const venueContext = await getProVenueContext(request);
+    const venueContext = await getProVenueContext(request, "CLIENTS");
     if ("error" in venueContext) {
       return NextResponse.json({ error: venueContext.error }, { status: venueContext.status });
     }

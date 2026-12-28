@@ -25,7 +25,8 @@ interface AgendaSidebarProps {
   selectedResourceIds: string[];
   onToggleResource: (resId: string) => void;
   onToggleAllResources: (selectAll: boolean) => void;
-  onOpenPresenceModal: () => void;
+  /** Absent : la personne ne gère pas les horaires de l'équipe. */
+  onOpenPresenceModal?: () => void;
   onOpenClockInModal: () => void;
 }
 
@@ -288,14 +289,14 @@ export function AgendaSidebar({
 
       {/* 4. Boutons d'action RH (Horaires de présence & Pointage) */}
       <div className="p-4 mt-auto space-y-2 bg-neutral-50/50">
-        <button
+        {onOpenPresenceModal && <button
           type="button"
           onClick={onOpenPresenceModal}
           className="btn btn-outline btn-sm w-full flex items-center justify-center gap-2"
         >
           <CalendarCheck2 className="w-4 h-4 text-neutral-600" />
           <span>Horaires de présence</span>
-        </button>
+        </button>}
 
         <button
           type="button"
@@ -303,7 +304,7 @@ export function AgendaSidebar({
           className="btn btn-dark btn-sm w-full flex items-center justify-center gap-2"
         >
           <Clock className="w-4 h-4" />
-          <span>Pointage équipe</span>
+          <span>{onOpenPresenceModal ? "Pointage équipe" : "Mon pointage"}</span>
         </button>
       </div>
     </aside>

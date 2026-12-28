@@ -4,6 +4,7 @@ import {
   getProAppointments,
   createManualProAppointment,
 } from "@/modules/pro/pro-agenda.service";
+import { ownAgendaOnly } from "@/modules/pro/access";
 import { createProAppointmentSchema } from "@/lib/validations/pro-agenda.schema";
 
 export async function GET(request: Request) {
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const startDate = searchParams.get("startDate") || undefined;
     const endDate = searchParams.get("endDate") || undefined;
-    const staffId = searchParams.get("staffId") || undefined;
+    const staffId = ownAgendaOnly(venueContext.access) ?? (searchParams.get("staffId") || undefined);
     const status = searchParams.get("status") || undefined;
 
     const appointments = await getProAppointments({
@@ -47,6 +48,11 @@ export async function POST(request: Request) {
     if (!parseResult.success) {
       const firstError = parseResult.error.issues[0]?.message || "Données invalides.";
       return NextResponse.json({ error: firstError }, { status: 400 });
+    }
+
+    const ownStaffId = ownAgendaOnly(venueContext.access);
+    if (ownStaffId !== undefined && parseResult.data.staffId !== ownStaffId) {
+      return NextResponse.json({ error: "Vous ne pouvez prendre des rendez-vous que pour vous." }, { status: 403 });
     }
 
     const appointment = await createManualProAppointment({

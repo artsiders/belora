@@ -6,7 +6,7 @@ import { venueShopFormSchema } from "@/modules/shop/settings";
 import { getProShopOverview, updateVenueShopSettings } from "@/modules/shop/shop.service";
 
 export async function GET(request: Request) {
-  const ctx = await getProVenueContext(request);
+  const ctx = await getProVenueContext(request, "SHOP");
   if ("error" in ctx) return jsonError(ctx.error, ctx.status);
   try {
     return NextResponse.json({ shop: await getProShopOverview(ctx.venueId) });
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const ctx = await getProVenueContext(request);
+  const ctx = await getProVenueContext(request, "SHOP");
   if ("error" in ctx) return jsonError(ctx.error, ctx.status);
   const parsed = await parseBody(request, venueShopFormSchema);
   if ("response" in parsed) return parsed.response;

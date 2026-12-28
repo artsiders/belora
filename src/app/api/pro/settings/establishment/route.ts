@@ -6,7 +6,7 @@ import { errorResponse, jsonError, parseBody } from "@/lib/api-route";
 
 export async function GET(request: Request) {
   try {
-    const venue = await getProVenueContext(request);
+    const venue = await getProVenueContext(request, "SETTINGS");
     if ("error" in venue) return jsonError(venue.error, venue.status);
     return NextResponse.json({ establishment: await getEstablishmentSettings(venue.venueId) });
   } catch (err) {
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const venue = await getProVenueContext(request);
+    const venue = await getProVenueContext(request, "SETTINGS");
     if ("error" in venue) return jsonError(venue.error, venue.status);
 
     const parsed = await parseBody(request, updateEstablishmentSchema);

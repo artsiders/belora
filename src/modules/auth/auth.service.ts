@@ -145,13 +145,14 @@ export async function resetPasswordWithToken(
 
 /* ------------------------------------------------------------ Invitation pro */
 
-/** Envoie au gérant d'un établissement créé par l'admin le lien pour choisir son mot de passe. */
+/** Lien pour choisir son mot de passe : gérant d'un établissement créé par l'admin, ou collaborateur invité. */
 export async function sendProInvitation(
   userId: string,
-  venueName: string
+  venueName: string,
+  opts: { isStaff?: boolean } = {}
 ): Promise<{ invitationUrl: string; email: EmailResult }> {
   const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, firstName: true } });
-  const { token } = await issueAuthToken(userId, AuthTokenType.PRO_INVITATION);
+  const { token } = await issueAuthToken(userId, AuthTokenType.PRO_INVITATION, { enforceRateLimit: opts.isStaff });
   const email = await sendEmail(
     user.email,
     renderProInvitationEmail({
@@ -159,6 +160,7 @@ export async function sendProInvitation(
       venueName,
       token,
       validityMinutes: TOKEN_TTL_MINUTES.PRO_INVITATION,
+      isStaff: opts.isStaff,
     }),
     "pro_invitation"
   );

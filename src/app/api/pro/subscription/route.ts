@@ -5,7 +5,7 @@ import { errorResponse, jsonError } from "@/lib/api-route";
 
 export async function GET(request: Request) {
   try {
-    const venue = await getProVenueContext(request);
+    const venue = await getProVenueContext(request, "MANAGER");
     if ("error" in venue) return jsonError(venue.error, venue.status);
     return NextResponse.json({ subscription: await getVenueSubscriptionSummary(venue.venueId) });
   } catch (err) {

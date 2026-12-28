@@ -11,6 +11,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { ProClient, ProAppointment } from "@/lib/data/pro-mock-data";
+import { useAccess } from "@/contexts/pro-establishment-context";
 import { FormSelect } from "@/components/pro-dashboard/ui/form-controls";
 import { Badge } from "@/components/pro-dashboard/ui/badge";
 
@@ -43,6 +44,7 @@ export function CheckoutSidebar({
   ticketsCount,
   onOpenClosingModal,
 }: CheckoutSidebarProps) {
+  const { can } = useAccess();
   const activeClient = clients.find((c) => c.id === selectedClientId);
 
   return (
@@ -132,12 +134,12 @@ export function CheckoutSidebar({
                         {activeClient.phone}
                       </span>
                     </div>
-                    <div className="flex justify-between">
+                    {can("CLIENTS") && <div className="flex justify-between">
                       <span>Total visites :</span>
                       <span className="font-medium text-neutral-800 tabular-nums">
                         {activeClient.totalVisits} visite{activeClient.totalVisits > 1 ? "s" : ""}
                       </span>
-                    </div>
+                    </div>}
                   </div>
                 </div>
               )}

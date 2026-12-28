@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useMemo } from "
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { toast } from "sonner";
+import { hasAccess, type AccessNeed, type VenueAccess } from "@/modules/pro/access";
 
 export interface Establishment {
   id: string;
@@ -25,6 +26,8 @@ export interface Establishment {
   depositPercentage?: number;
   cancellationDelayHours?: number;
   status?: string;
+  /** Droits de la personne connectée dans ce salon. */
+  access?: VenueAccess;
 }
 
 interface EstablishmentContextType {
@@ -159,4 +162,12 @@ export function useEstablishment() {
     throw new Error("useEstablishment must be used within an EstablishmentProvider");
   }
   return context;
+}
+
+const NO_ACCESS: VenueAccess = { isManager: false, permissions: [], staffId: null };
+
+/** Droits de la personne connectée. Sert à l'affichage : le serveur vérifie chaque requête. */
+export function useAccess() {
+  const access = useEstablishment().currentEstablishment?.access ?? NO_ACCESS;
+  return { ...access, can: (need: AccessNeed) => hasAccess(access, need) };
 }
