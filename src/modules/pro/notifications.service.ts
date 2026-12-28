@@ -1,16 +1,19 @@
 import type { CancelledBy } from "@prisma/client";
 import { db } from "@/lib/db";
+import { reachedTrialNotices, type TrialNoticeKind } from "@/modules/billing/trial-notice";
+import { getPlatformSettings } from "@/modules/billing/platform-settings.service";
 
 const DAY = 24 * 60 * 60 * 1000;
 const WINDOW_DAYS = 30;
 const LIMIT = 20;
 
-export type ProNotificationKind = "BOOKING_NEW" | "BOOKING_CANCELLED" | "ORDER_NEW" | "ORDER_CANCELLED" | "ORDER_EXPIRED";
+export type ProNotificationKind = "BOOKING_NEW" | "BOOKING_CANCELLED" | "ORDER_NEW" | "ORDER_CANCELLED" | "ORDER_EXPIRED" | "TRIAL";
 
 export interface ProNotification {
   id: string;
   kind: ProNotificationKind;
   title: string;
+  /** Vide pour une alerte de fin d'essai. */
   clientName: string;
   /** Prestation, ou contenu de la commande. */
   detail: string;
@@ -27,6 +30,12 @@ export interface ProNotifications {
   timezone: string;
 }
 
+const TRIAL_TITLES: Record<TrialNoticeKind, string> = {
+  SOON: "Votre essai se termine bientôt",
+  LAST_DAY: "Dernier jour d'essai",
+  ENDED: "Essai terminé, réservations en ligne fermées",
+};
+
 const byLabel = (by: CancelledBy | null) => (by === "CLIENT" ? " par le client" : by === "PLATFORM" ? " par Prestalinea" : "");
 
 /**
@@ -39,9 +48,11 @@ export async function getProNotifications(venueId: string, userId?: string): Pro
   const orderInclude = { lines: { select: { quantity: true, name: true } } } as const;
   const notByVenue = { OR: [{ cancelledBy: null }, { cancelledBy: { not: "VENUE" as const } }] };
 
-  const [venue, seen, bookings, cancelledBookings, orders, closedOrders] = await Promise.all([
+  const [venue, seen, setting, subscription, bookings, cancelledBookings, orders, closedOrders] = await Promise.all([
     db.venue.findUniqueOrThrow({ where: { id: venueId }, select: { timezone: true } }),
     userId ? db.notificationSeen.findUnique({ where: { userId_venueId: { userId, venueId } } }) : null,
+    getPlatformSettings(),
+    db.venueSubscription.findUnique({ where: { venueId } }),
     db.booking.findMany({
       where: { venueId, channel: { not: "IN_SALON" }, status: { not: "PENDING_PAYMENT" }, createdAt: { gte: since } },
       include: bookingInclude, orderBy: { createdAt: "desc" }, take: LIMIT,
@@ -81,7 +92,16 @@ export async function getProNotifications(venueId: string, userId?: string): Pro
     href: `/pro/orders?tab=${o.status === "READY" ? "ready" : o.status === "COLLECTED" ? "collected" : o.status === "PENDING" || o.status === "CONFIRMED" ? "todo" : "closed"}`,
   });
 
-  const items = [
+  // Seule la dernière alerte atteinte s'affiche : « se termine bientôt » n'a plus de sens une fois l'essai fini
+  const trial = subscription ? reachedTrialNotices(subscription, setting.trialReminderDays).at(-1) : undefined;
+
+  const items: ProNotification[] = [
+    ...(trial
+      ? [{
+          id: `TRIAL-${trial.kind}-${trial.at.getTime()}`, kind: "TRIAL" as const, title: TRIAL_TITLES[trial.kind], clientName: "",
+          detail: "Voir les forfaits", startTime: null, at: trial.at.toISOString(), href: "/pro/settings/subscription",
+        }]
+      : []),
     ...bookings.map((b) => fromBooking(b, "BOOKING_NEW", "Nouvelle réservation", b.createdAt)),
     ...cancelledBookings.map((b) => fromBooking(b, "BOOKING_CANCELLED", `Rendez-vous annulé${byLabel(b.cancelledBy)}`, b.cancelledAt!)),
     ...orders.map((o) => fromOrder(o, "ORDER_NEW", o.status === "PENDING" ? "Commande à accepter" : "Nouvelle commande", o.createdAt)),

@@ -182,7 +182,7 @@ export function CommissionSettingsForm({ settings, plans }: CommissionSettingsFo
         </div>
       </Card>
 
-      <Card title="Inscription des professionnels" description="Essai gratuit et forfait attribué par défaut.">
+      <Card title="Inscription des professionnels" description="Essai gratuit, alertes de fin d'essai et forfait attribué par défaut.">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormInput
             label="Durée d'essai par défaut (jours)"
@@ -193,6 +193,15 @@ export function CommissionSettingsForm({ settings, plans }: CommissionSettingsFo
             helper="Un forfait peut définir sa propre durée"
             onChange={(e) => set("defaultTrialDays", Math.min(90, Math.max(0, parseInt(e.target.value, 10) || 0)))}
           />
+          <FormInput
+            label="Première alerte avant la fin (jours)"
+            type="number"
+            min={1}
+            max={30}
+            value={String(form.trialReminderDays)}
+            helper="Un e-mail part aussi le dernier jour et à la fin"
+            onChange={(e) => set("trialReminderDays", Math.min(30, Math.max(1, parseInt(e.target.value, 10) || 1)))}
+          />
           <Select
             label="Forfait par défaut"
             options={planOptions}
@@ -202,14 +211,14 @@ export function CommissionSettingsForm({ settings, plans }: CommissionSettingsFo
             placeholder="Premier forfait affiché"
             helper="Attribué quand aucun forfait n'est choisi à l'inscription"
           />
+          <FormInput
+            label="E-mail du contact commercial"
+            type="email"
+            value={form.salesContactEmail ?? ""}
+            helper="Pour les forfaits sur devis et les alertes de fin d'essai"
+            onChange={(e) => set("salesContactEmail", e.target.value || null)}
+          />
         </div>
-        <FormInput
-          label="E-mail du contact commercial"
-          type="email"
-          value={form.salesContactEmail ?? ""}
-          helper="Utilisé par le bouton des forfaits sur devis"
-          onChange={(e) => set("salesContactEmail", e.target.value || null)}
-        />
       </Card>
 
       <Card title="Mode maintenance" description="Suspend les réservations en ligne. L'espace pro et l'agenda restent accessibles.">

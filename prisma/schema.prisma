@@ -846,6 +846,7 @@ model PlatformSetting {
   paymentFeePercent     Float          @default(0)   // Frais de paiement plateforme (ex : 0.015)
   paymentFeeFixedCents  Int            @default(0)   // Part fixe des frais de paiement
   defaultTrialDays      Int            @default(14)
+  trialReminderDays     Int            @default(3)   // Première alerte, en jours avant la fin de l'essai
   defaultPlanId         String?                      // Forfait attribué si aucun n'est choisi
   salesContactEmail     String?                      // Contact commercial (forfaits sur devis)
   maintenanceMode       Boolean        @default(false)
@@ -904,6 +905,8 @@ model VenueSubscription {
   trialEndsAt          DateTime?
   currentPeriodEnd     DateTime?
   cancelAtPeriodEnd    Boolean            @default(false)
+  trialNoticeLevel     Int                @default(0) // Dernière alerte de fin d'essai envoyée : 1 avant, 2 dernier jour, 3 terminé
+  trialNoticeFor       DateTime? // Fin d'essai concernée : une prolongation relance les alertes
   isComplimentary      Boolean            @default(false) // Offert par l'équipe Prestalinea (pas de facturation)
   stripeCustomerId     String?
   stripeSubscriptionId String?            @unique

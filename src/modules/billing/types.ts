@@ -98,6 +98,7 @@ export interface AdminBillingSettings {
   paymentFeePercent: number;
   paymentFeeFixedCents: number;
   defaultTrialDays: number;
+  trialReminderDays: number;
   defaultPlanId: string | null;
   salesContactEmail: string | null;
   maintenanceMode: boolean;

@@ -119,6 +119,7 @@ export async function getMonetizationOverview(): Promise<MonetizationOverview> {
       paymentFeePercent: setting.paymentFeePercent,
       paymentFeeFixedCents: setting.paymentFeeFixedCents,
       defaultTrialDays: setting.defaultTrialDays,
+      trialReminderDays: setting.trialReminderDays,
       defaultPlanId: setting.defaultPlanId,
       salesContactEmail: setting.salesContactEmail,
       maintenanceMode: setting.maintenanceMode,

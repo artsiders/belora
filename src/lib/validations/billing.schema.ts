@@ -51,6 +51,7 @@ export const platformBillingSettingsSchema = z
     paymentFeePercent: z.number().min(0).max(0.1, "Les frais ne peuvent pas dépasser 10 %"),
     paymentFeeFixedCents: z.number().int().min(0).max(500),
     defaultTrialDays: z.number().int().min(0).max(90),
+    trialReminderDays: z.number().int().min(1).max(30),
     defaultPlanId: z.string().nullable(),
     salesContactEmail: z.string().email("Adresse e-mail invalide").nullable().or(z.literal("").transform(() => null)),
     maintenanceMode: z.boolean(),

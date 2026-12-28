@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, CalendarPlus, CalendarX, PackageX, ShoppingBag, type LucideIcon } from "lucide-react";
+import { Bell, CalendarClock, CalendarPlus, CalendarX, PackageX, ShoppingBag, type LucideIcon } from "lucide-react";
 import { LoadError } from "@/components/ui/load-error";
 import { apiClient } from "@/lib/api-client";
 import type { ProNotification, ProNotificationKind, ProNotifications } from "@/modules/pro/notifications.service";
@@ -17,6 +17,7 @@ const ICONS: Record<ProNotificationKind, { icon: LucideIcon; className: string }
   ORDER_NEW: { icon: ShoppingBag, className: "bg-primary-50 text-primary-700" },
   ORDER_CANCELLED: { icon: PackageX, className: "bg-rose-50 text-rose-700" },
   ORDER_EXPIRED: { icon: PackageX, className: "bg-neutral-100 text-neutral-600" },
+  TRIAL: { icon: CalendarClock, className: "bg-secondary-50 text-neutral-900" },
 };
 
 function timeAgo(iso: string): string {
