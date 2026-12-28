@@ -142,7 +142,7 @@ export function ProLanding({ network, demo }: ProLandingProps) {
         pricing?.selfServiceBilling
           ? "Avant la fin de l'essai, choisissez votre forfait dans votre espace pour"
           : "Avant la fin de l'essai, écrivez-nous pour activer votre forfait et"
-      } continuer à recevoir des réservations en ligne.`,
+      } continuer à recevoir des réservations en ligne. Nous vous prévenons par e-mail avant la fin.`,
     },
   ];
 

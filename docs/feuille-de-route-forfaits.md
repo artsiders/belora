@@ -28,10 +28,8 @@ La page tarifs et l'app doivent dire la même chose, dans les deux sens :
 - **Sur la page :** rien à changer, les questions fréquentes s'adaptent dès que les clés sont en place.
 
 ### 1.2 Prévenir avant la fin de l'essai
-- **Aujourd'hui :** un bandeau s'affiche dans l'espace pro, mais aucun e-mail ne part. Un salon qui ne se connecte pas n'est pas prévenu.
-- **À faire :** un e-mail 3 jours avant, et un autre le dernier jour.
-- **Fini quand :** aucun salon ne perd ses réservations en ligne sans avoir été prévenu.
-- **Sur la page :** ajouter « Nous vous prévenons avant la fin de l'essai » dans les questions fréquentes.
+- **Fait :** un e-mail part quelques jours avant (3 par défaut, réglable dans Monétisation), un autre le dernier jour et un dernier à la fin. La cloche et le bandeau de l'espace pro préviennent aussi.
+- **Reste :** quand le paiement en ligne sera branché, vérifier que l'e-mail mène bien au choix du forfait.
 
 ### 1.3 Facturer la commission
 - **Aujourd'hui :** elle est calculée, mais jamais prélevée.

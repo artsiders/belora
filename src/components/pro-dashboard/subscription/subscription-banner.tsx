@@ -21,12 +21,12 @@ export function SubscriptionBanner() {
 
   let tone: "info" | "alert" | null = null;
   let message = "";
-  if (data.state === "trialing" && data.trialDaysLeft !== null && data.trialDaysLeft <= TRIAL_REMINDER_DAYS) {
+  if (data.state === "trialing" && !data.hasPaymentMethod && data.trialDaysLeft !== null && data.trialDaysLeft <= TRIAL_REMINDER_DAYS) {
     tone = "info";
     message =
       data.trialDaysLeft === 0
-        ? "Votre essai gratuit se termine aujourd'hui."
-        : `Votre essai gratuit se termine dans ${data.trialDaysLeft} jour${data.trialDaysLeft > 1 ? "s" : ""}.`;
+        ? "Votre essai gratuit se termine aujourd'hui. Vos réservations en ligne se fermeront ensuite."
+        : `Votre essai gratuit se termine dans ${data.trialDaysLeft} jour${data.trialDaysLeft > 1 ? "s" : ""}. Vos réservations en ligne se fermeront ensuite.`;
   } else if (data.state === "none") {
     tone = "info";
     message = "Aucun forfait n'est encore associé à votre établissement.";
