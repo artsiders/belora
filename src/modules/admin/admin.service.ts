@@ -593,6 +593,18 @@ export interface AdminUserListItem {
   totalSpentEuros: number;
 }
 
+/** Nombre de comptes par rôle, sur toute la plateforme. */
+export async function getAdminUserCounts() {
+  const rows = await db.user.groupBy({ by: ["role"], _count: true });
+  const count = (role: Role) => rows.find((r) => r.role === role)?._count ?? 0;
+  return {
+    total: rows.reduce((sum, r) => sum + r._count, 0),
+    customers: count(Role.CUSTOMER),
+    pros: count(Role.PRO),
+    admins: count(Role.ADMIN),
+  };
+}
+
 export async function getAdminUsers(params?: {
   role?: Role;
   search?: string;

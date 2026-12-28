@@ -110,7 +110,7 @@ export function AdminSidebar() {
         ${
           isMobileOpen
             ? "translate-x-0 w-72 shadow-2xl"
-            : "-translate-x-full lg:translate-x-0"
+            : "-translate-x-full w-72 max-lg:invisible lg:translate-x-0"
         }
         /* Desktop: Largeur dynamique (w-64 étendu vs w-20 réduit) */
         lg:sticky lg:bottom-auto lg:h-screen ${isCollapsed ? "lg:w-20" : "lg:w-64"}

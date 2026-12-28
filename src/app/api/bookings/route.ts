@@ -93,6 +93,9 @@ export async function POST(request: Request) {
       throw err;
     }
     console.error("POST /api/bookings error:", err);
+    if (err instanceof Error && err.name.startsWith("PrismaClient")) {
+      return NextResponse.json({ error: "Impossible d'enregistrer la réservation. Veuillez réessayer." }, { status: 500 });
+    }
     return NextResponse.json(
       { error: (err instanceof Error && err.message) || "Impossible d'enregistrer la réservation. Veuillez réessayer." },
       { status: 400 }

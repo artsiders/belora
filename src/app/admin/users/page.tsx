@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import {
@@ -26,6 +26,13 @@ import { Alert } from "@/components/ui/alert";
 import { InlineSkeleton } from "@/components/ui/inline-skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
+
+interface UserCounts {
+  total: number;
+  customers: number;
+  pros: number;
+  admins: number;
+}
 
 interface AdminUserItem {
   id: string;
@@ -54,6 +61,7 @@ export default function AdminUsersPage() {
 
   const { data, isLoading, isError, refetch } = useQuery<{
     users: AdminUserItem[];
+    counts?: UserCounts;
     error?: string;
   }>({
     queryKey: ["admin", "users", roleFilter, search],
@@ -61,7 +69,7 @@ export default function AdminUsersPage() {
       const params = new URLSearchParams();
       if (roleFilter !== "ALL") params.set("role", roleFilter);
       if (search.trim()) params.set("search", search.trim());
-      const res = await apiClient.get<{ users: AdminUserItem[] }>(
+      const res = await apiClient.get<{ users: AdminUserItem[]; counts: UserCounts }>(
         `/admin/users?${params.toString()}`
       );
       return res.data;
@@ -72,14 +80,8 @@ export default function AdminUsersPage() {
   const users = data?.users || [];
   const hasError = isError || Boolean(data?.error);
 
-  // Stats calculation
-  const stats = useMemo(() => {
-    const total = users.length;
-    const customers = users.filter((u) => u.role === "CUSTOMER").length;
-    const pros = users.filter((u) => u.role === "PRO").length;
-    const admins = users.filter((u) => u.role === "ADMIN").length;
-    return { total, customers, pros, admins };
-  }, [users]);
+  // Totaux de la plateforme, indépendants du filtre affiché
+  const stats = data?.counts;
 
   // Mutation to update user
   const updateMutation = useMutation({
@@ -180,7 +182,7 @@ export default function AdminUsersPage() {
               <InlineSkeleton width="w-16" height="h-8" />
             ) : (
               <span className="text-2xl font-extrabold text-neutral-900">
-                {stats.total}
+                {stats?.total ?? "-"}
               </span>
             )}
           </div>
@@ -198,7 +200,7 @@ export default function AdminUsersPage() {
               <InlineSkeleton width="w-16" height="h-8" />
             ) : (
               <span className="text-2xl font-extrabold text-neutral-900">
-                {stats.customers}
+                {stats?.customers ?? "-"}
               </span>
             )}
           </div>
@@ -216,7 +218,7 @@ export default function AdminUsersPage() {
               <InlineSkeleton width="w-16" height="h-8" />
             ) : (
               <span className="text-2xl font-extrabold text-neutral-900">
-                {stats.pros}
+                {stats?.pros ?? "-"}
               </span>
             )}
           </div>
@@ -234,7 +236,7 @@ export default function AdminUsersPage() {
               <InlineSkeleton width="w-16" height="h-8" />
             ) : (
               <span className="text-2xl font-extrabold text-neutral-900">
-                {stats.admins}
+                {stats?.admins ?? "-"}
               </span>
             )}
           </div>
@@ -292,7 +294,7 @@ export default function AdminUsersPage() {
       )}
 
       {/* Users Table */}
-      <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-xs overflow-hidden">
+      {!hasError && <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-xs overflow-hidden">
         {isLoading ? (
           <div className="p-6 space-y-4">
             {[1, 2, 3, 4, 5].map((i) => (
@@ -426,7 +428,7 @@ export default function AdminUsersPage() {
             </table>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* Edit & Privileges Modal */}
       {selectedUser && (

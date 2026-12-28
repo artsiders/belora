@@ -1040,7 +1040,7 @@ export function AccountClient() {
                 onChange={(e) => setCancelReason(e.target.value)}
                 rows={3}
                 placeholder="Ex : Empêchement professionnel imprévu..."
-                className="input w-full"
+                className="textarea"
               />
             </div>
           </div>
@@ -1115,7 +1115,7 @@ export function AccountClient() {
                 rows={4}
                 required
                 placeholder="Racontez votre expérience : accueil, qualité des soins, savoir-faire de l'artisan..."
-                className="input w-full"
+                className="textarea"
               />
               <span className="text-xs text-neutral-400 mt-1 block">
                 Il sera affiché comme &laquo; Avis vérifié &raquo;, car il suit un vrai rendez-vous.

@@ -7,6 +7,7 @@ import net from "node:net";
 import { db } from "@/lib/db";
 import { authConfig } from "@/auth.config";
 import { createBeloraAuthAdapter } from "@/lib/auth-adapter";
+import { refreshSessionToken } from "@/lib/session-token";
 import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
 
 const SEED_PASSWORD_VARIANTS = ["@Motdepass1", "Motdepass1", "@Motdepasse1", "Motdepasse1"];
@@ -126,53 +127,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.staffId = user.staffId;
       }
 
-      // Synchronisation approfondie pour OAuth (ex: Google) ou si les métadonnées Pro ne sont pas chargées
-      if (token.id && (!token.role || !token.firstName || (!token.venueId && !token.staffId))) {
-        try {
-          const dbUser = await db.user.findUnique({
-            where: { id: token.id as string },
-            select: {
-              role: true,
-              firstName: true,
-              lastName: true,
-              phone: true,
-              ownedVenues: {
-                select: { id: true, slug: true },
-                take: 1,
-              },
-              staffProfiles: {
-                select: { id: true, venueId: true },
-                take: 1,
-              },
-            },
-          });
-
-          if (dbUser) {
-            token.role = dbUser.role;
-            if (!token.firstName) token.firstName = dbUser.firstName;
-            if (!token.lastName) token.lastName = dbUser.lastName;
-            if (!token.phone) token.phone = dbUser.phone;
-
-            if (dbUser.ownedVenues.length > 0) {
-              token.venueId = dbUser.ownedVenues[0].id;
-              token.venueSlug = dbUser.ownedVenues[0].slug;
-            } else if (dbUser.staffProfiles.length > 0) {
-              token.venueId = dbUser.staffProfiles[0].venueId;
-              token.staffId = dbUser.staffProfiles[0].id;
-            }
-          }
-        } catch {
-          // Tolérance aux pannes réseau ou indisponibilité temporaire
-        }
-      }
-
-      // Mise à jour demandée par le navigateur : tout est relu en base, jamais repris de sa requête (rôle compris)
-      if (trigger === "update" && token.id) {
-        const fresh = await db.user.findUnique({ where: { id: token.id as string }, select: { firstName: true, lastName: true, phone: true } });
-        if (fresh) token = { ...token, ...fresh, name: `${fresh.firstName} ${fresh.lastName}`.trim() };
-      }
-
-      return token;
+      return refreshSessionToken(token, trigger === "update");
     },
   },
 });
