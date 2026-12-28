@@ -51,9 +51,8 @@ La page tarifs et l'app doivent dire la même chose, dans les deux sens :
 - **Sur la page :** le nombre de cabines et postes figure sur chaque carte.
 
 ### 2.2 Des statistiques utiles
-- **Aujourd'hui :** la case « Statistiques » existe dans l'administration, mais aucun écran n'y correspond. Elle n'est plus affichée sur la page.
-- **À faire :** chiffre d'affaires, taux de remplissage, clients qui reviennent, meilleures ventes ; par personne et par période.
-- **Fini quand :** les chiffres correspondent aux clôtures de caisse.
+- **Fait :** page « Statistiques » par mois : encaissé comparé au mois précédent, meilleures ventes, nouveaux clients et habitués, remplissage et rendez-vous manqués par personne. L'encaissé est la somme des tickets, comme dans les clôtures de caisse.
+- **Reste ouvert :** la case « Statistiques » des forfaits est sans effet, la page est ouverte à tous les forfaits.
 - **Sur la page :** à décider, voir « Décisions à prendre ».
 
 ### 2.3 Des accès selon le rôle

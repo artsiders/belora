@@ -9,6 +9,7 @@ import { useSession, signOut } from "next-auth/react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   CalendarDays,
+  ChartColumn,
   CreditCard,
   Users,
   Settings,
@@ -112,6 +113,12 @@ export function DashboardHeader() {
       href: "/pro/clients",
       icon: Users,
       active: pathname.startsWith("/pro/clients"),
+    },
+    {
+      label: "Statistiques",
+      href: "/pro/stats",
+      icon: ChartColumn,
+      active: pathname.startsWith("/pro/stats"),
     },
     {
       label: "Réglages",
@@ -257,7 +264,8 @@ export function DashboardHeader() {
                     : "text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100"
                 }`}
               >
-                <Icon className="w-4 h-4 shrink-0" />
+                {/* Entre 1280 et 1536 px, tout tient sur une ligne sans les icônes */}
+                <Icon className="w-4 h-4 shrink-0 xl:hidden 2xl:block" />
                 <span>{item.label}</span>
                 {Boolean(item.count) && (
                   <span className="tabular-nums" aria-label={`${item.count} à préparer`}>
