@@ -1,3 +1,4 @@
+import { refundBookingPayment } from "@/modules/booking/payment.service";
 import { UNLOCATED, locateVenue } from "@/modules/venues/geocoding.service";
 import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
@@ -988,6 +989,7 @@ export async function updateAdminBookingStatus(
 
   // Annulation par l'équipe Prestalinea : client et salon sont prévenus.
   if (isCancelling && booking.status !== BookingStatus.CANCELLED) {
+    await refundBookingPayment(updated.id);
     await onBookingCancelled(updated.id);
     await sendCancellationEmails(updated.id, {
       cancelledBy: "platform",

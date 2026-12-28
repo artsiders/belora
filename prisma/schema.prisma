@@ -40,6 +40,13 @@ enum PaymentStatus {
   FAILED
 }
 
+/// Paiement en ligne : fermé, simulé (aucune somme réelle) ou réel.
+enum PaymentMode {
+  OFF
+  TEST
+  LIVE
+}
+
 enum CancelledBy {
   CLIENT
   VENUE
@@ -492,6 +499,8 @@ model Booking {
   remainingCents        Int           @default(0)
   paymentStatus         PaymentStatus @default(PENDING)
   stripePaymentIntentId String?
+  paymentToken          String? // Lien personnel de paiement (aléatoire)
+  paymentExpiresAt      DateTime? // Créneau gardé jusque-là en attendant le paiement
   channel               BookingChannel @default(MARKETPLACE)
   isNewClient           Boolean       @default(false)
   commissionRate        Float         @default(0)
@@ -515,6 +524,7 @@ model Booking {
 
   @@index([venueId, status])
   @@index([venueId, createdAt])
+  @@index([paymentToken])
   @@map("bookings")
 }
 
@@ -850,6 +860,8 @@ model PlatformSetting {
   defaultPlanId         String?                      // Forfait attribué si aucun n'est choisi
   salesContactEmail     String?                      // Contact commercial (forfaits sur devis)
   maintenanceMode       Boolean        @default(false)
+  paymentMode           PaymentMode    @default(OFF)
+  paymentHoldMinutes    Int            @default(15)  // Temps laissé au client pour payer en ligne
   shopSettings          Json? // Règles de la boutique (voir modules/shop/settings.ts)
   homeSettings          Json? // Accueil et menu (voir modules/home/settings.ts)
   legalSettings         Json? // Pages légales (voir modules/legal/legal.ts)

@@ -6,6 +6,7 @@ import {
   renderBookingConfirmationEmail,
   renderProNewBookingEmail,
   renderBookingReminderEmail,
+  renderUnpaidBookingEmail,
   renderBookingCancellationEmail,
   renderReceiptEmail,
   renderProCancellationEmail,
@@ -158,6 +159,12 @@ export async function sendBookingReminderEmail(bookingId: string): Promise<Email
   return sendEmail(data.clientEmail, renderBookingReminderEmail(data), "booking_reminder");
 }
 
+export async function sendUnpaidBookingEmail(bookingId: string): Promise<EmailResult> {
+  const data = await loadBookingEmailData(bookingId);
+  if (!data) return { success: false, error: "Réservation introuvable" };
+  return sendEmail(data.clientEmail, renderUnpaidBookingEmail(data), "booking_unpaid");
+}
+
 async function loadProRecipient(bookingId: string): Promise<string | null> {
   const row = await db.booking.findUnique({
     where: { id: bookingId },
@@ -173,15 +180,16 @@ export async function sendBookingCancellationEmail(
 ): Promise<EmailResult> {
   const [data, booking] = await Promise.all([
     loadBookingEmailData(bookingId),
-    db.booking.findUnique({ where: { id: bookingId }, select: { paymentStatus: true } }),
+    db.booking.findUnique({ where: { id: bookingId }, select: { paymentStatus: true, depositCents: true } }),
   ]);
   if (!data || !booking) return { success: false, error: "Réservation introuvable" };
 
-  const hadOnlinePayment =
-    booking.paymentStatus === PaymentStatus.SUCCEEDED || booking.paymentStatus === PaymentStatus.REFUNDED;
+  const isRefunded = booking.paymentStatus === PaymentStatus.REFUNDED;
+  const onlinePayment =
+    booking.depositCents > 0 && (isRefunded || booking.paymentStatus === PaymentStatus.SUCCEEDED) ? { cents: booking.depositCents, isRefunded } : null;
   return sendEmail(
     data.clientEmail,
-    renderBookingCancellationEmail(data, { ...opts, hadOnlinePayment }),
+    renderBookingCancellationEmail(data, { ...opts, onlinePayment }),
     `booking_cancellation_${opts.cancelledBy}`
   );
 }

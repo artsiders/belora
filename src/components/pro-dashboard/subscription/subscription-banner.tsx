@@ -52,7 +52,7 @@ export function SubscriptionBanner() {
         {message}
       </span>
       <Link href="/pro/settings/subscription" className="font-semibold underline underline-offset-2">
-        Choisir mon forfait
+        {data.state === "past_due" ? "Voir mon abonnement" : "Choisir mon forfait"}
       </Link>
     </div>
   );

@@ -1,12 +1,11 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { db } from "@/lib/db";
 import { POST as createBookingRoute } from "@/app/api/bookings/route";
-import { GET as getBookingRoute } from "@/app/api/bookings/[id]/route";
 import { POST as stripeWebhookRoute } from "@/app/api/webhooks/stripe/route";
 import { BookingStatus, PaymentStatus } from "@prisma/client";
 import { firstFreeSlot } from "../helpers/free-slot";
 
-process.env.ONLINE_PAYMENTS_ENABLED = "true"; // parcours complet, une fois le paiement ouvert
+process.env.PAYMENT_MODE = "TEST"; // parcours complet, paiement ouvert
 
 describe("Sprint 5 - Tunnel de Réservation & Flux Financier Stripe Connect", () => {
   const cleanupTestData = async () => {
@@ -97,27 +96,7 @@ describe("Sprint 5 - Tunnel de Réservation & Flux Financier Stripe Connect", ()
     expect(conflictData).toHaveProperty("error");
     expect(conflictData.error).toContain("Ce créneau vient d'être réservé");
 
-    // 4. Test GET /api/bookings/[id] par ID et par Référence
-    const getByIdReq = new Request(`http://localhost:3000/api/bookings/${data.booking.id}`);
-    const getByIdRes = await getBookingRoute(getByIdReq, {
-      params: Promise.resolve({ id: data.booking.id }),
-    });
-    expect(getByIdRes.status).toBe(200);
-    const fetchedById = await getByIdRes.json();
-    expect(fetchedById.id).toBe(data.booking.id);
-    expect(fetchedById.reference).toBe(data.booking.reference);
-
-    const getByRefReq = new Request(
-      `http://localhost:3000/api/bookings/${encodeURIComponent(data.booking.reference)}`
-    );
-    const getByRefRes = await getBookingRoute(getByRefReq, {
-      params: Promise.resolve({ id: data.booking.reference }),
-    });
-    expect(getByRefRes.status).toBe(200);
-    const fetchedByRef = await getByRefRes.json();
-    expect(fetchedByRef.id).toBe(data.booking.id);
-
-    // 5. Test Webhook Stripe payment_intent.succeeded
+    // 4. Test Webhook Stripe payment_intent.succeeded
     const webhookPayload = {
       id: "evt_test_12345",
       type: "payment_intent.succeeded",

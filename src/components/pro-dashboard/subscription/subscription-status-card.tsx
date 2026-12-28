@@ -10,11 +10,18 @@ interface SubscriptionStatusCardProps {
   isLoading: boolean;
   onManageBilling: () => void;
   isOpeningBilling: boolean;
+  onStop: () => void;
+  onResume: () => void;
+  isSaving: boolean;
 }
 
 const dateFormatter = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
 function statusMessage(sub: VenueSubscriptionSummary): string {
+  if (sub.hasPaymentMethod && sub.state === "trialing" && sub.trialEndsAt) {
+    const end = dateFormatter.format(new Date(sub.trialEndsAt));
+    return sub.cancelAtPeriodEnd ? `Arrêt programmé à la fin de l'essai, le ${end}. Aucun paiement ne sera prélevé.` : `Forfait choisi. Premier paiement à la fin de l'essai, le ${end}.`;
+  }
   if (sub.isComplimentary) return "Votre forfait est offert par l'équipe Prestalinea.";
   switch (sub.state) {
     case "trialing":
@@ -25,7 +32,7 @@ function statusMessage(sub: VenueSubscriptionSummary): string {
         : "Essai gratuit en cours.";
     case "active":
       if (sub.cancelAtPeriodEnd && sub.currentPeriodEnd) {
-        return `Résiliation programmée : accès jusqu'au ${dateFormatter.format(new Date(sub.currentPeriodEnd))}.`;
+        return `Arrêt programmé : accès jusqu'au ${dateFormatter.format(new Date(sub.currentPeriodEnd))}.`;
       }
       return sub.currentPeriodEnd
         ? `Prochain renouvellement le ${dateFormatter.format(new Date(sub.currentPeriodEnd))}.`
@@ -46,6 +53,9 @@ export function SubscriptionStatusCard({
   isLoading,
   onManageBilling,
   isOpeningBilling,
+  onStop,
+  onResume,
+  isSaving,
 }: SubscriptionStatusCardProps) {
   const needsAction = subscription && !subscription.hasAccess;
   const Icon = needsAction || subscription?.state === "past_due" ? AlertTriangle : subscription?.state === "trialing" ? CalendarClock : CheckCircle2;
@@ -70,15 +80,23 @@ export function SubscriptionStatusCard({
           ) : null}
         </div>
 
-        {subscription?.hasPaymentMethod && subscription.billingAvailable && (
-          <button
-            type="button"
-            onClick={onManageBilling}
-            disabled={isOpeningBilling}
-            className="btn btn-outline btn-sm self-start"
-          >
-            {isOpeningBilling ? "Ouverture..." : "Factures et moyen de paiement"}
-          </button>
+        {subscription?.hasPaymentMethod && subscription.billingAvailable && subscription.state !== "canceled" && (
+          <div className="flex flex-wrap gap-2 self-start">
+            {!subscription.isTest && (
+              <button type="button" onClick={onManageBilling} disabled={isOpeningBilling} className="btn btn-outline btn-sm">
+                {isOpeningBilling ? "Ouverture..." : "Factures et moyen de paiement"}
+              </button>
+            )}
+            {subscription.cancelAtPeriodEnd ? (
+              <button type="button" onClick={onResume} disabled={isSaving} className="btn btn-primary btn-sm">
+                Continuer l&apos;abonnement
+              </button>
+            ) : (
+              <button type="button" onClick={onStop} disabled={isSaving} className="btn btn-ghost btn-sm">
+                Arrêter l&apos;abonnement
+              </button>
+            )}
+          </div>
         )}
       </div>
 

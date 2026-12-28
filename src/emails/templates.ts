@@ -123,7 +123,9 @@ export function renderBookingConfirmationEmail(data: BookingEmailData): Rendered
     paymentRows(data),
     emailButton("Gérer mon rendez-vous", appUrl("/account")),
     emailParagraph(
-      `Annulation gratuite jusqu'à ${data.cancellationDelayHours} h avant le rendez-vous, depuis votre espace personnel.`,
+      data.paidOnlineCents > 0
+        ? `Vous êtes remboursé si vous annulez au moins ${data.cancellationDelayHours} h avant le rendez-vous, depuis votre espace personnel. Passé ce délai, le salon garde les ${formatEuros(data.paidOnlineCents)} payés en ligne.`
+        : `Annulation gratuite jusqu'à ${data.cancellationDelayHours} h avant le rendez-vous, depuis votre espace personnel.`,
       { muted: true, small: true }
     ),
   ].join("");
@@ -172,13 +174,40 @@ export interface CancellationEmailOptions {
   cancelledBy: CancelledBy;
   /** Motif saisi par la personne qui annule (jamais un libellé interne). */
   reason?: string | null;
-  hadOnlinePayment: boolean;
+  /** Ce que devient l'argent payé en ligne ; null si rien n'avait été payé. */
+  onlinePayment: { cents: number; isRefunded: boolean } | null;
 }
 
 function reasonCard(reason?: string | null): string {
   return reason
     ? emailCard(`<p style="margin:0;font-size:14px;line-height:1.5;color:${EMAIL_COLORS.text};"><strong>Motif :</strong> ${esc(reason)}</p>`)
     : "";
+}
+
+function refundSentence(d: BookingEmailData, by: CancelledBy, p: { cents: number; isRefunded: boolean }): string {
+  const amount = formatEuros(p.cents);
+  if (p.isRefunded) return `Les <strong>${amount}</strong> payés en ligne vous sont remboursés sur la carte utilisée, sous 5 à 10 jours.`;
+  if (by === "client") return `Le délai d'annulation de ${d.cancellationDelayHours} h était passé : le salon garde les <strong>${amount}</strong> payés en ligne.`;
+  return `Les <strong>${amount}</strong> payés en ligne doivent vous être remboursés. Si vous ne les recevez pas sous 10 jours, écrivez à <a href="mailto:contact@prestalinea.com" style="color:${EMAIL_COLORS.plum};">contact@prestalinea.com</a>.`;
+}
+
+/** Créneau libéré faute de paiement : rien n'a été débité, le client peut recommencer. */
+export function renderUnpaidBookingEmail(data: BookingEmailData): RenderedEmail {
+  const subject = `Votre créneau chez ${data.venueName} n'est pas confirmé`;
+  return {
+    subject,
+    html: renderEmailLayout({
+      title: subject,
+      preheader: "Le paiement n'a pas été terminé. Rien n'a été débité.",
+      body: [
+        emailHeading("Votre rendez-vous n'est pas confirmé"),
+        emailParagraph(
+          `Bonjour ${esc(data.clientName)}, vous aviez choisi le <strong>${esc(data.dateFormatted)}</strong> à <strong>${esc(data.timeFormatted)}</strong> chez <strong>${esc(data.venueName)}</strong>. Le paiement en ligne n'a pas été terminé à temps : le créneau est de nouveau libre et rien n'a été débité.`
+        ),
+        emailButton("Choisir un nouveau créneau", data.venueSlug ? appUrl(`/book/${encodeURIComponent(data.venueSlug)}`) : appUrl("/search")),
+      ].join(""),
+    }),
+  };
 }
 
 const CLIENT_CANCELLATION_COPY: Record<CancelledBy, { heading: string; intro: (d: BookingEmailData) => string }> = {
@@ -212,14 +241,7 @@ export function renderBookingCancellationEmail(data: BookingEmailData, opts: Can
     emailParagraph(copy.intro(data)),
     reasonCard(opts.reason),
     appointmentRows(data),
-    opts.hadOnlinePayment
-      ? emailParagraph(
-          opts.cancelledBy === "client"
-            ? "Le montant réglé en ligne vous sera remboursé selon les conditions d'annulation du salon."
-            : "Le montant réglé en ligne vous sera intégralement remboursé.",
-          { muted: true, small: true }
-        )
-      : "",
+    opts.onlinePayment ? emailParagraph(refundSentence(data, opts.cancelledBy, opts.onlinePayment)) : "",
     emailButton(opts.cancelledBy === "client" ? "Reprendre un rendez-vous" : "Choisir un autre créneau", rebookHref),
     opts.cancelledBy === "platform"
       ? emailParagraph(

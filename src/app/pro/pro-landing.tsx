@@ -126,8 +126,9 @@ export function ProLanding({ network, demo }: ProLandingProps) {
     },
     {
       question: "Puis-je demander un acompte ?",
-      answer:
-        "Pas encore : le paiement en ligne n'est pas ouvert. Vos rendez-vous sont confirmés directement et réglés au salon.",
+      answer: pricing?.onlineDeposits
+        ? "Oui. Vous choisissez un acompte, la totalité ou rien, pour toutes vos prestations ou certaines seulement. Le client paie en réservant et règle le reste au salon."
+        : "Pas encore : le paiement en ligne n'est pas ouvert. Vos rendez-vous sont confirmés directement et réglés au salon.",
     },
     {
       question: "De quel matériel ai-je besoin ?",

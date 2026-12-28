@@ -218,7 +218,7 @@ function ServiceEditInnerForm({
       <div className="p-3.5 rounded-lg border border-neutral-200 bg-neutral-50/60 space-y-3">
         <FormCheckbox
           label="Exiger un acompte à la réservation en ligne"
-          description="S'applique quand le paiement en ligne est ouvert. D'ici là, tout se règle au salon."
+          description="S'applique si vous avez choisi l'acompte en ligne dans les paramètres de l'établissement."
           checked={depositRequired}
           onChange={(e) => setDepositRequired(e.target.checked)}
         />

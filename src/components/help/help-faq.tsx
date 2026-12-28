@@ -8,7 +8,7 @@ const SECTIONS = [
     title: "Rendez-vous",
     questions: [
       { q: "Comment réserver ?", a: "Choisissez un salon, une ou plusieurs prestations, puis un créneau libre. Le rendez-vous est confirmé tout de suite, sans appel." },
-      { q: "Puis-je annuler mon rendez-vous ?", a: "Oui, depuis « Mon compte ». Chaque salon fixe son délai d'annulation : il est indiqué avant de réserver." },
+      { q: "Puis-je annuler mon rendez-vous ?", a: "Oui, depuis « Mon compte ». Chaque salon fixe son délai d'annulation : il est indiqué avant de réserver. Si vous avez payé en ligne et que vous annulez dans ce délai, vous êtes remboursé." },
       { q: "Comment changer l'heure ou la date ?", a: "Annulez le rendez-vous puis réservez un autre créneau, ou appelez le salon." },
       { q: "J'ai un imprévu de dernière minute, que faire ?", a: "Appelez directement le salon. S'il a indiqué son numéro, vous le trouverez sur sa fiche, dans l'onglet Infos." },
     ],
@@ -16,7 +16,7 @@ const SECTIONS = [
   {
     title: "Paiement et produits",
     questions: [
-      { q: "Dois-je payer en réservant ?", a: "Non. Rien n'est prélevé en ligne : vous réglez au salon." },
+      { q: "Dois-je payer en réservant ?", a: "Pour un rendez-vous, cela dépend du salon : s'il demande un acompte, le montant s'affiche avant de confirmer et le reste se règle sur place. Sinon, vous ne payez rien en ligne. Les produits se règlent toujours au salon." },
       { q: "Les prix affichés sont-ils définitifs ?", a: "Chaque salon fixe ses prix, taxes comprises. Si vous ajoutez une prestation sur place, le total change." },
       { q: "Comment acheter un produit ?", a: "Réservez-le en ligne, puis retirez-le et payez-le au salon. Vous suivez vos commandes dans « Mon compte »." },
     ],

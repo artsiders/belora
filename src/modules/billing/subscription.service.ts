@@ -1,11 +1,13 @@
 import { db } from "@/lib/db";
-import { stripe, isStripeConfigured } from "@/lib/stripe";
+import { stripe } from "@/lib/stripe";
+import { resolvePaymentMode } from "@/modules/booking/online-payment";
 import type { BillingInterval, Prisma, SubscriptionPlan, SubscriptionStatus } from "@prisma/client";
 import type Stripe from "stripe";
 import type { AdminVenueSubscriptionInput } from "@/lib/validations/billing.schema";
 import { getPlatformSettings } from "./platform-settings.service";
 import { toPublicPlan } from "./plan.service";
 import { hasActiveAccess, resolveSubscriptionState, trialDaysLeft } from "./subscription-state";
+import { VAT_PERCENT } from "./format";
 import type { VenueSubscriptionSummary } from "./types";
 
 export type LimitedResource = "staff" | "resources" | "venues";
@@ -99,6 +101,7 @@ export async function getVenueSubscriptionSummary(venueId: string): Promise<Venu
 
   const state = resolveSubscriptionState(sub);
   const plan = sub?.plan ?? null;
+  const mode = resolvePaymentMode(setting);
 
   return {
     state,
@@ -117,7 +120,8 @@ export async function getVenueSubscriptionSummary(venueId: string): Promise<Venu
       resources: { used: usage.resources, limit: plan?.maxResources ?? null },
       venues: { used: usage.venues, limit: plan?.maxVenues ?? null },
     },
-    billingAvailable: isStripeConfigured(),
+    billingAvailable: mode !== "OFF",
+    isTest: sub?.stripeSubscriptionId ? isSimulated(sub.stripeSubscriptionId) : mode === "TEST",
   };
 }
 
@@ -159,12 +163,74 @@ export async function venueAcceptsOnlineBookings(venueId: string): Promise<boole
 // FACTURATION STRIPE BILLING
 // -----------------------------------------------------------------------------
 
-function assertBillingAvailable() {
-  if (!isStripeConfigured()) {
+const isSimulated = (subscriptionId: string) => subscriptionId.startsWith("sub_mock_");
+
+/** Fin d'une période payée aujourd'hui. */
+function nextPeriodEnd(interval: BillingInterval, from = new Date()): Date {
+  const end = new Date(from);
+  if (interval === "ANNUAL") end.setFullYear(end.getFullYear() + 1);
+  else end.setMonth(end.getMonth() + 1);
+  return end;
+}
+
+async function requireBilling() {
+  const mode = resolvePaymentMode(await getPlatformSettings());
+  if (mode === "OFF") {
     throw new BillingUnavailableError(
       "Le paiement en ligne de l'abonnement n'est pas encore disponible. Contactez l'équipe Prestalinea pour activer votre forfait."
     );
   }
+  return mode;
+}
+
+/** Mode simulé : mêmes effets qu'un vrai paiement, sans somme débitée. */
+async function simulateCheckout(venueId: string, plan: SubscriptionPlan, interval: BillingInterval, outcome?: "accepted" | "refused") {
+  if (outcome === "refused") {
+    throw Object.assign(new Error("Votre banque a refusé le paiement. Rien n'a été débité et votre forfait ne change pas."), { status: 402 });
+  }
+  if (outcome !== "accepted") throw new Error("Choisissez un résultat de paiement.");
+  const sub = await db.venueSubscription.findUnique({ where: { venueId } });
+  const onTrial = sub?.status === "TRIALING" && sub.trialEndsAt !== null && sub.trialEndsAt > new Date();
+  const data = {
+    planId: plan.id, interval, cancelAtPeriodEnd: false,
+    status: (onTrial ? "TRIALING" : "ACTIVE") as SubscriptionStatus,
+    currentPeriodEnd: onTrial ? sub.trialEndsAt : nextPeriodEnd(interval),
+    stripeCustomerId: `cus_mock_${venueId}`, stripeSubscriptionId: `sub_mock_${venueId}`,
+  };
+  await db.venueSubscription.upsert({ where: { venueId }, create: { venueId, ...data }, update: data });
+}
+
+/** Tâche horaire : fait avancer les abonnements simulés comme le ferait le prestataire de paiement. */
+export async function advanceSimulatedSubscriptions(now: Date = new Date()) {
+  const due = await db.venueSubscription.findMany({
+    where: { stripeSubscriptionId: { startsWith: "sub_mock_" }, status: { in: ["TRIALING", "ACTIVE"] }, currentPeriodEnd: { lte: now } },
+  });
+  for (const sub of due) {
+    await db.venueSubscription.update({
+      where: { id: sub.id },
+      data: sub.cancelAtPeriodEnd ? { status: "CANCELED" } : { status: "ACTIVE", currentPeriodEnd: nextPeriodEnd(sub.interval, now) },
+    });
+  }
+}
+
+/** Arrêt à la fin de la période payée, ou reprise avant cette date. */
+export async function setSubscriptionRenewal(venueId: string, renews: boolean) {
+  await requireBilling();
+  const sub = await db.venueSubscription.findUnique({ where: { venueId } });
+  if (!sub?.stripeSubscriptionId || sub.status === "CANCELED") throw new Error("Aucun abonnement en cours pour cet établissement.");
+  if (!isSimulated(sub.stripeSubscriptionId)) await stripe.subscriptions.update(sub.stripeSubscriptionId, { cancel_at_period_end: !renews });
+  await db.venueSubscription.update({ where: { venueId }, data: { cancelAtPeriodEnd: !renews } });
+}
+
+/** Mode simulé : le prélèvement suivant échoue, ou le salon régularise. */
+export async function simulateRenewalPayment(venueId: string, outcome: "accepted" | "refused") {
+  if ((await requireBilling()) !== "TEST") throw new Error("Cette action n'existe qu'en paiement simulé.");
+  const sub = await db.venueSubscription.findUnique({ where: { venueId } });
+  if (!sub?.stripeSubscriptionId) throw new Error("Choisissez d'abord un forfait.");
+  await db.venueSubscription.update({
+    where: { venueId },
+    data: outcome === "refused" ? { status: "PAST_DUE" } : { status: "ACTIVE", currentPeriodEnd: nextPeriodEnd(sub.interval) },
+  });
 }
 
 async function ensureStripeProduct(plan: SubscriptionPlan): Promise<string> {
@@ -175,6 +241,13 @@ async function ensureStripeProduct(plan: SubscriptionPlan): Promise<string> {
   });
   await db.subscriptionPlan.update({ where: { id: plan.id }, data: { stripeProductId: product.id } });
   return product.id;
+}
+
+/** TVA française, ajoutée au prix hors taxes et détaillée sur la facture. */
+async function vatRateId(): Promise<string> {
+  const { data } = await stripe.taxRates.list({ active: true, inclusive: false, limit: 100 });
+  const known = data.find((r) => r.country === "FR" && r.percentage === VAT_PERCENT);
+  return (known ?? (await stripe.taxRates.create({ display_name: "TVA", country: "FR", percentage: VAT_PERCENT, inclusive: false }))).id;
 }
 
 function recurringPrice(plan: SubscriptionPlan, interval: BillingInterval, productId: string) {
@@ -197,12 +270,18 @@ export async function createSubscriptionCheckout(params: {
   planId: string;
   interval: BillingInterval;
   customerEmail: string;
+  outcome?: "accepted" | "refused";
 }): Promise<{ url: string | null; updated: boolean }> {
-  assertBillingAvailable();
+  const mode = await requireBilling();
 
   const plan = await db.subscriptionPlan.findUnique({ where: { id: params.planId } });
   if (!plan || !plan.isActive) throw new Error("Ce forfait n'est plus proposé.");
   if (plan.isContactSales) throw new Error("Ce forfait est proposé sur devis : contactez notre équipe commerciale.");
+
+  if (mode === "TEST") {
+    await simulateCheckout(params.venueId, plan, params.interval, params.outcome);
+    return { url: null, updated: true };
+  }
 
   const productId = await ensureStripeProduct(plan);
   const sub = await db.venueSubscription.findUnique({ where: { venueId: params.venueId } });
@@ -211,7 +290,7 @@ export async function createSubscriptionCheckout(params: {
     const current = await stripe.subscriptions.retrieve(sub.stripeSubscriptionId);
     const itemId = current.items.data[0]?.id;
     await stripe.subscriptions.update(sub.stripeSubscriptionId, {
-      items: [{ id: itemId, price_data: recurringPrice(plan, params.interval, productId) }],
+      items: [{ id: itemId, price_data: recurringPrice(plan, params.interval, productId), tax_rates: [await vatRateId()] }],
       proration_behavior: "create_prorations",
       cancel_at_period_end: false,
       metadata: { venueId: params.venueId, planId: plan.id, interval: params.interval },
@@ -232,7 +311,7 @@ export async function createSubscriptionCheckout(params: {
     mode: "subscription",
     customer: sub?.stripeCustomerId || undefined,
     customer_email: sub?.stripeCustomerId ? undefined : params.customerEmail,
-    line_items: [{ quantity: 1, price_data: recurringPrice(plan, params.interval, productId) }],
+    line_items: [{ quantity: 1, price_data: recurringPrice(plan, params.interval, productId), tax_rates: [await vatRateId()] }],
     subscription_data: {
       trial_end: trialEnd,
       metadata: { venueId: params.venueId, planId: plan.id, interval: params.interval },
@@ -246,7 +325,7 @@ export async function createSubscriptionCheckout(params: {
 }
 
 export async function createBillingPortalSession(venueId: string): Promise<string> {
-  assertBillingAvailable();
+  if ((await requireBilling()) === "TEST") throw new Error("Les factures et la carte seront disponibles avec le paiement réel.");
   const sub = await db.venueSubscription.findUnique({ where: { venueId } });
   if (!sub?.stripeCustomerId) {
     throw new Error("Aucun moyen de paiement n'est encore enregistré pour cet établissement.");

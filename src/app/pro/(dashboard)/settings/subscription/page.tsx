@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -13,7 +13,15 @@ import { UsageMeters } from "@/components/pro-dashboard/subscription/usage-meter
 import { DirectBookingLinkCard } from "@/components/pro-dashboard/subscription/direct-booking-link-card";
 import { PlanPicker } from "@/components/pro-dashboard/subscription/plan-picker";
 import { commissionDetails } from "@/modules/billing/format";
-import type { BillingIntervalValue, PublicPlan } from "@/modules/billing/types";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
+
+type RenewalAction = "stop" | "resume" | "simulate-refused" | "simulate-accepted";
+const RENEWAL_DONE: Record<RenewalAction, string> = {
+  stop: "Votre abonnement s'arrêtera à la fin de la période en cours.",
+  resume: "Votre abonnement continue normalement.",
+  "simulate-refused": "Paiement refusé simulé.",
+  "simulate-accepted": "Paiement accepté simulé.",
+};
 
 /** Retour du paiement en ligne : message de confirmation puis nettoyage de l'URL. */
 function CheckoutFeedback({ onSuccess }: { onSuccess: () => void }) {
@@ -38,7 +46,9 @@ export default function SubscriptionSettingsPage() {
   const queryClient = useQueryClient();
   const { currentEstablishment } = useEstablishment();
   const venueId = currentEstablishment?.id;
+  const router = useRouter();
   const [pendingPlanId, setPendingPlanId] = useState<string | null>(null);
+  const [isStopping, setIsStopping] = useState(false);
 
   const subscription = useProSubscription(venueId);
   const pricing = usePublicPricing();
@@ -46,23 +56,16 @@ export default function SubscriptionSettingsPage() {
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: billingKeys.proSubscription(venueId) });
 
-  const checkout = useMutation({
-    mutationFn: async ({ plan, interval }: { plan: PublicPlan; interval: BillingIntervalValue }) =>
-      (await apiClient.post<{ url: string | null; updated: boolean }>("/pro/subscription/checkout", { planId: plan.id, interval }))
-        .data,
-    onMutate: ({ plan }) => setPendingPlanId(plan.id),
-    onSuccess: (data) => {
-      if (data.url) {
-        window.location.assign(data.url);
-        return;
-      }
-      toast.success("Votre forfait a été modifié.");
-      setPendingPlanId(null);
-      invalidate();
+  const renewal = useMutation({
+    mutationFn: async (action: RenewalAction) => {
+      await apiClient.post("/pro/subscription/renewal", { action });
+      return action;
     },
-    onError: (err: ApiErrorResponse) => {
-      setPendingPlanId(null);
-      toast.error(err.error);
+    onSuccess: (action) => toast.success(RENEWAL_DONE[action]),
+    onError: (err: ApiErrorResponse) => toast.error(err.error),
+    onSettled: () => {
+      setIsStopping(false);
+      invalidate();
     },
   });
 
@@ -109,6 +112,34 @@ export default function SubscriptionSettingsPage() {
             isLoading={subscription.isLoading || !venueId}
             onManageBilling={() => portal.mutate()}
             isOpeningBilling={portal.isPending}
+            onStop={() => setIsStopping(true)}
+            onResume={() => renewal.mutate("resume")}
+            isSaving={renewal.isPending}
+          />
+          {subscription.data?.isTest && subscription.data.hasPaymentMethod && (
+            <section className="p-5 rounded-xl border border-dashed border-neutral-400 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm">
+              <p className="text-neutral-700">
+                <strong className="text-neutral-950">Abonnement de test.</strong> Aucune somme n&apos;est débitée. Voyez ce qui se passe au prochain paiement.
+              </p>
+              <div className="flex flex-wrap gap-2 shrink-0">
+                <button type="button" disabled={renewal.isPending} onClick={() => renewal.mutate("simulate-refused")} className="btn btn-outline btn-sm">
+                  Refuser le paiement
+                </button>
+                <button type="button" disabled={renewal.isPending} onClick={() => renewal.mutate("simulate-accepted")} className="btn btn-outline btn-sm">
+                  Accepter le paiement
+                </button>
+              </div>
+            </section>
+          )}
+          <ConfirmModal
+            isOpen={isStopping}
+            title="Arrêter l'abonnement ?"
+            description="Vous gardez votre forfait jusqu'à la fin de la période en cours. Ensuite, vos clients ne pourront plus réserver en ligne ; vos données restent accessibles."
+            confirmLabel="Arrêter l'abonnement"
+            tone="danger"
+            isPending={renewal.isPending}
+            onConfirm={() => renewal.mutate("stop")}
+            onClose={() => setIsStopping(false)}
           />
           <UsageMeters subscription={subscription.data} isLoading={subscription.isLoading || !venueId} />
         </>
@@ -137,7 +168,10 @@ export default function SubscriptionSettingsPage() {
           isLoading={pricing.isLoading || subscription.isLoading}
           hasError={pricing.isError}
           onRetry={() => pricing.refetch()}
-          onSelect={(plan, interval) => checkout.mutate({ plan, interval })}
+          onSelect={(plan, interval) => {
+            setPendingPlanId(plan.id);
+            router.push(`/pro/settings/subscription/checkout?plan=${plan.id}&interval=${interval}`);
+          }}
           pendingPlanId={pendingPlanId}
         />
       )}

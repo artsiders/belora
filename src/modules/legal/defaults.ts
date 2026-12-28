@@ -38,7 +38,7 @@ Un rendez-vous peut être pris sans compte. Les informations données doivent ê
 
 ## 4. Rendez-vous
 - Le rendez-vous est enregistré dès sa confirmation à l'écran.
-- Le prix affiché est celui communiqué par le salon. Il se règle au salon : aucun paiement n'est prélevé en ligne.
+- Le prix affiché est celui communiqué par le salon. Il se règle au salon, sauf si le salon demande un paiement en ligne à la réservation : le montant est alors affiché avant la confirmation. Le client est remboursé s'il annule dans le délai fixé par le salon, ou si le salon annule.
 - Le délai d'annulation gratuite dépend du salon. Il est indiqué avant la confirmation.
 - En cas d'empêchement, le client annule le plus tôt possible ou prévient le salon.
 
@@ -99,6 +99,7 @@ Vos données ne sont pas vendues et ne servent pas à de la publicité.
 - Le salon chez qui vous réservez ou commandez.
 - L'équipe Prestalinea, pour l'assistance et la gestion du site.
 - Nos prestataires techniques : l'hébergeur du site et le service d'envoi des e-mails.
+- Notre prestataire de paiement, seulement si vous payez en ligne. Il reçoit votre carte ; Prestalinea et le salon ne la voient pas.
 - Google, seulement si vous choisissez de vous connecter avec votre compte Google.
 - OpenStreetMap France, qui reçoit votre adresse IP quand une carte s'affiche.
 - Le service public d'adresses de l'IGN, qui reçoit l'adresse des salons pour les placer sur la carte. Il ne reçoit rien sur les clients.

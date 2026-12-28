@@ -223,13 +223,14 @@ export async function cancelByCustomer(token: string, reason?: string) {
 }
 
 /** À appeler après l'annulation d'un rendez-vous. Ne fait jamais échouer l'annulation elle-même. */
-export async function onBookingCancelled(bookingId: string): Promise<void> {
+/** `neverConfirmed` : l'acompte n'a pas été payé, les produits partent avec le rendez-vous quel que soit le réglage. */
+export async function onBookingCancelled(bookingId: string, { neverConfirmed = false } = {}): Promise<void> {
   try {
     const orders = await db.productOrder.findMany({ where: { bookingId, status: { in: OPEN } }, include: { venue: true } });
     if (orders.length === 0) return;
     const settings = resolveVenueShopSettings(await getPlatformShopSettings(), orders[0].venue.shopSettings);
     for (const order of orders) {
-      if (settings.onBookingCancelled === "CANCEL") {
+      if (neverConfirmed || settings.onBookingCancelled === "CANCEL") {
         if (await closeOrder(order.id, order.venueId, "CANCELLED", "Rendez-vous annulé")) notify(order.id, "CANCELLED_WITH_BOOKING");
       } else {
         await db.productOrder.updateMany({

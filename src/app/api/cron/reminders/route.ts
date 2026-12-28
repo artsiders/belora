@@ -4,6 +4,8 @@ import { BookingStatus } from "@prisma/client";
 import { formatInZone, sendBookingReminderEmail } from "@/lib/email";
 import { sendBookingReminderSms } from "@/lib/sms";
 import { processOrderDeadlines } from "@/modules/shop/orders.service";
+import { releaseUnpaidBookings } from "@/modules/booking/payment.service";
+import { advanceSimulatedSubscriptions } from "@/modules/billing/subscription.service";
 import { sendTrialNotices } from "@/modules/billing/trial-notice.service";
 import { locatePendingVenues } from "@/modules/venues/geocoding.service";
 import { pruneUnusedImages } from "@/modules/media/media.service";
@@ -74,9 +76,11 @@ export async function POST(request: Request) {
     const shop = await processOrderDeadlines();
     const prunedImages = await pruneUnusedImages();
     const locatedVenues = await locatePendingVenues();
+    const unpaidReleased = await releaseUnpaidBookings();
+    await advanceSimulatedSubscriptions();
     const trialNotices = await sendTrialNotices();
 
-    return NextResponse.json({ success: true, shop: { ...shop, prunedImages }, locatedVenues, trialNotices, processedCount: results.length, reminders: results });
+    return NextResponse.json({ success: true, shop: { ...shop, prunedImages }, locatedVenues, trialNotices, unpaidReleased, processedCount: results.length, reminders: results });
   } catch (err) {
     console.error("Cron reminders error:", err);
     return NextResponse.json({ error: "Erreur lors du traitement des rappels." }, { status: 500 });

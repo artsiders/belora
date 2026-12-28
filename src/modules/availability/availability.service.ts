@@ -1,4 +1,5 @@
-import { isOnlinePaymentOpen } from "@/modules/booking/online-payment";
+import { resolvePaymentMode, venuePaymentPolicy } from "@/modules/booking/online-payment";
+import { getPlatformSettings } from "@/modules/billing/platform-settings.service";
 import { bookingWindowError, computeOnlinePaymentCents, findClosure } from "@/modules/booking/booking-policy";
 import { db } from "@/lib/db";
 import { capacityServiceSelect, inRequestedOrder, loadDayCapacity } from "./day-capacity";
@@ -62,6 +63,8 @@ export class AvailabilityService {
         onlinePaymentMode: true,
         depositScope: true,
         depositPercentage: true,
+        stripeAccountId: true,
+        stripeChargesEnabled: true,
         closures: { where: { endDate: { gte: new Date(`${date}T00:00:00.000Z`) } } },
       },
     });
@@ -125,11 +128,7 @@ export class AvailabilityService {
       0
     );
     const totalPriceCents = services.reduce((acc, s) => acc + s.priceCents, 0);
-    const totalDepositCents = computeOnlinePaymentCents(services, {
-      mode: isOnlinePaymentOpen() ? venue.onlinePaymentMode : "NONE",
-      scope: venue.depositScope,
-      depositPercentage: venue.depositPercentage,
-    });
+    const totalDepositCents = computeOnlinePaymentCents(services, venuePaymentPolicy(venue, resolvePaymentMode(await getPlatformSettings())));
 
     // 3. Horaires, équipe, rendez-vous et cabines de la journée
     const day = await loadDayCapacity(db, { venueId, date, timezone, bufferMinutes: venue.bufferMinutes, services });

@@ -12,88 +12,44 @@ export const isStripeConfigured = () => {
   return Boolean(key && !key.includes("mock") && key.startsWith("sk_"));
 };
 
-export interface CreatePaymentIntentParams {
-  amountCents: number;
-  currency?: string;
-  destinationAccountId?: string | null;
-  applicationFeeAmountCents?: number;
+interface BookingCheckoutParams {
   bookingId: string;
   venueId: string;
-  customerEmail: string;
-  description?: string;
+  amountCents: number;
+  currency: string;
+  customerEmail: string | null;
+  label: string;
+  destinationAccountId: string;
+  applicationFeeCents: number;
+  returnUrl: string;
 }
 
-export async function createBookingPaymentIntent({
-  amountCents,
-  currency = "eur",
-  destinationAccountId,
-  applicationFeeAmountCents,
-  bookingId,
-  venueId,
-  customerEmail,
-  description,
-}: CreatePaymentIntentParams) {
-  if (!isStripeConfigured()) {
-    // Mode développement / test unitaire sans compte Stripe actif
-    return {
-      id: `pi_mock_${bookingId}_${Date.now()}`,
-      clientSecret: `pi_mock_${bookingId}_secret_${Date.now()}`,
-      amount: amountCents,
-      currency,
-      status: "requires_payment_method",
-      isMock: true,
-    };
-  }
-
-  const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
-    amount: amountCents,
-    currency: currency.toLowerCase(),
-    receipt_email: customerEmail,
-    description: description || `Acompte réservation Prestalinea #${bookingId}`,
-    metadata: {
-      bookingId,
-      venueId,
+/** Page de paiement hébergée : aucun numéro de carte ne passe par Prestalinea. */
+export async function createBookingCheckout(p: BookingCheckoutParams): Promise<string> {
+  const metadata = { bookingId: p.bookingId, venueId: p.venueId };
+  const session = await stripe.checkout.sessions.create({
+    mode: "payment",
+    locale: "fr",
+    customer_email: p.customerEmail ?? undefined,
+    line_items: [{ quantity: 1, price_data: { currency: p.currency.toLowerCase(), unit_amount: p.amountCents, product_data: { name: p.label } } }],
+    metadata,
+    payment_intent_data: {
+      metadata,
+      transfer_data: { destination: p.destinationAccountId },
+      ...(p.applicationFeeCents > 0 && { application_fee_amount: Math.min(p.applicationFeeCents, p.amountCents) }),
     },
-    automatic_payment_methods: {
-      enabled: true,
-    },
-  };
-
-  // Si l'artisan a un compte Stripe Connect Express validé
-  if (destinationAccountId) {
-    paymentIntentParams.transfer_data = {
-      destination: destinationAccountId,
-    };
-    if (applicationFeeAmountCents && applicationFeeAmountCents > 0) {
-      paymentIntentParams.application_fee_amount = applicationFeeAmountCents;
-    }
-  }
-
-  const paymentIntent = await stripe.paymentIntents.create(paymentIntentParams);
-
-  return {
-    id: paymentIntent.id,
-    clientSecret: paymentIntent.client_secret,
-    amount: paymentIntent.amount,
-    currency: paymentIntent.currency,
-    status: paymentIntent.status,
-    isMock: false,
-  };
+    success_url: `${p.returnUrl}?checkout=success`,
+    cancel_url: `${p.returnUrl}?checkout=canceled`,
+  });
+  if (!session.url) throw new Error("Page de paiement indisponible.");
+  return session.url;
 }
 
 export async function createConnectedAccount(venueId: string, email: string, businessName: string) {
-  if (!isStripeConfigured()) {
-    return {
-      id: `acct_mock_${venueId}`,
-      isMock: true,
-    };
-  }
-
   const account = await stripe.accounts.create({
     type: "express",
     country: "FR",
     email,
-    business_type: "individual",
     capabilities: {
       card_payments: { requested: true },
       transfers: { requested: true },
@@ -111,13 +67,6 @@ export async function createConnectedAccount(venueId: string, email: string, bus
 }
 
 export async function createAccountLink(accountId: string, returnUrl: string, refreshUrl: string) {
-  if (!isStripeConfigured() || accountId.startsWith("acct_mock_")) {
-    return {
-      url: returnUrl,
-      isMock: true,
-    };
-  }
-
   const accountLink = await stripe.accountLinks.create({
     account: accountId,
     refresh_url: refreshUrl,
@@ -130,7 +79,8 @@ export async function createAccountLink(accountId: string, returnUrl: string, re
 
 export async function refundPaymentIntent(
   paymentIntentId: string,
-  amountCents?: number
+  amountCents?: number,
+  isTransferred = false
 ) {
   if (!isStripeConfigured() || paymentIntentId.startsWith("pi_mock_")) {
     return {
@@ -144,6 +94,8 @@ export async function refundPaymentIntent(
   const refund = await stripe.refunds.create({
     payment_intent: paymentIntentId,
     ...(amountCents ? { amount: amountCents } : {}),
+    // Versé au salon : la somme est reprise sur son compte, commission comprise
+    ...(isTransferred && { reverse_transfer: true, refund_application_fee: true }),
   });
 
   return refund;

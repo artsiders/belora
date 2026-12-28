@@ -46,7 +46,7 @@ describe("Sprint 6 - Templates E-mails & Notifications SMS", () => {
     expect(html).toContain("45,50&nbsp;€");
     expect(html).toContain("130,50&nbsp;€");
     expect(html).toContain("91,50&nbsp;€");
-    expect(html).toContain("jusqu'à 48 h avant");
+    expect(html).toContain("au moins 48 h avant");
     expect(html).not.toMatch(noEmoji);
   });
 
@@ -78,31 +78,31 @@ describe("Sprint 6 - Templates E-mails & Notifications SMS", () => {
   it("annulation par le client : confirmation sobre, lien de nouvelle réservation", () => {
     const { subject, html } = renderBookingCancellationEmail(
       { ...sampleData, venueSlug: "atelier-botanique" },
-      { cancelledBy: "client", reason: "Imprévu professionnel", hadOnlinePayment: true }
+      { cancelledBy: "client", reason: "Imprévu professionnel", onlinePayment: { cents: 3900, isRefunded: false } }
     );
 
     expect(subject).toBe("Rendez-vous annulé chez L’Atelier Botanique");
     expect(html).toContain("comme demandé");
     expect(html).toContain("Imprévu professionnel");
-    expect(html).toContain("selon les conditions d'annulation");
+    expect(html).toContain("le salon garde les <strong>39,00&nbsp;€");
     expect(html).toContain("/venue/atelier-botanique");
   });
 
   it("annulation par le salon : excuses, remboursement intégral, autre créneau", () => {
     const { subject, html } = renderBookingCancellationEmail(sampleData, {
       cancelledBy: "venue",
-      hadOnlinePayment: true,
+      onlinePayment: { cents: 3900, isRefunded: true },
     });
 
     expect(subject).toBe("Votre rendez-vous chez L’Atelier Botanique est annulé");
     expect(html).toContain("Le salon a dû annuler votre rendez-vous");
-    expect(html).toContain("intégralement remboursé");
+    expect(html).toContain("<strong>39,00&nbsp;€</strong> payés en ligne vous sont remboursés");
     expect(html).toContain("Choisir un autre créneau");
     expect(html).not.toContain("Motif");
   });
 
   it("annulation par Prestalinea : client informé avec contact support", () => {
-    const { html } = renderBookingCancellationEmail(sampleData, { cancelledBy: "platform", hadOnlinePayment: false });
+    const { html } = renderBookingCancellationEmail(sampleData, { cancelledBy: "platform", onlinePayment: null });
     expect(html).toContain("l'équipe Prestalinea a annulé");
     expect(html).not.toContain("remboursé");
   });

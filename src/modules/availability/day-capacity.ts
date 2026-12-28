@@ -1,3 +1,4 @@
+import { occupyingBookingWhere } from "@/modules/booking/online-payment";
 import { BookingStatus, type Prisma } from "@prisma/client";
 import { assignResources, overlaps, planItems, resourceSpan, staffSpans, type BookedItem, type Span, type TimedService } from "./capacity";
 import {
@@ -71,7 +72,7 @@ export async function loadDayCapacity(client: Client, { venueId, date, timezone,
       orderBy: { createdAt: "asc" },
     }),
     client.bookingItem.findMany({
-      where: { booking: { venueId, status: { not: BookingStatus.CANCELLED } }, startTime: { lt: dayEnd }, endTime: { gt: dayStart } },
+      where: { booking: { venueId, ...occupyingBookingWhere() }, startTime: { lt: dayEnd }, endTime: { gt: dayStart } },
       select: { staffId: true, resourceId: true, startTime: true, endTime: true, pauseStart: true, pauseEnd: true },
     }),
   ]);
@@ -149,7 +150,7 @@ export async function findAgendaConflict(
   const others = await tx.bookingItem.findMany({
     where: {
       id: { not: item.excludeItemId },
-      booking: { venueId: item.venueId, status: { not: BookingStatus.CANCELLED } },
+      booking: { venueId: item.venueId, ...occupyingBookingWhere() },
       startTime: { lt: item.endTime },
       endTime: { gt: item.startTime },
       OR: [{ staffId: item.staffId }, ...(item.resourceId ? [{ resourceId: item.resourceId }] : [])],

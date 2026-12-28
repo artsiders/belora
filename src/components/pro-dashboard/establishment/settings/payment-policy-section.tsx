@@ -1,5 +1,8 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { apiClient, type ApiErrorResponse } from "@/lib/api-client";
 import { FormInput, FormRadio } from "@/components/pro-dashboard/ui/form-controls";
 import { computeOnlinePaymentCents } from "@/modules/booking/booking-policy";
 import type { FormattedEstablishment } from "@/modules/pro/settings.service";
@@ -8,8 +11,8 @@ type PaymentFields = Pick<FormattedEstablishment, "onlinePaymentMode" | "deposit
 
 interface PaymentPolicySectionProps {
   value: PaymentFields;
-  /** Le paiement en ligne est-il ouvert sur la plateforme ? */
-  isOpen: boolean;
+  paymentMode: FormattedEstablishment["paymentMode"];
+  payouts: FormattedEstablishment["payouts"];
   onChange: <K extends keyof PaymentFields>(key: K, value: FormattedEstablishment[K]) => void;
 }
 
@@ -43,10 +46,51 @@ function Example({ value }: { value: PaymentFields }) {
   );
 }
 
-export function PaymentPolicySection({ value, isOpen, onChange }: PaymentPolicySectionProps) {
+const PAYOUT_TEXT = {
+  NONE: { title: "Aucun compte bancaire relié", text: "Reliez votre compte pour recevoir ce que vos clients paient en ligne.", action: "Relier mon compte" },
+  INCOMPLETE: { title: "Dossier à terminer", text: "Il manque des informations pour vous verser l'argent. En attendant, vos rendez-vous se règlent au salon.", action: "Terminer mon dossier" },
+  READY: { title: "Compte bancaire relié", text: "Ce que vos clients paient en ligne vous est versé sur ce compte.", action: null },
+};
+
+/** Où va l'argent payé en ligne. */
+function PayoutStatus({ payouts, paymentMode }: Pick<PaymentPolicySectionProps, "payouts" | "paymentMode">) {
+  const queryClient = useQueryClient();
+  const setup = useMutation({
+    mutationFn: async () => (await apiClient.post<{ url: string | null }>("/pro/payouts", {})).data,
+    onSuccess: ({ url }) => {
+      if (url) return window.location.assign(url);
+      toast.success("Compte de test relié.");
+      queryClient.invalidateQueries();
+    },
+    onError: (err: ApiErrorResponse) => toast.error(err.error),
+  });
+  const copy = PAYOUT_TEXT[payouts];
+  return (
+    <div className="rounded-lg border border-neutral-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+      <div>
+        <p className="font-semibold text-neutral-900">{copy.title}</p>
+        <p className="text-neutral-600">{copy.text}</p>
+        {payouts === "NONE" && paymentMode === "LIVE" && <p className="text-neutral-600">Sans compte relié, vos rendez-vous se règlent au salon.</p>}
+      </div>
+      {copy.action && (
+        <button type="button" onClick={() => setup.mutate()} disabled={setup.isPending} className="btn btn-outline btn-sm shrink-0">
+          {setup.isPending ? "Ouverture..." : copy.action}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function PaymentPolicySection({ value, paymentMode, payouts, onChange }: PaymentPolicySectionProps) {
   return (
     <div className="space-y-5">
-      {!isOpen && (
+      {paymentMode === "TEST" && (
+        <p className="rounded-lg bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900">
+          Paiement de test : vos clients voient les écrans de paiement, mais aucune somme n&apos;est débitée ni versée.
+        </p>
+      )}
+      {paymentMode !== "OFF" && <PayoutStatus payouts={payouts} paymentMode={paymentMode} />}
+      {paymentMode === "OFF" && (
         <p className="rounded-lg bg-neutral-50 border border-neutral-200/80 p-4 text-sm text-neutral-700">
           Le paiement en ligne n&apos;est pas encore ouvert. Vos rendez-vous sont confirmés directement et réglés au salon ; votre choix ci-dessous s&apos;appliquera à l&apos;ouverture.
         </p>

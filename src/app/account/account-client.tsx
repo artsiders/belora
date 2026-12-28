@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { euros } from "@/modules/shop/format";
 import { apiClient } from "@/lib/api-client";
 import {
   FormattedAccountBooking,
@@ -421,7 +422,7 @@ export function AccountClient() {
           </div>
           <div>
             <p className="text-sm font-bold text-emerald-800">Au salon</p>
-            <p className="text-xs text-neutral-500">Rien n&apos;est prélevé en ligne</p>
+            <p className="text-xs text-neutral-500">Sauf acompte demandé à la réservation</p>
           </div>
         </div>
       </div>
@@ -596,11 +597,12 @@ export function AccountClient() {
 
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs uppercase font-bold tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-                        {app.reference} &bull; Confirmé
-                      </span>
-                      <span className="text-xs text-neutral-400">
-                        Paiement au salon
+                      <span
+                        className={`text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded border ${
+                          app.payment ? "text-amber-900 bg-amber-50 border-amber-200" : "text-emerald-800 bg-emerald-50 border-emerald-200"
+                        }`}
+                      >
+                        {app.reference} &bull; {app.payment ? "Paiement attendu" : "Confirmé"}
                       </span>
                     </div>
 
@@ -633,7 +635,11 @@ export function AccountClient() {
                     </span>
                     {app.depositAmount > 0 ? (
                       <span className="text-xs text-emerald-700 font-medium block">
-                        Acompte réglé : {app.depositAmount.toFixed(2)} €
+                        Payé en ligne : {euros(app.depositCents)}
+                      </span>
+                    ) : app.payment ? (
+                      <span className="text-sm text-amber-900 font-medium block">
+                        À payer avant {new Date(app.payment.expiresAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ")}
                       </span>
                     ) : (
                       <span className="text-xs text-neutral-500 block">
@@ -643,6 +649,11 @@ export function AccountClient() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {app.payment && (
+                      <Link href={app.payment.url} className="btn btn-primary btn-xs">
+                        Payer {euros(app.payment.amountCents)}
+                      </Link>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleAddToCalendar(app)}
@@ -1023,11 +1034,11 @@ export function AccountClient() {
               <p className="text-sm leading-relaxed">
                 {bookingToCancel.isEligibleForRefund
                   ? bookingToCancel.depositAmount > 0
-                    ? `Votre acompte de ${bookingToCancel.depositAmount.toFixed(2)} € vous sera remboursé sur votre carte bancaire.`
+                    ? `Les ${euros(bookingToCancel.depositCents)} payés en ligne vous seront remboursés sur la carte utilisée.`
                     : "Rien n'a été prélevé : vous n'avez rien à régler."
                   : `Ce salon demande d'être prévenu au moins ${bookingToCancel.cancellationDelayHours}h avant. ${
                       bookingToCancel.depositAmount > 0
-                        ? `L'acompte de ${bookingToCancel.depositAmount.toFixed(2)} € sera conservé.`
+                        ? `Le salon gardera les ${euros(bookingToCancel.depositCents)} payés en ligne.`
                         : "Rien n'a été prélevé, mais pensez à l'appeler."
                     }`}
               </p>

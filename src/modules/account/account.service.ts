@@ -1,10 +1,11 @@
 import { mediaUrl } from "@/modules/media/limits";
+import { euros as formatEuros } from "@/modules/shop/format";
 import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
 import { onBookingCancelled } from "@/modules/shop/orders.service";
 import { auth } from "@/lib/auth";
 import { BookingStatus, PaymentStatus, Role } from "@prisma/client";
-import { refundPaymentIntent } from "@/lib/stripe";
+import { refundBookingPayment, releaseBooking } from "@/modules/booking/payment.service";
 import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
 import { sendCancellationEmails } from "@/lib/email";
 import {
@@ -110,7 +111,9 @@ export interface FormattedAccountBooking {
   totalPriceCents: number;
   depositCents: number;
   remainingCents: number;
-  status: "confirmed" | "completed" | "cancelled";
+  status: "confirmed" | "completed" | "cancelled" | "pending_payment";
+  /** Paiement encore attendu : page où le terminer, somme et heure limite. */
+  payment: { url: string; amountCents: number; expiresAt: string } | null;
   paymentStatus: PaymentStatus;
   address: string;
   cancellationDelayHours: number;
@@ -175,7 +178,7 @@ export async function getCustomerBookings(
       (startTime.getTime() - now.getTime()) / (1000 * 60 * 60);
     const delayAllowed = b.venue.cancellationDelayHours ?? 24;
     const isEligibleForRefund =
-      b.status === BookingStatus.CONFIRMED && hoursBefore >= delayAllowed;
+      b.status === BookingStatus.PENDING_PAYMENT || (b.status === BookingStatus.CONFIRMED && hoursBefore >= delayAllowed);
 
     const dateFormatted = startTime.toLocaleDateString("fr-FR", {
       weekday: "long",
@@ -193,6 +196,11 @@ export async function getCustomerBookings(
       })
       .replace(":", "h");
 
+    // Jamais payé dans le délai : ce n'est pas un rendez-vous, il ne figure nulle part
+    if (b.paymentStatus === "FAILED") continue;
+    const awaitsPayment = b.status === BookingStatus.PENDING_PAYMENT && b.paymentToken !== null && b.paymentExpiresAt !== null && b.paymentExpiresAt > now;
+    if (b.status === BookingStatus.PENDING_PAYMENT && !awaitsPayment) continue;
+
     const formatted: FormattedAccountBooking = {
       id: b.id,
       reference: b.reference,
@@ -209,7 +217,8 @@ export async function getCustomerBookings(
       totalPriceCents: b.totalPriceCents,
       depositCents: paidOnlineCents(b),
       remainingCents: b.remainingCents,
-      status: b.status.toLowerCase() as "confirmed" | "completed" | "cancelled",
+      status: b.status.toLowerCase() as FormattedAccountBooking["status"],
+      payment: awaitsPayment ? { url: `/pay/${b.paymentToken}`, amountCents: b.depositCents, expiresAt: b.paymentExpiresAt!.toISOString() } : null,
       paymentStatus: b.paymentStatus,
       address: `${b.venue.address}, ${b.venue.postalCode} ${b.venue.city}`,
       cancellationDelayHours: delayAllowed,
@@ -227,7 +236,7 @@ export async function getCustomerBookings(
     };
 
     if (
-      b.status === BookingStatus.CONFIRMED &&
+      (b.status === BookingStatus.CONFIRMED || awaitsPayment) &&
       startTime.getTime() >= now.getTime()
     ) {
       upcoming.push(formatted);
@@ -304,6 +313,12 @@ export async function cancelBookingByCustomer(
     throw new Error("Un rendez-vous déjà honoré ne peut plus être annulé.");
   }
 
+  // Pas encore payé : le créneau était seulement gardé, le salon n'a rien reçu
+  if (booking.status === BookingStatus.PENDING_PAYMENT) {
+    await releaseBooking(booking.id);
+    return { success: true, bookingId, isRefunded: false, refundAmountEuros: 0, message: "Réservation annulée. Rien n'avait été payé en ligne." };
+  }
+
   const primaryItem = booking.items[0];
   const startTime = primaryItem?.startTime || booking.createdAt;
   const now = new Date();
@@ -316,22 +331,8 @@ export async function cancelBookingByCustomer(
   const paidCents = paidOnlineCents(booking);
   let refundSuccess = false;
 
-  // Remboursement Stripe si éligible et si un acompte avait été versé
-  if (isEligibleForRefund && paidCents > 0 && booking.stripePaymentIntentId) {
-    try {
-      await refundPaymentIntent(
-        booking.stripePaymentIntentId,
-        paidCents
-      );
-      refundSuccess = true;
-    } catch (stripeErr) {
-      console.warn("Échec du remboursement Stripe automatique:", stripeErr);
-    }
-  }
-
-  const updatedPaymentStatus = refundSuccess
-    ? PaymentStatus.REFUNDED
-    : booking.paymentStatus;
+  // Délai respecté : ce qui a été payé en ligne est rendu
+  if (isEligibleForRefund && paidCents > 0) refundSuccess = await refundBookingPayment(booking.id);
 
   await db.booking.update({
     where: { id: bookingId },
@@ -340,7 +341,6 @@ export async function cancelBookingByCustomer(
       cancellationReason: reason?.trim() || "Annulé par le client",
       cancelledAt: now,
       cancelledBy: "CLIENT",
-      paymentStatus: updatedPaymentStatus,
     },
   });
 
@@ -352,11 +352,11 @@ export async function cancelBookingByCustomer(
   const refundAmountEuros = refundSuccess ? paidCents / 100 : 0;
   let message = "Réservation annulée. Rien n'avait été payé en ligne.";
   if (refundSuccess) {
-    message = `Réservation annulée. Votre acompte de ${refundAmountEuros.toFixed(2)} € a été remboursé sur votre carte bancaire.`;
+    message = `Réservation annulée. ${formatEuros(paidCents)} vous sont remboursés sur la carte utilisée, sous 5 à 10 jours.`;
   } else if (paidCents > 0) {
     message = isEligibleForRefund
-      ? "Réservation annulée. Le remboursement de votre acompte n'a pas pu partir : contactez le salon."
-      : `Réservation annulée. Le délai d'annulation sans frais (${delayAllowed}h) étant dépassé, l'acompte est conservé par l'établissement.`;
+      ? "Réservation annulée. Le remboursement n'a pas pu partir : contactez le salon."
+      : `Réservation annulée. Le délai de ${delayAllowed} h est passé : le salon garde les ${formatEuros(paidCents)} payés en ligne.`;
   }
 
   return {

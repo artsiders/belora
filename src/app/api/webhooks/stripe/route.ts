@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { stripe, isStripeConfigured } from "@/lib/stripe";
 import { db } from "@/lib/db";
-import { onBookingCancelled } from "@/modules/shop/orders.service";
-import { BookingStatus, PaymentStatus } from "@prisma/client";
-import { sendNewBookingEmails } from "@/lib/email";
+import { confirmBookingPayment } from "@/modules/booking/payment.service";
 import type Stripe from "stripe";
 import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
 import { markSubscriptionPastDue, syncStripeSubscription } from "@/modules/billing/subscription.service";
@@ -41,46 +39,17 @@ export async function POST(request: Request) {
       case "payment_intent.succeeded": {
         const paymentIntent = event.data.object as Stripe.PaymentIntent;
         const bookingId = paymentIntent.metadata?.bookingId;
-
-        if (bookingId) {
-          const booking = await db.booking.findUnique({
-            where: { id: bookingId },
-          });
-
-          if (booking) {
-            const isFullyPaid = booking.remainingCents === 0;
-            await db.booking.update({
-              where: { id: bookingId },
-              data: {
-                status: BookingStatus.CONFIRMED,
-                paymentStatus: PaymentStatus.SUCCEEDED,
-                stripePaymentIntentId: paymentIntent.id,
-              },
-            });
-            console.log(`Réservation confirmée via Stripe: ${booking.reference}`);
-
-            // Envoi des notifications automatiques client et pro
-            await sendNewBookingEmails(bookingId);
-          }
-        }
+        if (bookingId) await confirmBookingPayment(bookingId, paymentIntent.id);
         break;
       }
 
-      case "payment_intent.payment_failed": {
-        const paymentIntent = event.data.object as Stripe.PaymentIntent;
-        const bookingId = paymentIntent.metadata?.bookingId;
+      // Carte refusée : le client peut réessayer, le créneau reste gardé jusqu'à la fin du délai
+      case "payment_intent.payment_failed":
+        break;
 
-        if (bookingId) {
-          await db.booking.update({
-            where: { id: bookingId },
-            data: {
-              status: BookingStatus.CANCELLED,
-              notes: "Échec du règlement de l'acompte bancaire en ligne.",
-            },
-          });
-          await onBookingCancelled(bookingId);
-          console.warn(`Paiement échoué pour la réservation ${bookingId}`);
-        }
+      case "account.updated": {
+        const account = event.data.object as Stripe.Account;
+        await db.venue.updateMany({ where: { stripeAccountId: account.id }, data: { stripeChargesEnabled: account.charges_enabled } });
         break;
       }
 

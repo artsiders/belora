@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
-import { isOnlinePaymentOpen } from "../booking/online-payment";
+import { resolvePaymentMode } from "../booking/online-payment";
 
 /**
  * Amorçage idempotent de la facturation :
@@ -116,7 +116,7 @@ export async function bootstrapBilling(db: PrismaClient) {
  * Un vrai paiement en cours (identifiant du prestataire) n'est jamais touché.
  */
 export async function clearUnpaidDeposits(db: PrismaClient): Promise<number> {
-  if (isOnlinePaymentOpen()) return 0;
+  if (resolvePaymentMode(await db.platformSetting.findFirst({ orderBy: { updatedAt: "asc" } })) !== "OFF") return 0;
   return db.$executeRaw`
     UPDATE bookings
     SET "depositCents" = 0, "remainingCents" = "totalPriceCents", "commissionCollectedCents" = 0, "paymentFeeCents" = 0,

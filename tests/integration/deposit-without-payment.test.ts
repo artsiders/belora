@@ -31,7 +31,7 @@ const oldBooking = (hour: number, stripePaymentIntentId: string) =>
   });
 
 beforeAll(async () => {
-  delete process.env.ONLINE_PAYMENTS_ENABLED;
+  delete process.env.PAYMENT_MODE;
   ownerId = (await db.user.create({ data: { email: `${slug}@yopmail.com`, passwordHash: "x", firstName: "A", lastName: "B", role: "PRO" } })).id;
   const venue = await db.venue.create({
     data: {
@@ -65,8 +65,8 @@ describe("Acompte demandé, paiement en ligne fermé", () => {
       })
     );
     expect(res.status).toBe(201);
-    const { booking, isConfirmed, clientSecret } = await res.json();
-    expect({ isConfirmed, clientSecret }).toEqual({ isConfirmed: true, clientSecret: null });
+    const { booking, isConfirmed, paymentUrl } = await res.json();
+    expect({ isConfirmed, paymentUrl }).toEqual({ isConfirmed: true, paymentUrl: null });
     expect(await db.booking.findUnique({ where: { id: booking.id } })).toMatchObject({ status: "CONFIRMED", depositCents: 0, remainingCents: 8000, stripePaymentIntentId: null });
   });
 

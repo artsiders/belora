@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import {
@@ -14,7 +14,8 @@ import {
   type BookingProducts,
 } from "@/components/shop/booking-products";
 import { Rating } from "@/components/venues/venue-tile";
-import { cancellationLabel } from "@/components/venues/venue-panels";
+import { cancellationTerms, PaymentBreakdown } from "@/components/payment/payment-breakdown";
+import { computeOnlinePaymentCents } from "@/modules/booking/booking-policy";
 import { formatCentsToEuros } from "@/lib/utils/money";
 import type { BookableService, BookingVenue } from "@/modules/venues/booking-page.service";
 import { euros } from "@/modules/shop/format";
@@ -22,7 +23,6 @@ import {
   Check,
   ChevronRight,
   User,
-  ShieldCheck,
   CheckCircle2,
   AlertCircle,
   Loader2,
@@ -53,6 +53,7 @@ function generateUpcomingDays(maxAdvanceDays: number, timeZone: string) {
 }
 
 export function BookClient({ venue }: BookClientProps) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const initialServiceId = searchParams.get("service");
   const isGift = searchParams.get("gift") === "true";
@@ -190,6 +191,8 @@ export function BookClient({ venue }: BookClientProps) {
     0,
   );
   const totalCents = selectedServices.reduce((acc, s) => acc + s.priceCents, 0);
+  // Même calcul que le serveur, qui reste seul juge du montant
+  const onlineCents = computeOnlinePaymentCents(selectedServices, venue.payment);
 
   const toggleService = (service: BookableService) => {
     setSelectedTimeSlot(""); // la durée change : le créneau est à rechoisir
@@ -220,6 +223,7 @@ export function BookClient({ venue }: BookClientProps) {
 
     if (bookingMissingCents(bookingShop, chosenProducts) > 0) return;
 
+    let isLeaving = false; // vers la page de paiement : le bouton reste inactif jusqu'au bout
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -272,7 +276,14 @@ export function BookClient({ venue }: BookClientProps) {
         };
         order: { token: string; reference: string } | null;
         orderError: string | null;
+        paymentUrl: string | null;
       }>("/bookings", payload);
+
+      if (res.data.paymentUrl) {
+        isLeaving = true;
+        router.push(`${res.data.paymentUrl}${res.data.orderError ? "?products=missing" : ""}`);
+        return;
+      }
 
       setConfirmedBooking({
         reference: res.data.booking.reference,
@@ -289,7 +300,7 @@ export function BookClient({ venue }: BookClientProps) {
       void refetchSlots(); // le créneau a pu partir entre-temps
       stepRefs.current[4]?.scrollIntoView({ behavior: "smooth", block: "start" });
     } finally {
-      setIsSubmitting(false);
+      if (!isLeaving) setIsSubmitting(false);
     }
   };
 
@@ -419,7 +430,7 @@ export function BookClient({ venue }: BookClientProps) {
             </div>
             {isGift && (
               <p className="text-sm text-white mt-1 max-w-2xl leading-relaxed">
-                Choisissez la prestation, le jour et l’heure pour la personne de votre choix. Rien n’est prélevé maintenant : le règlement se fait au salon.
+                Choisissez la prestation, le jour et l’heure pour la personne de votre choix. {onlineCents > 0 ? "Une partie ou la totalité se paie en ligne à la réservation." : "Vous ne payez rien en ligne : le règlement se fait au salon."}
               </p>
             )}
           </div>
@@ -922,10 +933,12 @@ export function BookClient({ venue }: BookClientProps) {
                   <BookingProductsPicker shop={bookingShop} value={chosenProducts} onChange={setChosenProducts} />
                 )}
 
-                <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/80 text-sm text-neutral-600 flex items-start gap-2.5">
-                  <ShieldCheck className="w-4 h-4 text-primary-600 shrink-0 mt-0.5" />
-                  <p className="leading-snug">
-                    Rien n’est prélevé maintenant : vous réglez au salon. Annulation : {cancellationLabel(venue.cancellationDelayHours).toLowerCase()} Vos coordonnées servent à gérer ce rendez-vous :{" "}
+                <PaymentBreakdown onlineCents={onlineCents} salonCents={totalCents - onlineCents} productsCents={productsCents} />
+
+                <div className="text-sm text-neutral-600 space-y-1">
+                  <p>{cancellationTerms(venue.cancellationDelayHours, onlineCents > 0, availableSlots.find((s) => s.time === selectedTimeSlot)?.startTime)}</p>
+                  <p>
+                    Vos coordonnées servent à gérer ce rendez-vous :{" "}
                     <Link href="/privacy" target="_blank" className="underline underline-offset-2 hover:text-neutral-950">
                       confidentialité
                     </Link>
@@ -948,7 +961,7 @@ export function BookClient({ venue }: BookClientProps) {
                   ) : (
                     <>
                       <span>
-                        {`Confirmer mon rendez-vous (${euros(totalCents + productsCents)})`}
+                        {onlineCents > 0 ? `Continuer vers le paiement (${euros(onlineCents)})` : "Confirmer mon rendez-vous"}
                       </span>
                       <Check className="w-4 h-4" />
                     </>
@@ -1031,9 +1044,15 @@ export function BookClient({ venue }: BookClientProps) {
             )}
 
             <div className="pt-4 border-t border-neutral-200/80 flex items-center justify-between text-neutral-950">
-              <span className="text-sm font-semibold">Total à régler</span>
+              <span className="text-sm font-semibold">Total</span>
               <span className="text-2xl font-bold num">{euros(totalCents + productsCents)}</span>
             </div>
+            {onlineCents > 0 && (
+              <div className="flex items-center justify-between text-sm text-neutral-700">
+                <span>{onlineCents < totalCents ? "Dont acompte en ligne" : "Dont payé en ligne"}</span>
+                <span className="font-bold text-neutral-950 num">{euros(onlineCents)}</span>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -1052,7 +1071,7 @@ export function BookClient({ venue }: BookClientProps) {
         </div>
         {step === 4 ? (
           <button key="confirm" type="submit" form="booking-form" disabled={isSubmitting} className="btn btn-primary shrink-0">
-            {isSubmitting ? "Un instant..." : "Confirmer"}
+            {isSubmitting ? "Un instant..." : onlineCents > 0 ? `Payer ${euros(onlineCents)}` : "Confirmer"}
           </button>
         ) : (
           <button
