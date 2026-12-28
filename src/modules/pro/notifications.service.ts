@@ -54,11 +54,12 @@ export async function getProNotifications(venueId: string, userId?: string): Pro
     getPlatformSettings(),
     db.venueSubscription.findUnique({ where: { venueId } }),
     db.booking.findMany({
-      where: { venueId, channel: { not: "IN_SALON" }, status: { not: "PENDING_PAYMENT" }, createdAt: { gte: since } },
+      // Jamais payé en ligne : le salon n'a pas à le voir passer
+      where: { venueId, channel: { not: "IN_SALON" }, status: { not: "PENDING_PAYMENT" }, paymentStatus: { not: "FAILED" }, createdAt: { gte: since } },
       include: bookingInclude, orderBy: { createdAt: "desc" }, take: LIMIT,
     }),
     db.booking.findMany({
-      where: { venueId, status: "CANCELLED", cancelledAt: { gte: since }, ...notByVenue },
+      where: { venueId, status: "CANCELLED", paymentStatus: { not: "FAILED" }, cancelledAt: { gte: since }, ...notByVenue },
       include: bookingInclude, orderBy: { cancelledAt: "desc" }, take: LIMIT,
     }),
     db.productOrder.findMany({

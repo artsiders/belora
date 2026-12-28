@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { formatInZone, sendEmail } from "@/lib/email";
-import { isStripeConfigured } from "@/lib/stripe";
+import { resolvePaymentMode } from "@/modules/booking/online-payment";
 import { renderTrialNoticeEmail } from "@/emails/billing-templates";
 import { getPlatformSettings } from "./platform-settings.service";
 import { reachedTrialNotices, TRIAL_NOTICE_LEVEL } from "./trial-notice";
@@ -55,7 +55,7 @@ export async function sendTrialNotices(now: Date = new Date()): Promise<number> 
       firstName: venue.owner.firstName,
       venueName: venue.name,
       endsOn: `${day} à ${time}`,
-      canPayOnline: isStripeConfigured(),
+      canPayOnline: resolvePaymentMode(setting) !== "OFF",
       contactEmail: setting.salesContactEmail || DEFAULT_CONTACT,
     });
     const result = await sendEmail(venue.owner.email, email, `trial_${notice.kind.toLowerCase()}`);

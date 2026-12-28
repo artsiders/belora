@@ -195,43 +195,50 @@ export function AppointmentModal({
               Annuler le RDV
             </button>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  onStatusChange(appointment.id, "no_show");
-                  onClose();
-                }}
-                className="btn btn-outline btn-sm"
-              >
-                Absent (No-show)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onStatusChange(appointment.id, "completed");
-                  onClose();
-                }}
-                className="btn btn-secondary btn-sm"
-              >
-                Marquer honoré
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onNavigateToCheckout(appointment);
-                  onClose();
-                }}
-                className="btn btn-primary btn-sm flex items-center gap-1.5"
-              >
-                <CreditCard className="w-4 h-4" />
-                <span>Encaisser ({remainingToPay} €)</span>
-              </button>
-            </div>
+            {!appointment.awaitingPayment && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onStatusChange(appointment.id, "no_show");
+                    onClose();
+                  }}
+                  className="btn btn-outline btn-sm"
+                >
+                  Absent (No-show)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onStatusChange(appointment.id, "completed");
+                    onClose();
+                  }}
+                  className="btn btn-secondary btn-sm"
+                >
+                  Marquer honoré
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigateToCheckout(appointment);
+                    onClose();
+                  }}
+                  className="btn btn-primary btn-sm flex items-center gap-1.5"
+                >
+                  <CreditCard className="w-4 h-4" />
+                  <span>Encaisser ({remainingToPay} €)</span>
+                </button>
+              </div>
+            )}
           </div>
         }
       >
         <div className="space-y-5 text-sm">
+          {appointment.awaitingPayment && (
+            <p className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
+              Le client n&apos;a pas encore payé en ligne. Le rendez-vous sera confirmé dès son paiement ; sinon, le créneau se libère tout seul.
+            </p>
+          )}
           {/* Fiche Client & Contact */}
           <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-2">
             <div className="flex items-center justify-between">

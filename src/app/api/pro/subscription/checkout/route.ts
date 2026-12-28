@@ -28,6 +28,7 @@ export async function POST(request: Request) {
       venueId: venue.venueId,
       planId: parsed.data.planId,
       interval: parsed.data.interval,
+      outcome: parsed.data.outcome,
       customerEmail: owner.owner.email,
     });
     return NextResponse.json(result);

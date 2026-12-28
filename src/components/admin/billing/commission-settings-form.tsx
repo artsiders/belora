@@ -166,6 +166,50 @@ export function CommissionSettingsForm({ settings, plans }: CommissionSettingsFo
         )}
       </Card>
 
+      <Card title="Paiement en ligne" description="S'applique aux acomptes des clients et aux abonnements des salons.">
+        <div className="space-y-3">
+          <FormRadio
+            name="paymentMode"
+            label="Fermé"
+            description="Rien ne se paie en ligne. Les rendez-vous sont confirmés directement et réglés au salon."
+            checked={form.paymentMode === "OFF"}
+            onChange={() => set("paymentMode", "OFF")}
+          />
+          <FormRadio
+            name="paymentMode"
+            label="Simulé"
+            description="Tous les écrans fonctionnent, sans carte ni somme débitée. En quittant ce mode, les paiements simulés sont effacés."
+            checked={form.paymentMode === "TEST"}
+            onChange={() => set("paymentMode", "TEST")}
+          />
+          <FormRadio
+            name="paymentMode"
+            label="Réel"
+            description={
+              form.livePaymentsReady
+                ? "Les cartes sont débitées. Seuls les salons qui ont relié leur compte bancaire demandent un acompte."
+                : "Disponible quand les clés du compte de paiement seront installées sur le serveur."
+            }
+            checked={form.paymentMode === "LIVE"}
+            disabled={!form.livePaymentsReady}
+            onChange={() => set("paymentMode", "LIVE")}
+          />
+        </div>
+        {form.paymentMode !== "OFF" && (
+          <div className="max-w-xs">
+            <FormInput
+              label="Temps pour payer (minutes)"
+              type="number"
+              min={5}
+              max={60}
+              value={String(form.paymentHoldMinutes)}
+              helper="Le créneau est gardé pendant ce temps, puis libéré"
+              onChange={(e) => set("paymentHoldMinutes", Math.min(60, parseInt(e.target.value, 10) || 0))}
+            />
+          </div>
+        )}
+      </Card>
+
       <Card title="Frais de paiement en ligne" description="Prélevés sur chaque paiement en ligne pour couvrir les frais bancaires.">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <PercentInput

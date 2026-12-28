@@ -95,6 +95,8 @@ export interface ProAppointment {
   pauseEnd?: string;
   price: number;
   depositPaid: number;
+  /** Le client n'a pas encore payé en ligne : le créneau est seulement gardé. */
+  awaitingPayment?: boolean;
   status: "confirmed" | "in_progress" | "completed" | "cancelled" | "no_show";
   isRecurring?: boolean;
   notes?: string;

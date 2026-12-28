@@ -49,7 +49,7 @@ export function PlanPicker({ pricing, subscription, isLoading, hasError, onRetry
         onClick={() => onSelect(plan, interval)}
         className={`btn btn-block ${plan.isHighlighted ? "btn-primary" : "btn-outline"}`}
       >
-        {pendingPlanId === plan.id ? "Redirection..." : isPaying ? "Passer à ce forfait" : "Choisir ce forfait"}
+        {pendingPlanId === plan.id ? "Ouverture..." : isPaying ? "Passer à ce forfait" : "Choisir ce forfait"}
       </button>
     );
   };
@@ -60,7 +60,7 @@ export function PlanPicker({ pricing, subscription, isLoading, hasError, onRetry
         <div>
           <h2 className="text-base font-bold text-neutral-950">Changer de forfait</h2>
           {subscription?.billingAvailable && (
-            <p className="text-sm text-neutral-500">Le changement est immédiat ; la différence de prix est calculée au prorata.</p>
+            <p className="text-sm text-neutral-500">Vous vérifiez le prix et la date du premier paiement avant de valider.</p>
           )}
         </div>
         {discount > 0 && <BillingIntervalToggle value={interval} onChange={setInterval} annualDiscountPercent={discount} />}

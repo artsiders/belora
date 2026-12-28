@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { isBrevoConfigured } from "@/lib/sms";
-import { isStripeConfigured } from "@/lib/stripe";
+import { resolvePaymentMode } from "@/modules/booking/online-payment";
 import type { PlatformSetting, SubscriptionPlan } from "@prisma/client";
 import type { PlanInput } from "@/lib/validations/billing.schema";
 import { getPlatformSettings, toPublicCommissionSummary } from "./platform-settings.service";
@@ -43,7 +43,9 @@ export async function getPublicPricing(): Promise<PublicPricing> {
   ]);
   return {
     plans: plans.map((p) => toPublicPlan(p, setting)),
-    selfServiceBilling: isStripeConfigured(),
+    selfServiceBilling: resolvePaymentMode(setting) !== "OFF",
+    onlineDeposits: resolvePaymentMode(setting) !== "OFF",
+    paymentMode: resolvePaymentMode(setting),
     commission: toPublicCommissionSummary(setting),
   };
 }

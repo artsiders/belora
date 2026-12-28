@@ -15,6 +15,8 @@ export type EffectiveSubscriptionStateValue =
   | "canceled"
   | "none";
 
+export type PaymentModeValue = "OFF" | "TEST" | "LIVE";
+
 export interface PublicPlan {
   id: string;
   slug: string;
@@ -49,6 +51,9 @@ export interface AdminPlan extends Omit<PublicPlan, "trialDays" | "commissionRat
 
 export interface PublicPricing {
   plans: PublicPlan[];
+  /** Les clients peuvent-ils payer un acompte en ligne ? */
+  onlineDeposits: boolean;
+  paymentMode: PaymentModeValue;
   /** Le salon peut-il payer et changer de forfait seul, depuis son espace ? */
   selfServiceBilling: boolean;
   commission: {
@@ -87,6 +92,8 @@ export interface VenueSubscriptionSummary {
     venues: UsageLimit;
   };
   billingAvailable: boolean;
+  /** Abonnement simulé : aucune somme réelle. */
+  isTest: boolean;
 }
 
 export interface AdminBillingSettings {
@@ -102,4 +109,8 @@ export interface AdminBillingSettings {
   defaultPlanId: string | null;
   salesContactEmail: string | null;
   maintenanceMode: boolean;
+  paymentMode: PaymentModeValue;
+  paymentHoldMinutes: number;
+  /** Clés installées sur le serveur (lecture seule). */
+  livePaymentsReady?: boolean;
 }

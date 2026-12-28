@@ -76,10 +76,10 @@ La page tarifs et l'app doivent dire la même chose, dans les deux sens :
 - **Sur la page :** le mot « SMS » apparaît tout seul dès que le compte est branché.
 
 ### 3.2 Acompte à la réservation
-- **Aujourd'hui :** le salon peut le régler, mais il n'est pas demandé, faute d'écran de paiement.
-- **À faire :** l'écran de paiement, le versement au salon et le remboursement en cas d'annulation. Ensuite seulement, activer `ONLINE_PAYMENTS_ENABLED`.
-- **Sur la page :** réécrire la question « Puis-je demander un acompte ? ».
-- **Dépend de :** 1.1.
+- **Aujourd'hui :** les écrans, les remboursements et le compte de versement du salon existent, avec un mode simulé. Réglage : administration, Monétisation, « Paiement en ligne ».
+- **À faire :** installer les clés Stripe (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`), déclarer l'adresse `/api/webhooks/stripe`, essayer avec les cartes de test de Stripe, puis passer en « Réel ».
+- **Événements à envoyer :** `payment_intent.succeeded`, `account.updated` (comptes connectés), `checkout.session.completed`, `customer.subscription.*`, `invoice.payment_failed`.
+- **Sur la page :** la question « Puis-je demander un acompte ? » change toute seule à l'ouverture.
 
 ### 3.3 Import des clients
 - **Aujourd'hui :** les clients s'ajoutent un par un.

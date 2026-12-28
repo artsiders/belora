@@ -1,4 +1,4 @@
-import { paidOnlineCents } from "@/modules/booking/online-payment";
+import { occupyingBookingWhere, paidOnlineCents } from "@/modules/booking/online-payment";
 import { serviceVatRate } from "@/modules/activities/activity.service";
 import { db } from "@/lib/db";
 import { BookingStatus, PaymentStatus, PaymentMethod } from "@prisma/client";
@@ -61,7 +61,7 @@ export async function getPendingAppointments(
     where: {
       booking: {
         venueId,
-        status: { notIn: [BookingStatus.CANCELLED] },
+        ...occupyingBookingWhere(),
       },
       startTime: {
         gte: rangeStart,

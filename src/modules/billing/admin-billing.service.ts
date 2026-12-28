@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { BookingStatus } from "@prisma/client";
+import { livePaymentsReady } from "@/modules/booking/online-payment";
 import { getPlatformSettings } from "./platform-settings.service";
 import { resolveSubscriptionState, hasActiveAccess } from "./subscription-state";
 import type { AdminBillingSettings, EffectiveSubscriptionStateValue } from "./types";
@@ -123,6 +124,9 @@ export async function getMonetizationOverview(): Promise<MonetizationOverview> {
       defaultPlanId: setting.defaultPlanId,
       salesContactEmail: setting.salesContactEmail,
       maintenanceMode: setting.maintenanceMode,
+      paymentMode: setting.paymentMode,
+      paymentHoldMinutes: setting.paymentHoldMinutes,
+      livePaymentsReady: livePaymentsReady(),
     },
     totals: {
       commissionsDueEuros: totals.commissionsDueCents / 100,

@@ -1,4 +1,7 @@
 import { db } from "@/lib/db";
+import { getPlatformSettings } from "@/modules/billing/platform-settings.service";
+import type { PaymentPolicy } from "@/modules/booking/booking-policy";
+import { resolvePaymentMode, venuePaymentPolicy } from "@/modules/booking/online-payment";
 import { mediaUrl } from "@/modules/media/limits";
 import { publicVenueWhere } from "@/modules/shop/marketplace.service";
 import { averageRating, findNextSlot } from "./venue-summary";
@@ -8,6 +11,8 @@ export interface BookableService {
   name: string;
   durationMinutes: number;
   priceCents: number;
+  depositRequired: boolean;
+  depositCents: number;
   /** Personnes habilitées ; vide = toute l'équipe. */
   staffIds: string[];
 }
@@ -26,6 +31,8 @@ export interface BookingVenue {
   allowStaffChoice: boolean;
   maxAdvanceDays: number;
   cancellationDelayHours: number;
+  /** Ce qui se paie en ligne à la réservation ; mode NONE = tout au salon. */
+  payment: PaymentPolicy;
   /** Champ libre du client, selon le métier. */
   clientNotes: boolean;
   /** Premier jour avec un créneau libre, présélectionné. */
@@ -51,9 +58,9 @@ export async function getBookingVenue(slug: string): Promise<BookingVenue | null
     id: v.id, slug: v.slug, name: v.name, address: `${v.address}, ${v.postalCode} ${v.city}`, phone: v.phone, timezone: v.timezone,
     image: v.images[0] ? mediaUrl(v.images[0]) : null, rating: averageRating(v.reviews), reviewCount: v.reviews.length,
     onlineBookingEnabled: v.onlineBookingEnabled, allowStaffChoice: v.allowStaffChoice, maxAdvanceDays: v.maxBookingAdvanceDays,
-    cancellationDelayHours: v.cancellationDelayHours, clientNotes: v.activity?.clientNotes ?? true,
+    cancellationDelayHours: v.cancellationDelayHours, payment: venuePaymentPolicy(v, resolvePaymentMode(await getPlatformSettings())), clientNotes: v.activity?.clientNotes ?? true,
     nextDate: (await findNextSlot({ ...v, services }))?.date ?? null,
-    services: services.map((s) => ({ id: s.id, name: s.name, durationMinutes: s.durationMinutes, priceCents: s.priceCents, staffIds: s.staff.map((x) => x.id) })),
+    services: services.map((s) => ({ id: s.id, name: s.name, durationMinutes: s.durationMinutes, priceCents: s.priceCents, depositRequired: s.depositRequired, depositCents: s.depositCents, staffIds: s.staff.map((x) => x.id) })),
     staff: v.staff,
   };
 }

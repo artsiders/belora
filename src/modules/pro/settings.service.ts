@@ -1,9 +1,10 @@
+import { getPlatformSettings } from "@/modules/billing/platform-settings.service";
 import { capacityServiceSelect } from "@/modules/availability/day-capacity";
 import { toProService } from "@/modules/pro/pro-service";
 import { serviceCapacitySchema } from "@/lib/validations/service.schema";
 import { UNLOCATED, locateVenue, mapStatus, type MapStatus } from "@/modules/venues/geocoding.service";
 import { isIncompleteVenue, publicationStatus } from "./onboarding.service";
-import { isOnlinePaymentOpen } from "@/modules/booking/online-payment";
+import { canReceivePayouts, resolvePaymentMode } from "@/modules/booking/online-payment";
 import { assertOwnImages } from "@/modules/media/media.service";
 import { resolveSelectedActivity } from "@/modules/activities/activity.service";
 import { db } from "@/lib/db";
@@ -443,8 +444,10 @@ export interface FormattedEstablishment {
   depositPercentage: number;
   onlinePaymentMode: "NONE" | "DEPOSIT" | "FULL";
   depositScope: "FLAGGED_SERVICES" | "ALL_SERVICES";
-  /** Faux : les choix de paiement sont gardés, mais tout se règle au salon. */
-  onlinePaymentOpen: boolean;
+  /** Fermé : les choix de paiement sont gardés, mais tout se règle au salon. */
+  paymentMode: "OFF" | "TEST" | "LIVE";
+  /** Compte de versement : aucun, dossier à terminer, ou prêt. */
+  payouts: "NONE" | "INCOMPLETE" | "READY";
   onlineBookingEnabled: boolean;
   minBookingNoticeMinutes: number;
   maxBookingAdvanceDays: number;
@@ -453,6 +456,11 @@ export interface FormattedEstablishment {
   allowStaffChoice: boolean;
   openingHours: FormattedOpeningHour[];
   closures: FormattedClosure[];
+}
+
+function payoutStatus(venue: { stripeAccountId: string | null; stripeChargesEnabled: boolean }) {
+  if (!venue.stripeAccountId) return "NONE" as const;
+  return canReceivePayouts(venue) || venue.stripeAccountId.startsWith("acct_mock_") ? ("READY" as const) : ("INCOMPLETE" as const);
 }
 
 const toDateString = (d: Date) => d.toISOString().slice(0, 10);
@@ -514,7 +522,8 @@ export async function getEstablishmentSettings(venueId: string): Promise<Formatt
     depositPercentage: venue.depositPercentage,
     onlinePaymentMode: venue.onlinePaymentMode,
     depositScope: venue.depositScope,
-    onlinePaymentOpen: isOnlinePaymentOpen(),
+    paymentMode: resolvePaymentMode(await getPlatformSettings()),
+    payouts: payoutStatus(venue),
     onlineBookingEnabled: venue.onlineBookingEnabled,
     minBookingNoticeMinutes: venue.minBookingNoticeMinutes,
     maxBookingAdvanceDays: venue.maxBookingAdvanceDays,

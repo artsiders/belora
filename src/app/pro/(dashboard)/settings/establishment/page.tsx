@@ -179,7 +179,7 @@ function EstablishmentForm({ saved }: { saved: FormattedEstablishment }) {
       </SettingsCard>
 
       <SettingsCard id="payment" icon={CreditCard} title="Paiement en ligne" description="Ce que le client règle au moment de la réservation.">
-        <PaymentPolicySection value={form} isOpen={form.onlinePaymentOpen} onChange={set} />
+        <PaymentPolicySection value={form} paymentMode={form.paymentMode} payouts={form.payouts} onChange={set} />
       </SettingsCard>
 
       <SaveBar isDirty={isDirty} isSaving={save.isPending || isUploading} errorCount={errorCount} onReset={reset} onSave={submit} />

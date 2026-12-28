@@ -9,6 +9,9 @@ import type {
   PublicPricing,
 } from "./types";
 
+/** TVA ajoutée au prix des forfaits. */
+export const VAT_PERCENT = 20;
+
 export const SUBSCRIPTION_STATE_LABELS: Record<EffectiveSubscriptionStateValue, string> = {
   trialing: "Essai en cours",
   active: "Actif",

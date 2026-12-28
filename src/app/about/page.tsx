@@ -14,7 +14,7 @@ const COMMITMENTS = [
   { title: "Des avis après un vrai rendez-vous", text: "Pour laisser un avis depuis son compte, il faut avoir réservé dans le salon et y être allé." },
   { title: "Le prix avant de réserver", text: "Chaque prestation affiche son prix et sa durée. Vous voyez le total avant de confirmer." },
   { title: "Des créneaux tirés de l’agenda du salon", text: "Les horaires proposés viennent des disponibilités de l’équipe. La confirmation est immédiate." },
-  { title: "Rien à payer en ligne", text: "Vous réglez au salon, pour un rendez-vous comme pour un produit." },
+  { title: "Pas de paiement surprise", text: "Vous réglez au salon. Si un salon demande un acompte, vous en voyez le montant avant de confirmer." },
 ];
 
 export default function AboutPage() {

@@ -55,6 +55,8 @@ export const platformBillingSettingsSchema = z
     defaultPlanId: z.string().nullable(),
     salesContactEmail: z.string().email("Adresse e-mail invalide").nullable().or(z.literal("").transform(() => null)),
     maintenanceMode: z.boolean(),
+    paymentMode: z.enum(["OFF", "TEST", "LIVE"]).default("OFF"),
+    paymentHoldMinutes: z.number().int().min(5, "Laissez au moins 5 minutes au client").max(60, "60 minutes au maximum").default(15),
   })
   .refine((v) => v.commissionMaxCents === null || v.commissionMaxCents >= v.commissionMinCents, {
     message: "Le plafond doit être supérieur ou égal au minimum",
@@ -76,6 +78,8 @@ export type AdminVenueSubscriptionInput = z.infer<typeof adminVenueSubscriptionS
 export const subscriptionCheckoutSchema = z.object({
   planId: z.string().min(1, "Veuillez choisir un forfait"),
   interval: z.enum(["MONTHLY", "ANNUAL"]),
+  /** Réponse de la banque, en mode simulé uniquement. */
+  outcome: z.enum(["accepted", "refused"]).optional(),
 });
 
 export type SubscriptionCheckoutInput = z.infer<typeof subscriptionCheckoutSchema>;

@@ -1,7 +1,8 @@
+import { refundBookingPayment } from "@/modules/booking/payment.service";
 import { movePause, planItems, type BookedItem } from "@/modules/availability/capacity";
 import { AGENDA_TX, capacityServiceSelect, findAgendaConflict, lockAgenda } from "@/modules/availability/day-capacity";
 import { toProService } from "@/modules/pro/pro-service";
-import { paidOnlineCents } from "@/modules/booking/online-payment";
+import { PAYMENT_GRACE_MS, paidOnlineCents } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
 import { onBookingCancelled, onBookingMoved } from "@/modules/shop/orders.service";
 import { auth } from "@/lib/auth";
@@ -202,6 +203,9 @@ export async function getProAppointments(params: {
       booking: {
         venueId,
         ...(status ? { status: mapProStatusToPrisma(status) } : {}),
+        // Paiement en ligne abandonné : jamais devenu un rendez-vous
+        paymentStatus: { not: "FAILED" },
+        NOT: { status: BookingStatus.PENDING_PAYMENT, paymentExpiresAt: { not: null, lte: new Date(Date.now() - PAYMENT_GRACE_MS) } },
       },
       startTime: {
         gte: rangeStart,
@@ -246,6 +250,7 @@ export async function getProAppointments(params: {
       ...pauseTimes(item),
       price: item.priceCents / 100,
       depositPaid: paidOnlineCents(item.booking) / 100,
+      awaitingPayment: item.booking.status === BookingStatus.PENDING_PAYMENT,
       status: mapPrismaStatusToPro(item.booking.status),
       isRecurring: (item.booking.customer?.totalVisits ?? 0) > 1,
       notes: item.booking.notes || undefined,
@@ -492,6 +497,8 @@ export async function updateProAppointment(
 
   if (input.status) {
     updatedBookingStatus = mapProStatusToPrisma(input.status);
+    // « Confirmé » affiché pour un créneau en attente de paiement : seul le paiement le confirme
+    if (booking.status === BookingStatus.PENDING_PAYMENT && updatedBookingStatus === BookingStatus.CONFIRMED) updatedBookingStatus = booking.status;
     if (updatedBookingStatus === BookingStatus.CANCELLED && booking.status !== BookingStatus.CANCELLED) {
       cancelledBy = "VENUE";
       cancelledAt = new Date();
@@ -593,6 +600,7 @@ export async function updateProAppointment(
 
   // Annulation par le salon : le client est prévenu (une seule fois, au passage à « annulé »).
   if (booking.status !== BookingStatus.CANCELLED && updated.status === BookingStatus.CANCELLED) {
+    await refundBookingPayment(updated.id);
     await onBookingCancelled(updated.id);
     await sendCancellationEmails(updated.id, {
       cancelledBy: "venue",

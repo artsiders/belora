@@ -112,6 +112,7 @@ function AppointmentCard({
             isMicro ? "text-xs mt-0.5" : "text-sm mt-1"
           }`}
         >
+          {appointment.awaitingPayment && (isMicro || isCompact) && <span className="text-amber-800">À payer · </span>}
           {appointment.clientName}
         </div>
 
@@ -121,6 +122,7 @@ function AppointmentCard({
             {appointment.serviceName}
           </div>
         )}
+        {appointment.awaitingPayment && !isMicro && !isCompact && <div className="text-xs font-semibold text-amber-800 truncate mt-0.5">Paiement attendu</div>}
       </div>
 
       {/* Ligne basse : Ressource / Prix (uniquement si créneau spacieux) */}

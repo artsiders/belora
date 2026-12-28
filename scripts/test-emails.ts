@@ -44,13 +44,13 @@ const booking: BookingEmailData = {
 const emails = {
   "1-confirmation": renderBookingConfirmationEmail(booking),
   "2-rappel": renderBookingReminderEmail(booking),
-  "3a-annulation-par-client": renderBookingCancellationEmail(booking, { cancelledBy: "client", hadOnlinePayment: true }),
+  "3a-annulation-par-client": renderBookingCancellationEmail(booking, { cancelledBy: "client", onlinePayment: { cents: 2500, isRefunded: true } }),
   "3b-annulation-par-salon": renderBookingCancellationEmail(booking, {
     cancelledBy: "venue",
     reason: "Camille est malheureusement absente ce jour-là.",
-    hadOnlinePayment: true,
+    onlinePayment: { cents: 2500, isRefunded: true },
   }),
-  "3c-annulation-par-prestalinea": renderBookingCancellationEmail(booking, { cancelledBy: "platform", hadOnlinePayment: false }),
+  "3c-annulation-par-prestalinea": renderBookingCancellationEmail(booking, { cancelledBy: "platform", onlinePayment: null }),
   "4b-pro-annulation-client": renderProCancellationEmail(booking, { cancelledBy: "client", reason: "Imprévu professionnel" }),
   "4-pro-nouveau-rdv": renderProNewBookingEmail(booking),
   "5-ticket": renderReceiptEmail({

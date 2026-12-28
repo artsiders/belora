@@ -1,4 +1,5 @@
-import { isOnlinePaymentOpen } from "@/modules/booking/online-payment";
+import { randomBytes } from "node:crypto";
+import { resolvePaymentMode, venuePaymentPolicy } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
 import { onBookingCancelled } from "@/modules/shop/orders.service";
 import { BookingChannel, BookingStatus, PaymentStatus } from "@prisma/client";
@@ -6,7 +7,6 @@ import { bookingWindowError, computeOnlinePaymentCents, findClosure } from "@/mo
 import { computeCommission, resolveCommissionRate } from "@/modules/billing/commission";
 import { getPlatformSettings, toCommissionPolicy } from "@/modules/billing/platform-settings.service";
 import { hasActiveAccess, resolveSubscriptionState } from "@/modules/billing/subscription-state";
-import { createBookingPaymentIntent } from "@/lib/stripe";
 import { LockService } from "@/modules/availability/lock.service";
 import { planItems } from "@/modules/availability/capacity";
 import { AGENDA_TX, capacityServiceSelect, inRequestedOrder, loadDayCapacity, localStart, lockAgenda } from "@/modules/availability/day-capacity";
@@ -106,13 +106,9 @@ export async function createBookingTransaction(input: CreateBookingInput) {
   // Montant réglé en ligne selon la politique du salon (aucun, acompte ou totalité).
   // Un rendez-vous saisi en salon n'est jamais soumis à paiement en ligne.
   const depositCents =
-    channel === BookingChannel.IN_SALON || !isOnlinePaymentOpen()
+    channel === BookingChannel.IN_SALON
       ? 0
-      : computeOnlinePaymentCents(services, {
-          mode: venue.onlinePaymentMode,
-          scope: venue.depositScope,
-          depositPercentage: venue.depositPercentage,
-        });
+      : computeOnlinePaymentCents(services, venuePaymentPolicy(venue, resolvePaymentMode(platformSetting)));
 
   const remainingCents = Math.max(0, subtotalCents - depositCents);
   const commissionPolicy = toCommissionPolicy(platformSetting);
@@ -176,7 +172,12 @@ export async function createBookingTransaction(input: CreateBookingInput) {
     const lastName = nameParts.slice(1).join(" ") || "";
 
     // Un client déjà présent dans le fichier du salon est un habitué : pas de commission « nouveau client »
-    const isNewClient = !customer;
+    // Un premier essai abandonné avant paiement ne fait pas de lui un habitué.
+    const isNewClient =
+      !customer ||
+      (customer.totalVisits === 0 &&
+        (await tx.booking.count({ where: { customerId: customer.id, paymentStatus: "FAILED" } })) > 0 &&
+        (await tx.booking.count({ where: { customerId: customer.id, paymentStatus: { not: "FAILED" } } })) === 0);
     const commission = computeCommission(commissionPolicy, {
       channel,
       isNewClient,
@@ -228,6 +229,10 @@ export async function createBookingTransaction(input: CreateBookingInput) {
         depositCents,
         remainingCents,
         paymentStatus: initialPaymentStatus,
+        ...(depositCents > 0 && {
+          paymentToken: randomBytes(24).toString("base64url"),
+          paymentExpiresAt: new Date(Date.now() + platformSetting.paymentHoldMinutes * 60_000),
+        }),
         channel,
         isNewClient,
         commissionRate: commission.rate,
@@ -251,7 +256,6 @@ export async function createBookingTransaction(input: CreateBookingInput) {
             postalCode: true,
             phone: true,
             currency: true,
-            stripeAccountId: true,
           },
         },
         items: {
@@ -271,32 +275,7 @@ export async function createBookingTransaction(input: CreateBookingInput) {
       },
     });
 
-    // 4.6 Création de l'intention de paiement Stripe si acompte requis
-    let stripeClientSecret: string | null = null;
-    let stripePaymentIntentId: string | null = null;
-
-    if (depositCents > 0) {
-      const intent = await createBookingPaymentIntent({
-        amountCents: depositCents,
-        currency: venue.currency,
-        destinationAccountId: venue.stripeAccountId,
-        applicationFeeAmountCents: commission.collectedCents + commission.paymentFeeCents,
-        bookingId: booking.id,
-        venueId: venue.id,
-        customerEmail: normalizedEmail,
-        description: `Acompte Prestalinea ${reference} - ${venue.name}`,
-      });
-
-      stripeClientSecret = intent.clientSecret;
-      stripePaymentIntentId = intent.id;
-
-      await tx.booking.update({
-        where: { id: booking.id },
-        data: { stripePaymentIntentId },
-      });
-    }
-
-    // 4.7 Libération d'éventuels verrous temporaires
+    // 4.6 Libération d'éventuels verrous temporaires
     const lockKey = LockService.generateLockKey(venueId, resolvedStaffId, startDate);
     await LockService.releaseLock(lockKey);
 
@@ -308,45 +287,13 @@ export async function createBookingTransaction(input: CreateBookingInput) {
         staffId: resolvedStaffId,
         staff: booking.items[0]?.staff,
       },
-      clientSecret: stripeClientSecret,
-      stripePaymentIntentId,
+      /** Page de paiement à ouvrir ; null quand le rendez-vous est déjà confirmé. */
+      paymentUrl: booking.paymentToken ? `/pay/${booking.paymentToken}` : null,
       depositCents,
       remainingCents,
       isConfirmed: initialStatus === BookingStatus.CONFIRMED,
     };
   }, AGENDA_TX);
-}
-
-export async function getBookingById(bookingId: string) {
-  return await db.booking.findUnique({
-    where: { id: bookingId },
-    include: {
-      venue: true,
-      customer: true,
-      items: {
-        include: {
-          service: true,
-          staff: true,
-        },
-      },
-    },
-  });
-}
-
-export async function getBookingByReference(reference: string) {
-  return await db.booking.findUnique({
-    where: { reference },
-    include: {
-      venue: true,
-      customer: true,
-      items: {
-        include: {
-          service: true,
-          staff: true,
-        },
-      },
-    },
-  });
 }
 
 export async function cancelBooking(bookingId: string, reason?: string) {
