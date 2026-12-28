@@ -8,7 +8,7 @@ import { notificationSettingsSchema } from "@/lib/validations/settings.schema";
 
 export async function GET(request: Request) {
   try {
-    const venueContext = await getProVenueContext(request);
+    const venueContext = await getProVenueContext(request, "SETTINGS");
     if ("error" in venueContext) {
       return NextResponse.json(
         { error: venueContext.error },
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const venueContext = await getProVenueContext(request);
+    const venueContext = await getProVenueContext(request, "SETTINGS");
     if ("error" in venueContext) {
       return NextResponse.json(
         { error: venueContext.error },

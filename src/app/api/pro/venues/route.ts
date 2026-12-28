@@ -2,6 +2,7 @@ import { UNLOCATED, locateVenue } from "@/modules/venues/geocoding.service";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import type { VenueAccess } from "@/modules/pro/access";
 import { VenueStatus } from "@prisma/client";
 import { z } from "zod";
 import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
@@ -33,8 +34,12 @@ export async function GET() {
 
     const userId = session?.user?.id;
     let venues: any[] = [];
+    const memberAccess = new Map<string, VenueAccess>();
+    const ownStaffIds = new Map<string, string>();
 
     if (userId) {
+      const profiles = await db.staffMember.findMany({ where: { userId, isActive: true }, select: { id: true, venueId: true } });
+      for (const p of profiles) ownStaffIds.set(p.venueId, p.id);
       // 1. Établissements possédés par l'utilisateur
       venues = await db.venue.findMany({
         where: session?.user?.role === "ADMIN" ? {} : { ownerId: userId },
@@ -49,6 +54,9 @@ export async function GET() {
           include: { venue: { include: { activity: true } } },
         });
         venues = staffProfiles.map((sp) => sp.venue).filter(Boolean);
+        for (const sp of staffProfiles) {
+          memberAccess.set(sp.venueId, { isManager: false, permissions: sp.permissions, staffId: sp.id });
+        }
       }
     }
 
@@ -78,6 +86,7 @@ export async function GET() {
       status: v.status,
       serviceVatRateBps: serviceVatRate(v),
       isHealth: v.activity?.isHealth ?? false,
+      access: memberAccess.get(v.id) ?? { isManager: true, permissions: [], staffId: ownStaffIds.get(v.id) ?? null },
     }));
 
     return NextResponse.json({ venues: formattedVenues });

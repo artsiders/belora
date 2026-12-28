@@ -5,14 +5,14 @@ import { shopErrorResponse } from "@/modules/shop/http";
 import { productSchema } from "@/lib/validations/checkout.schema";
 
 export async function GET(request: Request) {
-  const ctx = await getProVenueContext(request);
+  const ctx = await getProVenueContext(request, ["SHOP", "CHECKOUT"]);
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
   const activeOnly = new URL(request.url).searchParams.get("active") === "1";
   return NextResponse.json({ products: await listProducts(ctx.venueId, { activeOnly }) });
 }
 
 export async function POST(request: Request) {
-  const ctx = await getProVenueContext(request);
+  const ctx = await getProVenueContext(request, "SHOP");
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
   const parsed = productSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

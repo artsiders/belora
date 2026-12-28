@@ -6,10 +6,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { apiClient, type ApiErrorResponse } from "@/lib/api-client";
+import type { ProOrder } from "@/modules/shop/orders.service";
 import type { ProProduct } from "@/modules/pro/products.service";
 import { CheckoutTerminal } from "@/components/pro-dashboard/checkout/checkout-terminal";
 import { useVenueOrders } from "@/components/pro-dashboard/shop/shop-queries";
-import { useEstablishment } from "@/contexts/pro-establishment-context";
+import { useAccess, useEstablishment } from "@/contexts/pro-establishment-context";
 import { DailyClosingModal } from "@/components/pro-dashboard/checkout/daily-closing-modal";
 import {
   ProService,
@@ -19,11 +20,27 @@ import {
   ProSaleTicket,
 } from "@/lib/data/pro-mock-data";
 
+/** Clients attendus aujourd'hui, lus dans les rendez-vous et les commandes à remettre. */
+function visitingClients(appointments: ProAppointment[], orders: ProOrder[]): ProClient[] {
+  const people = [
+    ...appointments.map((a) => ({ id: a.clientId, name: a.clientName, phone: a.clientPhone })),
+    ...orders.map((o) => ({ id: o.customerId, name: o.clientName, phone: o.clientPhone })),
+  ];
+  const byId = new Map<string, ProClient>();
+  for (const { id, name, phone } of people) {
+    if (!id || byId.has(id)) continue;
+    const [firstName, ...rest] = name.trim().split(/\s+/);
+    byId.set(id, { id, firstName, lastName: rest.join(" "), phone, email: "", createdAt: "", lastVisit: "", totalVisits: 0, totalSpent: 0 });
+  }
+  return [...byId.values()];
+}
+
 function CheckoutContent() {
   const searchParams = useSearchParams();
   const appointmentId = searchParams.get("appointmentId");
   const orderId = searchParams.get("orderId");
   const { currentEstablishment } = useEstablishment();
+  const { can } = useAccess();
   const queryClient = useQueryClient();
 
   const [isClosingModalOpen, setIsClosingModalOpen] = useState(false);
@@ -68,11 +85,12 @@ function CheckoutContent() {
 
   // 3. Requête Clients CRM
   const {
-    data: clients = [],
+    data: allClients = [],
     isLoading: isClientsLoading,
     refetch: refetchClients,
   } = useQuery<ProClient[]>({
     queryKey: ["pro", "clients"],
+    enabled: can("CLIENTS"),
     queryFn: async () => {
       const res = await apiClient.get<{ clients?: ProClient[] }>("/pro/clients");
       return Array.isArray(res.data?.clients) ? res.data.clients : [];
@@ -143,6 +161,8 @@ function CheckoutContent() {
 
   // 6. Commandes en ligne à remettre : utiles à la caisse, jamais bloquantes si elles ne chargent pas
   const { data: openOrders, isLoading: isOrdersLoading } = useVenueOrders("open");
+  // Sans accès au fichier clients, seuls ceux du jour et des commandes à remettre sont proposés
+  const clients = can("CLIENTS") ? allClients : visitingClients(appointmentsData?.allTodayAppointments ?? [], openOrders?.orders ?? []);
 
   // Mutation création ticket de vente
   const createTicketMutation = useMutation({

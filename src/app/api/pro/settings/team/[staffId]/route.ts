@@ -24,7 +24,7 @@ export async function DELETE(request: Request, { params }: RouteParams) {
 
 export async function PATCH(request: Request, { params }: RouteParams) {
   try {
-    const venueContext = await getProVenueContext(request);
+    const venueContext = await getProVenueContext(request, "TEAM_HOURS");
     if ("error" in venueContext) {
       return NextResponse.json(
         { error: venueContext.error },

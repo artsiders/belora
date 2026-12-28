@@ -11,7 +11,7 @@ interface RouteParams {
 
 export async function PATCH(request: Request, { params }: RouteParams) {
   try {
-    const venueContext = await getProVenueContext(request);
+    const venueContext = await getProVenueContext(request, "SERVICES");
     if ("error" in venueContext) {
       return NextResponse.json(
         { error: venueContext.error },
@@ -34,7 +34,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
 
 export async function DELETE(request: Request, { params }: RouteParams) {
   try {
-    const venueContext = await getProVenueContext(request);
+    const venueContext = await getProVenueContext(request, "SERVICES");
     if ("error" in venueContext) {
       return NextResponse.json(
         { error: venueContext.error },

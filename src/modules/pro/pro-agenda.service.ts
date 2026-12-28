@@ -6,6 +6,7 @@ import { PAYMENT_GRACE_MS, paidOnlineCents } from "@/modules/booking/online-paym
 import { db } from "@/lib/db";
 import { onBookingCancelled, onBookingMoved } from "@/modules/shop/orders.service";
 import { auth } from "@/lib/auth";
+import { hasAccess, type AccessNeed, type VenueAccess } from "@/modules/pro/access";
 import { isTestIdentityFallbackAllowed } from "@/lib/test-identity";
 import { BookingStatus, PaymentStatus, type Prisma } from "@prisma/client";
 import { sendCancellationEmails } from "@/lib/email";
@@ -26,91 +27,81 @@ import { visitTypeLabel } from "@/modules/health/health";
 import { isHealthVenue } from "@/modules/health/health.service";
 import { ProAppointment, ProStaffMember, ProResource, ProService, ProClient } from "@/lib/data/pro-mock-data";
 
+const FULL_ACCESS: VenueAccess = { isManager: true, permissions: [], staffId: null };
+
+/** Droits d'un utilisateur dans un salon, relus en base à chaque requête ; null s'il n'y a aucun accès. */
+async function resolveVenueAccess(venueId: string, userId: string): Promise<VenueAccess | null> {
+  const venue = await db.venue.findUnique({
+    where: { id: venueId },
+    select: { ownerId: true, staff: { where: { userId, isActive: true }, select: { id: true, permissions: true }, take: 1 } },
+  });
+  if (!venue) return null;
+  const member = venue.staff[0];
+  if (venue.ownerId === userId) return { ...FULL_ACCESS, staffId: member?.id ?? null };
+  if (member) return { isManager: false, permissions: member.permissions, staffId: member.id };
+  const user = await db.user.findUnique({ where: { id: userId }, select: { role: true } });
+  return user?.role === "ADMIN" ? FULL_ACCESS : null;
+}
+
 /**
- * Résout le contexte de l'établissement professionnel (venueId)
- * à partir de la session NextAuth, avec fallback sécurisé pour le développement et les tests.
+ * Salon actif et droits de la personne connectée. `need` : accès exigé, sinon 403.
+ * L'identité vient toujours de la session ; seuls les tests peuvent s'en passer.
  */
 export async function getProVenueContext(
-  request?: Request
-): Promise<{ venueId: string; userId?: string } | { error: string; status: number }> {
+  request?: Request,
+  need?: AccessNeed
+): Promise<{ venueId: string; userId?: string; access: VenueAccess } | { error: string; status: number }> {
   let session = null;
   try {
     session = await auth();
   } catch {
-    session = null;
+    // Hors d'une requête (tests) : aucune session
+  }
+  const userId = session?.user?.id;
+  const testMode = isTestIdentityFallbackAllowed();
+  if (!userId && !testMode) {
+    return { error: "Non autorisé. Accès réservé aux professionnels connectés.", status: 401 };
   }
 
-  // 1. Paramètre explicite (query param, en-tête x-venue-id ou cookie belora_active_venue_id)
-  const url = request ? new URL(request.url) : null;
-  const cookieHeader = request?.headers.get("cookie") || "";
-  const cookieVenueId = cookieHeader
+  // Salon demandé : paramètre, en-tête x-venue-id ou cookie belora_active_venue_id
+  const cookieVenueId = (request?.headers.get("cookie") || "")
     .split(";")
     .map((c) => c.trim())
     .find((c) => c.startsWith("belora_active_venue_id="))
     ?.split("=")[1];
+  const requestedId =
+    (request && new URL(request.url).searchParams.get("venueId")) || request?.headers.get("x-venue-id") || cookieVenueId;
+  const requested = requestedId ? await db.venue.findUnique({ where: { id: requestedId }, select: { id: true } }) : null;
 
-  const paramVenueId =
-    url?.searchParams.get("venueId") ||
-    request?.headers.get("x-venue-id") ||
-    cookieVenueId;
-
-  const testMode = isTestIdentityFallbackAllowed();
-  const sessionUserId = session?.user?.id;
-
-  // Hors tests, une session est obligatoire
-  if (!sessionUserId && !testMode) {
-    return { error: "Non autorisé. Accès réservé aux professionnels connectés.", status: 401 };
-  }
-
-  if (paramVenueId) {
-    const venue = await db.venue.findUnique({
-      where: { id: paramVenueId },
-      select: {
-        id: true,
-        ownerId: true,
-        staff: sessionUserId ? { where: { userId: sessionUserId, isActive: true }, select: { id: true } } : false,
-      },
-    });
-    if (venue) {
-      // Le salon demandé doit appartenir à l'utilisateur (propriétaire, membre de l'équipe ou admin)
-      let allowed = testMode && !sessionUserId;
-      if (sessionUserId) {
-        if (venue.ownerId === sessionUserId || (venue.staff && venue.staff.length > 0)) {
-          allowed = true;
-        } else {
-          const user = await db.user.findUnique({
-            where: { id: sessionUserId },
-            select: { role: true },
-          });
-          allowed = user?.role === "ADMIN";
-        }
+  if (userId) {
+    const venueId = requested?.id ?? session?.user?.venueId;
+    if (venueId) {
+      const access = await resolveVenueAccess(venueId, userId);
+      if (!access) return { error: "Accès refusé à cet établissement.", status: 403 };
+      if (need && !hasAccess(access, need)) {
+        return {
+          error: need === "MANAGER" ? "Cette action est réservée au gérant de l'établissement." : "Le gérant ne vous a pas ouvert cet accès.",
+          status: 403,
+        };
       }
-      if (allowed) {
-        return { venueId: venue.id, userId: sessionUserId };
-      }
-      if (sessionUserId) {
-        return { error: "Accès refusé à cet établissement.", status: 403 };
-      }
+      return { venueId, userId, access };
     }
   }
 
-  // 2. Session NextAuth valide
-  if (session?.user?.venueId) {
-    return { venueId: session.user.venueId, userId: session.user.id };
-  }
-
-  // 3. Fallback tests uniquement (premier salon seed : L'Atelier Botanique)
+  // Tests uniquement : salon demandé, sinon le premier de la base
   if (testMode) {
-    const fallbackVenue = await db.venue.findFirst({
-      select: { id: true },
-      orderBy: { createdAt: "asc" },
-    });
-    if (fallbackVenue) {
-      return { venueId: fallbackVenue.id, userId: session?.user?.id };
-    }
+    const fallback = requested ?? (await db.venue.findFirst({ select: { id: true }, orderBy: { createdAt: "asc" } }));
+    if (fallback) return { venueId: fallback.id, userId, access: FULL_ACCESS };
   }
-
   return { error: "Non autorisé. Accès réservé aux professionnels connectés.", status: 401 };
+}
+
+/** Un collaborateur limité à son agenda ne touche qu'à ses propres rendez-vous. */
+export async function isOwnAppointment(venueId: string, id: string, staffId: string): Promise<boolean> {
+  const count = await db.booking.count({
+    where: { venueId, OR: [{ id }, { reference: id }, { items: { some: { id } } }], items: { some: { staffId }, every: { staffId } } },
+  });
+  return count > 0;
 }
 
 /**

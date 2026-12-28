@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useAccess } from "@/contexts/pro-establishment-context";
 import { apiClient } from "@/lib/api-client";
 import type { ProShopOverview } from "@/modules/shop/shop.service";
 import type { OrderFilter, VenueOrders } from "@/modules/shop/orders.service";
@@ -20,9 +21,11 @@ export function useProShop() {
 }
 
 export function useVenueOrders(filter: OrderFilter, search = "") {
+  const { can } = useAccess();
   return useQuery({
     queryKey: [...proShopKeys.orders, filter, search],
     queryFn: async () => (await apiClient.get<VenueOrders>("/pro/orders", { params: { filter, ...(search ? { q: search } : {}) } })).data,
+    enabled: can(["SHOP", "CHECKOUT"]),
     staleTime: 15_000,
     refetchInterval: 60_000,
   });

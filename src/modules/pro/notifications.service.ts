@@ -1,5 +1,6 @@
 import type { CancelledBy } from "@prisma/client";
 import { db } from "@/lib/db";
+import { hasAccess, ownAgendaOnly, type VenueAccess } from "@/modules/pro/access";
 import { reachedTrialNotices, type TrialNoticeKind } from "@/modules/billing/trial-notice";
 import { getPlatformSettings } from "@/modules/billing/platform-settings.service";
 
@@ -42,10 +43,14 @@ const byLabel = (by: CancelledBy | null) => (by === "CLIENT" ? " par le client" 
  * Ce qui arrive au salon sans qu'il l'ait fait lui-même, lu directement dans les rendez-vous et les commandes.
  * Ses propres saisies et annulations n'y figurent pas.
  */
-export async function getProNotifications(venueId: string, userId?: string): Promise<ProNotifications> {
+export async function getProNotifications(venueId: string, userId?: string, access?: VenueAccess): Promise<ProNotifications> {
   const since = new Date(Date.now() - WINDOW_DAYS * DAY);
   const bookingInclude = { items: { orderBy: { startTime: "asc" }, include: { service: { select: { name: true } } } } } as const;
   const orderInclude = { lines: { select: { quantity: true, name: true } } } as const;
+  // Chacun n'est prévenu que de ce qu'il peut ouvrir
+  const ownStaffId = access && ownAgendaOnly(access);
+  const mine = ownStaffId === undefined ? {} : { items: { some: { staffId: ownStaffId } } };
+  const seesOrders = !access || hasAccess(access, "SHOP");
   const notByVenue = { OR: [{ cancelledBy: null }, { cancelledBy: { not: "VENUE" as const } }] };
 
   const [venue, seen, setting, subscription, bookings, cancelledBookings, orders, closedOrders] = await Promise.all([
@@ -55,18 +60,18 @@ export async function getProNotifications(venueId: string, userId?: string): Pro
     db.venueSubscription.findUnique({ where: { venueId } }),
     db.booking.findMany({
       // Jamais payé en ligne : le salon n'a pas à le voir passer
-      where: { venueId, channel: { not: "IN_SALON" }, status: { not: "PENDING_PAYMENT" }, paymentStatus: { not: "FAILED" }, createdAt: { gte: since } },
+      where: { venueId, channel: { not: "IN_SALON" }, status: { not: "PENDING_PAYMENT" }, paymentStatus: { not: "FAILED" }, createdAt: { gte: since }, ...mine },
       include: bookingInclude, orderBy: { createdAt: "desc" }, take: LIMIT,
     }),
     db.booking.findMany({
-      where: { venueId, status: "CANCELLED", paymentStatus: { not: "FAILED" }, cancelledAt: { gte: since }, ...notByVenue },
+      where: { venueId, status: "CANCELLED", paymentStatus: { not: "FAILED" }, cancelledAt: { gte: since }, ...notByVenue, ...mine },
       include: bookingInclude, orderBy: { cancelledAt: "desc" }, take: LIMIT,
     }),
-    db.productOrder.findMany({
+    !seesOrders ? [] : db.productOrder.findMany({
       where: { venueId, channel: { not: "IN_SALON" }, createdAt: { gte: since } },
       include: orderInclude, orderBy: { createdAt: "desc" }, take: LIMIT,
     }),
-    db.productOrder.findMany({
+    !seesOrders ? [] : db.productOrder.findMany({
       where: {
         venueId, status: { in: ["CANCELLED", "EXPIRED"] }, closedAt: { gte: since },
         // L'annulation du rendez-vous est déjà annoncée : pas de doublon pour ses produits
@@ -94,7 +99,7 @@ export async function getProNotifications(venueId: string, userId?: string): Pro
   });
 
   // Seule la dernière alerte atteinte s'affiche : « se termine bientôt » n'a plus de sens une fois l'essai fini
-  const trial = subscription ? reachedTrialNotices(subscription, setting.trialReminderDays).at(-1) : undefined;
+  const trial = subscription && (!access || access.isManager) ? reachedTrialNotices(subscription, setting.trialReminderDays).at(-1) : undefined;
 
   const items: ProNotification[] = [
     ...(trial

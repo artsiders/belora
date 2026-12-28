@@ -2,10 +2,12 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
-import { Clock, Plus, AlertCircle, RefreshCw, Calendar, UserMinus } from "lucide-react";
+import { Clock, Plus, AlertCircle, RefreshCw, Calendar, KeyRound, UserMinus } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api-client";
+import { STAFF_PERMISSIONS } from "@/modules/pro/access";
+import { StaffAccessModal } from "@/components/pro-dashboard/settings/staff-access-modal";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { PlanLimitNotice, usePlanLimit } from "@/components/pro-dashboard/subscription/plan-limit-notice";
 import { Badge } from "@/components/pro-dashboard/ui/badge";
@@ -24,10 +26,19 @@ function errorMessage(err: unknown, fallback: string) {
   return typeof message === "string" ? message : fallback;
 }
 
+function accessSummary({ account, permissions }: FormattedStaffWithSchedules) {
+  if (account === "NONE") return "Aucun compte";
+  if (account === "PENDING") return "Invitation envoyée";
+  if (permissions.length === 0) return "Son agenda uniquement";
+  if (permissions.length === STAFF_PERMISSIONS.length) return "Tout, sauf la gestion";
+  return `Son agenda et ${permissions.length} accès`;
+}
+
 export default function TeamSettingsPage() {
   const queryClient = useQueryClient();
 
   const [editingStaff, setEditingStaff] = useState<FormattedStaffWithSchedules | null>(null);
+  const [accessStaff, setAccessStaff] = useState<FormattedStaffWithSchedules | null>(null);
   const [leavingStaff, setLeavingStaff] = useState<FormattedStaffWithSchedules | null>(null);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [newStaffName, setNewStaffName] = useState("");
@@ -164,14 +175,14 @@ export default function TeamSettingsPage() {
           </p>
         </div>
 
-        <button
+        {data?.canManage && <button
           type="button"
           onClick={() => setIsInviteModalOpen(true)}
           className="btn btn-primary btn-sm flex items-center gap-1.5 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Ajouter un collaborateur</span>
-        </button>
+        </button>}
       </div>
 
       {/* État d'erreur */}
@@ -286,12 +297,28 @@ export default function TeamSettingsPage() {
                   </Badge>
                 </div>
 
-                {/* Jours travaillés & Bouton modifier */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm text-neutral-600">
-                  <span className="truncate">
+                {/* Jours travaillés, accès et actions */}
+                <div className="space-y-3 pt-1 text-sm text-neutral-600">
+                  <p>
                     Jours : <strong>{activeDays || "Aucun jour actif"}</strong>
-                  </span>
-                  <div className="flex gap-2">
+                  </p>
+                  {data?.canManage && (
+                    <p>
+                      Accès : <strong>{staff.isOwner ? "Gérant, accès complet" : accessSummary(staff)}</strong>
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {data?.canManage && !staff.isOwner && (
+                      <button
+                        type="button"
+                        onClick={() => setAccessStaff(staff)}
+                        aria-label={`${staff.account === "NONE" ? "Inviter" : "Régler les accès de"} ${staff.name}`}
+                        className="btn btn-outline btn-xs flex items-center gap-1"
+                      >
+                        <KeyRound className="w-3 h-3 text-neutral-500" aria-hidden />
+                        <span>{staff.account === "NONE" ? "Inviter" : "Accès"}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setEditingStaff(staff)}
@@ -345,6 +372,8 @@ export default function TeamSettingsPage() {
           </ul>
         </section>
       )}
+
+      {accessStaff && <StaffAccessModal staff={accessStaff} onClose={() => setAccessStaff(null)} onSaved={refreshTeam} />}
 
       <ConfirmModal
         isOpen={leavingStaff !== null}

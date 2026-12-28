@@ -1,3 +1,5 @@
+import type { StaffPermission } from "@prisma/client";
+import { isPendingAccount, pendingAccountSelect } from "@/modules/pro/staff-account";
 import { readHealthDetails, type HealthDetails } from "@/modules/health/health";
 import { getPlatformSettings } from "@/modules/billing/platform-settings.service";
 import { capacityServiceSelect } from "@/modules/availability/day-capacity";
@@ -651,6 +653,9 @@ export async function updateEstablishmentSettings(
 export interface FormattedStaffWithSchedules extends ProStaffMember {
   /** Fiche du gérant : il garde son accès même sans recevoir de clients. */
   isOwner: boolean;
+  permissions: StaffPermission[];
+  /** PENDING : invitation envoyée, mot de passe pas encore choisi. */
+  account: "NONE" | "PENDING" | "ACTIVE";
   schedules: {
     dayOfWeek: number;
     dayName: string;
@@ -666,7 +671,7 @@ export async function getTeamSettings(
   const staff = await db.staffMember.findMany({
     where: { venueId, isActive: true },
     include: {
-      user: { select: { email: true, phone: true } },
+      user: { select: { email: true, phone: true, ...pendingAccountSelect } },
       venue: { select: { ownerId: true } },
       schedules: { orderBy: { dayOfWeek: "asc" } },
       clockIns: {
@@ -725,6 +730,8 @@ export async function getTeamSettings(
       },
       active: s.isActive,
       isOwner: s.userId === s.venue.ownerId,
+      permissions: s.permissions,
+      account: !s.user ? "NONE" : isPendingAccount(s.user) ? "PENDING" : "ACTIVE",
       schedules,
     };
   });

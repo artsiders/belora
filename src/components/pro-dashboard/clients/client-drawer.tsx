@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
 } from "lucide-react";
+import { useAccess } from "@/contexts/pro-establishment-context";
 import { Drawer } from "@/components/pro-dashboard/ui/drawer";
 import { Badge } from "@/components/pro-dashboard/ui/badge";
 import { FormInput, FormTextarea, FormSelect } from "@/components/pro-dashboard/ui/form-controls";
@@ -505,6 +506,7 @@ export function ClientDrawer({
   onUpdateClient,
 }: ClientDrawerProps) {
   const router = useRouter();
+  const { can } = useAccess();
 
   if (!client) return null;
 
@@ -536,7 +538,7 @@ export function ClientDrawer({
               <Calendar className="w-4 h-4" />
               <span>Prendre un RDV</span>
             </button>
-            <button
+            {can("CHECKOUT") && <button
               type="button"
               onClick={() => {
                 onClose();
@@ -546,7 +548,7 @@ export function ClientDrawer({
             >
               <CreditCard className="w-4 h-4" />
               <span>Encaisser</span>
-            </button>
+            </button>}
           </div>
         </div>
       }

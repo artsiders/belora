@@ -10,7 +10,7 @@ interface RouteParams {
 export async function GET(request: Request, { params }: RouteParams) {
   try {
     const { id } = await params;
-    const venueContext = await getProVenueContext(request);
+    const venueContext = await getProVenueContext(request, "CLIENTS");
     if ("error" in venueContext) {
       return NextResponse.json({ error: venueContext.error }, { status: venueContext.status });
     }
@@ -26,7 +26,7 @@ export async function GET(request: Request, { params }: RouteParams) {
 export async function PATCH(request: Request, { params }: RouteParams) {
   try {
     const { id } = await params;
-    const venueContext = await getProVenueContext(request);
+    const venueContext = await getProVenueContext(request, "CLIENTS");
     if ("error" in venueContext) {
       return NextResponse.json({ error: venueContext.error }, { status: venueContext.status });
     }

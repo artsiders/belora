@@ -7,7 +7,7 @@ import { listVenueOrders, type OrderFilter } from "@/modules/shop/orders.service
 const FILTERS: OrderFilter[] = ["todo", "ready", "collected", "closed", "open"];
 
 export async function GET(request: Request) {
-  const ctx = await getProVenueContext(request);
+  const ctx = await getProVenueContext(request, ["SHOP", "CHECKOUT"]);
   if ("error" in ctx) return jsonError(ctx.error, ctx.status);
   const params = new URL(request.url).searchParams;
   const filter = FILTERS.find((f) => f === params.get("filter")) ?? "todo";

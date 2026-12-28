@@ -27,7 +27,7 @@ import {
   ProClient,
 } from "@/lib/data/pro-mock-data";
 
-import { useEstablishment } from "@/contexts/pro-establishment-context";
+import { useAccess, useEstablishment } from "@/contexts/pro-establishment-context";
 import { capitalize, venueWords } from "@/modules/health/health";
 import { toast } from "sonner";
 
@@ -66,6 +66,7 @@ export function AppointmentModal({
 }: AppointmentModalProps) {
   const isHealth = useEstablishment().currentEstablishment?.isHealth;
   const words = venueWords(isHealth);
+  const { can } = useAccess();
   // Liste locale des clients pour création instantanée
   const [localClients, setLocalClients] = useState<ProClient[]>(clientsList);
   const [isQuickAddClientOpen, setIsQuickAddClientOpen] = useState(false);
@@ -221,7 +222,7 @@ export function AppointmentModal({
                 >
                   Marquer honoré
                 </button>
-                <button
+                {can("CHECKOUT") && <button
                   type="button"
                   onClick={() => {
                     onNavigateToCheckout(appointment);
@@ -231,7 +232,7 @@ export function AppointmentModal({
                 >
                   <CreditCard className="w-4 h-4" />
                   <span>Encaisser ({remainingToPay} €)</span>
-                </button>
+                </button>}
               </div>
             )}
           </div>
@@ -260,14 +261,14 @@ export function AppointmentModal({
                 </div>
               </div>
 
-              <Link
+              {can("CLIENTS") && <Link
                 href={`/pro/clients?search=${encodeURIComponent(
                   appointment.clientName
                 )}`}
                 className="text-sm text-primary-700 font-semibold hover:underline"
               >
                 Voir la fiche &rarr;
-              </Link>
+              </Link>}
             </div>
 
             <div className="pt-2 border-t border-neutral-200/60 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-neutral-600">

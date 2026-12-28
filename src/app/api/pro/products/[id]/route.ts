@@ -9,7 +9,7 @@ type Ctx = { params: Promise<{ id: string }> };
 const handleError = (err: unknown) => shopErrorResponse(err, "Impossible de mettre à jour le produit.");
 
 export async function PATCH(request: Request, { params }: Ctx) {
-  const ctx = await getProVenueContext(request);
+  const ctx = await getProVenueContext(request, "SHOP");
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
   const parsed = productPatchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -23,7 +23,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
 }
 
 export async function DELETE(request: Request, { params }: Ctx) {
-  const ctx = await getProVenueContext(request);
+  const ctx = await getProVenueContext(request, "SHOP");
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
   try {
     return NextResponse.json({ result: await deleteProduct(ctx.venueId, (await params).id) });

@@ -5,7 +5,7 @@ import { completeVenueProfile } from "@/modules/pro/onboarding.service";
 import { getProVenueContext } from "@/modules/pro/pro-agenda.service";
 
 export async function POST(request: Request) {
-  const context = await getProVenueContext(request);
+  const context = await getProVenueContext(request, "MANAGER");
   if ("error" in context) return jsonError(context.error, context.status);
   const parsed = await parseBody(request, completeVenueSchema);
   if ("response" in parsed) return parsed.response;

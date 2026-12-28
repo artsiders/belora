@@ -4,7 +4,7 @@ import { getDailySummary } from "@/modules/pro/checkout.service";
 
 export async function GET(request: Request) {
   try {
-    const venueContext = await getProVenueContext(request);
+    const venueContext = await getProVenueContext(request, "CHECKOUT");
     if ("error" in venueContext) {
       return NextResponse.json({ error: venueContext.error }, { status: venueContext.status });
     }

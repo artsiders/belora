@@ -57,9 +57,8 @@ La page tarifs et l'app doivent dire la même chose, dans les deux sens :
 - **Sur la page :** à décider, voir « Décisions à prendre ».
 
 ### 2.3 Des accès selon le rôle
-- **Aujourd'hui :** le rôle d'un collaborateur est un simple libellé, sans droits associés.
-- **À faire :** gérant, responsable et collaborateur, avec des droits sur la caisse, les réglages et les clients.
-- **Fini quand :** un collaborateur consulte son agenda sans voir le chiffre d'affaires du salon.
+- **Fait :** le gérant invite chaque collaborateur par e-mail et choisit ce qu'il lui ouvre : agenda de l'équipe, caisse, clients, boutique, prestations, horaires, réglages. Sans rien cocher, la personne ne voit que son agenda.
+- **Reste ouvert :** une adresse qui a déjà un compte Prestalinea ne peut pas être invitée.
 - **Sur la page :** « Un accès pour chaque collaborateur ».
 
 ### 2.4 Piloter plusieurs salons

@@ -6,7 +6,7 @@ import { MAX_IMAGE_BYTES } from "@/modules/media/limits";
 import { shopErrorResponse } from "@/modules/shop/http";
 
 export async function POST(request: Request) {
-  const ctx = await getProVenueContext(request);
+  const ctx = await getProVenueContext(request, ["SHOP", "SETTINGS"]);
   if ("error" in ctx) return jsonError(ctx.error, ctx.status);
   // Refus avant de lire le corps ; la marge couvre l'enveloppe du formulaire
   if (Number(request.headers.get("content-length") ?? 0) > MAX_IMAGE_BYTES + 100_000) {

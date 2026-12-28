@@ -9,7 +9,7 @@ interface RouteParams {
 }
 
 export async function PATCH(request: Request, { params }: RouteParams) {
-  const context = await getProVenueContext(request);
+  const context = await getProVenueContext(request, "SERVICES");
   if ("error" in context) return NextResponse.json({ error: context.error }, { status: context.status });
   const body = await parseBody(request, resourceSchema);
   if ("response" in body) return body.response;
@@ -21,7 +21,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
 }
 
 export async function DELETE(request: Request, { params }: RouteParams) {
-  const context = await getProVenueContext(request);
+  const context = await getProVenueContext(request, "SERVICES");
   if ("error" in context) return NextResponse.json({ error: context.error }, { status: context.status });
   try {
     await removeResource(context.venueId, (await params).id);

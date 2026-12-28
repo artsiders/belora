@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   const ctx = await getProVenueContext(request);
   if ("error" in ctx) return jsonError(ctx.error, ctx.status);
   try {
-    return NextResponse.json(await getProNotifications(ctx.venueId, ctx.userId));
+    return NextResponse.json(await getProNotifications(ctx.venueId, ctx.userId, ctx.access));
   } catch (err) {
     console.error("Notifications du salon :", err);
     return jsonError("Impossible de charger les notifications.", 500);

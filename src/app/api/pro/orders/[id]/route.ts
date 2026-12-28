@@ -6,7 +6,7 @@ import { shopErrorResponse } from "@/modules/shop/http";
 import { applyVenueAction } from "@/modules/shop/orders.service";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const ctx = await getProVenueContext(request);
+  const ctx = await getProVenueContext(request, "SHOP");
   if ("error" in ctx) return jsonError(ctx.error, ctx.status);
   const parsed = await parseBody(request, orderActionSchema);
   if ("response" in parsed) return parsed.response;

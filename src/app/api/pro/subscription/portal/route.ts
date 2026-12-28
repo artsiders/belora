@@ -8,7 +8,7 @@ import { errorResponse, jsonError } from "@/lib/api-route";
 /** Accès à l'espace de facturation (factures, moyen de paiement, résiliation). */
 export async function POST(request: Request) {
   try {
-    const venue = await getProVenueContext(request);
+    const venue = await getProVenueContext(request, "MANAGER");
     if ("error" in venue) return jsonError(venue.error, venue.status);
 
     const session = await auth();
