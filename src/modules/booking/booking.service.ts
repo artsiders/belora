@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { resolvePaymentMode, venuePaymentPolicy } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
+import { phoneVariants } from "@/lib/phone";
 import { onBookingCancelled } from "@/modules/shop/orders.service";
 import { BookingChannel, BookingStatus, PaymentStatus } from "@prisma/client";
 import { bookingWindowError, computeOnlinePaymentCents, findClosure } from "@/modules/booking/booking-policy";
@@ -172,7 +173,7 @@ export async function createBookingTransaction(input: CreateBookingInput) {
         venueId,
         OR: [
           { email: normalizedEmail },
-          { phone: normalizedPhone },
+          { phone: { in: phoneVariants(normalizedPhone) } },
         ],
       },
     });

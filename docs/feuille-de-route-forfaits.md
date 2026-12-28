@@ -81,10 +81,10 @@ La page tarifs et l'app doivent dire la même chose, dans les deux sens :
 - **Sur la page :** la question « Puis-je demander un acompte ? » change toute seule à l'ouverture.
 
 ### 3.3 Import des clients
-- **Aujourd'hui :** les clients s'ajoutent un par un.
-- **À faire :** import d'un fichier, avec aperçu et détection des doublons.
+- **Fait :** import d'un fichier Excel (.xlsx) ou CSV depuis le fichier clients, avec choix des colonnes et détection des doublons.
+- **Pas encore :** annuler un import en un clic.
 - **Attention :** un client importé compte comme un habitué, donc sans commission.
-- **Sur la page :** réécrire la question sur l'import.
+- **Sur la page :** la question sur l'import est réécrite.
 
 ### 3.4 Mise en avant dans la recherche
 - **Aujourd'hui :** la case existe dans l'administration, sans aucun effet. Elle n'est plus affichée sur la page.

@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Phone, Mail, Eye, AlertCircle, RefreshCw } from "lucide-react";
+import { Plus, Upload, Phone, Mail, Eye, AlertCircle, RefreshCw } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { DataTable, Column } from "@/components/pro-dashboard/ui/data-table";
 import { Badge } from "@/components/pro-dashboard/ui/badge";
@@ -340,6 +341,10 @@ function ClientsContent() {
           </div>
 
           <div className="flex items-center gap-2">
+            <Link href="/pro/clients/import" className="btn btn-outline btn-sm flex items-center gap-1.5">
+              <Upload className="w-4 h-4" />
+              <span>Importer</span>
+            </Link>
             <button
               type="button"
               onClick={() => setIsNewClientModalOpen(true)}
