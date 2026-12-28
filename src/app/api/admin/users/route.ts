@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminContext, getAdminUsers } from "@/modules/admin/admin.service";
+import { getAdminContext, getAdminUserCounts, getAdminUsers } from "@/modules/admin/admin.service";
 import { Role } from "@prisma/client";
 
 export async function GET(request: Request) {
@@ -21,8 +21,8 @@ export async function GET(request: Request) {
       role = roleParam as Role;
     }
 
-    const users = await getAdminUsers({ role, search });
-    return NextResponse.json({ users });
+    const [users, counts] = await Promise.all([getAdminUsers({ role, search }), getAdminUserCounts()]);
+    return NextResponse.json({ users, counts });
   } catch (err: unknown) {
     const message =
       err instanceof Error

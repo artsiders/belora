@@ -852,7 +852,7 @@ export function BookClient({ venue }: BookClientProps) {
                         value={giftMessage}
                         onChange={(e) => setGiftMessage(e.target.value)}
                         placeholder="Joyeux anniversaire ! Profite bien de ce moment de détente..."
-                        className="input"
+                        className="textarea"
                       />
                     </div>
                     )}
@@ -913,7 +913,7 @@ export function BookClient({ venue }: BookClientProps) {
                       value={customerNotes}
                       onChange={(e) => setCustomerNotes(e.target.value)}
                       placeholder="Une précision sur votre demande..."
-                      className="input"
+                      className="textarea"
                     />
                   </div>
                 )}
