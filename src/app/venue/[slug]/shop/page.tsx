@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { mediaUrl } from "@/modules/media/limits";
+import { shareMetadata } from "@/lib/share-metadata";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -20,6 +22,7 @@ export async function generateMetadata({ params }: ShopPageProps): Promise<Metad
   return {
     title: `Boutique ${shop.venue.name}`,
     description: shop.settings.intro || `Réservez les produits de ${shop.venue.name} en ligne et récupérez-les au salon.`,
+    ...shareMetadata(shop.products[0]?.images[0] && mediaUrl(shop.products[0].images[0])),
   };
 }
 

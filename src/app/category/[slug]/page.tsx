@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { shareMetadata } from "@/lib/share-metadata";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
   return {
     title: `${data.activity.name} : réserver en ligne`,
     description: `Comparez les salons${cities ? ` à ${cities}` : ""}, leurs prestations et leurs tarifs, puis réservez en ligne.`,
-    openGraph: { images: [categoryText(slug).heroImage] },
+    ...shareMetadata(categoryText(slug).heroImage),
   };
 }
 

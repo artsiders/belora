@@ -1,3 +1,4 @@
+import { UNLOCATED, locateVenue } from "@/modules/venues/geocoding.service";
 import { NextResponse } from "next/server";
 import { runAfterResponse } from "@/lib/after-response";
 import { z } from "zod";
@@ -117,8 +118,7 @@ export async function POST(req: Request) {
           city: venueCity.trim(),
           postalCode: venuePostalCode.trim(),
           countryCode: "FR",
-          latitude: 0, // 0, 0 : adresse jamais localisée
-          longitude: 0,
+          ...UNLOCATED,
           phone: phone.trim() || null,
           email: normalizedEmail,
           currency: "EUR",
@@ -186,6 +186,7 @@ export async function POST(req: Request) {
 
     // Bienvenue + lien de confirmation de l'adresse, envoyé après la réponse.
     runAfterResponse(() => sendEmailVerification(newPro.user.id));
+    if (isComplete) await locateVenue(newPro.venue.id);
 
     return NextResponse.json(
       {

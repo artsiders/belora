@@ -101,6 +101,7 @@ Vos données ne sont pas vendues et ne servent pas à de la publicité.
 - Nos prestataires techniques : l'hébergeur du site et le service d'envoi des e-mails.
 - Google, seulement si vous choisissez de vous connecter avec votre compte Google.
 - OpenStreetMap France, qui reçoit votre adresse IP quand une carte s'affiche.
+- Le service public d'adresses de l'IGN, qui reçoit l'adresse des salons pour les placer sur la carte. Il ne reçoit rien sur les clients.
 Certains prestataires peuvent traiter des données hors de l'Union européenne. Dans ce cas, des garanties prévues par la réglementation s'appliquent.
 
 ## Combien de temps

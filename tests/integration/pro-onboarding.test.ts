@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "../../src/lib/db";
 import { POST as registerPro } from "../../src/app/api/auth/register-pro/route";
 import { completeVenueSchema } from "../../src/lib/validations/onboarding.schema";
 import { completeVenueProfile } from "../../src/modules/pro/onboarding.service";
+import { locatePendingVenues } from "../../src/modules/venues/geocoding.service";
 import { getVenuePage } from "../../src/modules/venues/venue-page.service";
 
 const email = "onboarding.test@prestalinea.com";
@@ -14,6 +15,7 @@ describe("Inscription courte d'un salon", () => {
   let slug = "";
   beforeAll(clean);
   afterAll(clean);
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
   it("crée un brouillon invisible avec trois champs", async () => {
     const res = await registerPro(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ email, password: "Motdepasse9", venueName: "Salon Onboarding Test" }) }));
@@ -32,6 +34,16 @@ describe("Inscription courte d'un salon", () => {
     expect((await getVenuePage(slug))?.name).toBe("Salon Onboarding Test");
     expect((await db.staffMember.findFirst({ where: { venueId } }))?.name).toBe("Claire Test");
     await expect(completeVenueProfile(venueId, userId, input)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("place sur la carte un salon resté sans position", async () => {
+    // Service coupé pendant l'inscription : la fiche est en ligne, sans position, et reste à localiser
+    expect(await db.venue.findUnique({ where: { id: venueId } })).toMatchObject({ latitude: 0, longitude: 0, geocodedAt: null });
+    vi.stubEnv("GEOCODING_URL", "https://adresses.test/search");
+    vi.stubGlobal("fetch", async () => Response.json({ features: [{ geometry: { coordinates: [4.83, 45.76] }, properties: { score: 0.9, type: "housenumber", postcode: "69001" } }] }));
+    expect(await locatePendingVenues()).toBe(1);
+    expect(await db.venue.findUnique({ where: { id: venueId } })).toMatchObject({ latitude: 45.76, longitude: 4.83 });
+    expect(await locatePendingVenues()).toBe(0);
   });
 
   it("ne laisse pas un gérant republier un salon dépublié par l'administration", async () => {

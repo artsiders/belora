@@ -3,12 +3,16 @@ import NextTopLoader from "nextjs-toploader";
 import { SessionProvider } from "@/providers/session-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { Toaster } from "sonner";
+import { appUrl } from "@/emails/layout";
+import { shareMetadata } from "@/lib/share-metadata";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(appUrl()),
   title: "Prestalinea - Réservation de soins beauté & bien-être",
   description:
     "Découvrez et réservez les meilleurs salons de coiffure, instituts, barbiers et spas indépendants.",
+  ...shareMetadata(),
 };
 
 export default function RootLayout({

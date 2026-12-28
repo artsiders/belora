@@ -1,4 +1,5 @@
 import { cache, Suspense } from "react";
+import { shareMetadata } from "@/lib/share-metadata";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -28,6 +29,7 @@ export async function generateMetadata({ params }: VenuePageProps): Promise<Meta
   return {
     title: [venue.name, venue.activity?.name, venue.city].filter(Boolean).join(", "),
     description: venue.tagline || venue.description?.slice(0, 160) || `Prenez rendez-vous chez ${venue.name}, à ${venue.city}.`,
+    ...shareMetadata(venue.images[0] && mediaUrl(venue.images[0])),
   };
 }
 
