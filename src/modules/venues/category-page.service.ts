@@ -10,7 +10,7 @@ const VENUES_SHOWN = 4;
 const SERVICES_SHOWN = 10;
 
 export interface CategoryPageData {
-  activity: { slug: string; name: string };
+  activity: { slug: string; name: string; isHealth: boolean };
   /** Métiers exercés par au moins un salon, plus celui de la page. */
   activities: { slug: string; name: string; icon: ActivityIconId }[];
   venues: SearchVenue[];
@@ -31,7 +31,7 @@ export async function getCategoryPage(slug: string): Promise<CategoryPageData | 
   const [found, rows, used] = await Promise.all([
     searchVenues(query, VENUES_SHOWN),
     db.venue.findMany({
-      where: { AND: searchWhere(query) },
+      where: { AND: await searchWhere(query) },
       orderBy: { createdAt: "asc" },
       select: {
         id: true, city: true, images: true,
@@ -39,7 +39,7 @@ export async function getCategoryPage(slug: string): Promise<CategoryPageData | 
         services: { where: { isActive: true }, select: { name: true, priceCents: true, _count: { select: { bookingItems: true } } } },
       },
     }),
-    db.venue.groupBy({ by: ["activityId"], where: publicVenueWhere() }),
+    db.venue.groupBy({ by: ["activityId"], where: await publicVenueWhere() }),
   ]);
   const usedIds = new Set(used.map((u) => u.activityId));
 
@@ -59,9 +59,9 @@ export async function getCategoryPage(slug: string): Promise<CategoryPageData | 
       services.set(key, known);
     }
   }
-  const reviews = rows.flatMap((v) => v.reviews);
+  const reviews = activity.isHealth ? [] : rows.flatMap((v) => v.reviews);
   return {
-    activity: { slug: activity.slug, name: activity.name },
+    activity: { slug: activity.slug, name: activity.name, isHealth: activity.isHealth },
     activities: all.filter((a) => usedIds.has(a.id) || a.id === activity.id).map(({ slug, name, icon }) => ({ slug, name, icon })),
     venues: found.venues,
     stats: { venues: rows.length, cities: cities.size, services: services.size, fromCents: lowestPrice(rows.flatMap((v) => v.services)), rating: averageRating(reviews), reviews: reviews.length },

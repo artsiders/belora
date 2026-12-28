@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Building2, CalendarClock, CalendarOff, Clock, CreditCard, ExternalLink, Images, MapPin, RefreshCw } from "lucide-react";
+import { AlertCircle, Building2, CalendarClock, CalendarOff, Clock, CreditCard, ExternalLink, Images, MapPin, RefreshCw, Stethoscope } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, type ApiErrorResponse } from "@/lib/api-client";
 import { FormInput, FormSelect, FormTextarea } from "@/components/pro-dashboard/ui/form-controls";
@@ -20,6 +20,8 @@ import { OpeningHoursEditor } from "@/components/pro-dashboard/establishment/set
 import { ClosuresEditor } from "@/components/pro-dashboard/establishment/settings/closures-editor";
 import { BookingRulesSection } from "@/components/pro-dashboard/establishment/settings/booking-rules-section";
 import { PaymentPolicySection } from "@/components/pro-dashboard/establishment/settings/payment-policy-section";
+import { HealthSection } from "@/components/pro-dashboard/establishment/settings/health-section";
+import { venueWords } from "@/modules/health/health";
 import { SectionNav } from "@/components/pro-dashboard/establishment/settings/section-nav";
 import { SaveBar } from "@/components/pro-dashboard/establishment/settings/save-bar";
 import { toPayload, useEstablishmentForm } from "@/components/pro-dashboard/establishment/settings/use-establishment-form";
@@ -28,6 +30,7 @@ const QUERY_KEY = ["pro", "settings", "establishment"] as const;
 
 const SECTIONS = [
   { id: "identity", label: "Identité et contact" },
+  { id: "health", label: "Informations santé" },
   { id: "photos", label: "Photos" },
   { id: "location", label: "Adresse" },
   { id: "hours", label: "Horaires d'ouverture" },
@@ -42,6 +45,7 @@ function EstablishmentForm({ saved }: { saved: FormattedEstablishment }) {
   const queryClient = useQueryClient();
   const { form, set, update, isDirty, errors, errorCount, fieldError, touchAll, reset } = useEstablishmentForm(saved);
 
+  const words = venueWords(saved.isHealth);
   const [isUploading, setIsUploading] = useState(false);
 
   const save = useMutation({
@@ -88,7 +92,7 @@ function EstablishmentForm({ saved }: { saved: FormattedEstablishment }) {
           <FormInput
             label="Accroche"
             placeholder="Ex : Coiffure végétale et soins du cuir chevelu"
-            helper="Une phrase courte sous le nom de votre salon"
+            helper={`Une phrase courte sous le nom de votre ${words.venue}`}
             maxLength={120}
             value={form.category}
             onChange={(e) => set("category", e.target.value)}
@@ -132,11 +136,17 @@ function EstablishmentForm({ saved }: { saved: FormattedEstablishment }) {
         />
       </SettingsCard>
 
-      <SettingsCard id="photos" icon={Images} title="Photos" description="La première illustre votre salon sur l'accueil et dans la recherche.">
+      {form.health && (
+        <SettingsCard id="health" icon={Stethoscope} title="Informations santé" description="Ce que vos patients vérifient avant de prendre rendez-vous.">
+          <HealthSection value={form.health} savedRpps={saved.health?.rpps ?? ""} isPending={saved.isPending} error={fieldError("health")} onChange={(v) => set("health", v)} />
+        </SettingsCard>
+      )}
+
+      <SettingsCard id="photos" icon={Images} title="Photos" description={`La première illustre votre ${words.venue} sur l'accueil et dans la recherche.`}>
         <ImageUploader value={form.images} onChange={(next) => update("images", next)} max={MAX_VENUE_IMAGES} onUploadingChange={setIsUploading} />
       </SettingsCard>
 
-      <SettingsCard id="location" icon={MapPin} title="Adresse" description="Utilisée pour la recherche par ville et pour placer votre salon sur la carte.">
+      <SettingsCard id="location" icon={MapPin} title="Adresse" description={`Utilisée pour la recherche par ville et pour placer votre ${words.venue} sur la carte.`}>
         <FormInput label="Adresse" required value={form.address} error={fieldError("address")} onChange={(e) => set("address", e.target.value)} />
         <div className="grid grid-cols-1 md:grid-cols-[1fr_2fr] gap-4">
           <FormInput
@@ -152,11 +162,11 @@ function EstablishmentForm({ saved }: { saved: FormattedEstablishment }) {
         </div>
         {!isDirty && form.mapStatus === "NOT_FOUND" && (
           <p role="status" className="text-sm text-amber-800">
-            Nous n&apos;avons pas trouvé cette adresse : votre salon n&apos;apparaît pas sur la carte. Vérifiez le numéro, la rue et le code postal, puis enregistrez.
+            Nous n&apos;avons pas trouvé cette adresse : votre {words.venue} n&apos;apparaît pas sur la carte. Vérifiez le numéro, la rue et le code postal, puis enregistrez.
           </p>
         )}
         {!isDirty && form.mapStatus === "PENDING" && form.address && (
-          <p role="status" className="text-sm text-neutral-600">Votre salon apparaîtra sur la carte dans l&apos;heure.</p>
+          <p role="status" className="text-sm text-neutral-600">Votre {words.venue} apparaîtra sur la carte dans l&apos;heure.</p>
         )}
       </SettingsCard>
 
@@ -174,13 +184,13 @@ function EstablishmentForm({ saved }: { saved: FormattedEstablishment }) {
         {errors.closures && <p className="text-sm text-rose-600">{errors.closures}</p>}
       </SettingsCard>
 
-      <SettingsCard id="booking" icon={CalendarClock} title="Réservation en ligne" description="Quand et comment vos clients peuvent réserver.">
+      <SettingsCard id="booking" icon={CalendarClock} title="Réservation en ligne" description={`Quand et comment vos ${words.clients} peuvent réserver.`}>
         <BookingRulesSection value={form} onChange={set} />
       </SettingsCard>
 
-      <SettingsCard id="payment" icon={CreditCard} title="Paiement en ligne" description="Ce que le client règle au moment de la réservation.">
+      {!saved.isHealth && <SettingsCard id="payment" icon={CreditCard} title="Paiement en ligne" description="Ce que le client règle au moment de la réservation.">
         <PaymentPolicySection value={form} paymentMode={form.paymentMode} payouts={form.payouts} onChange={set} />
-      </SettingsCard>
+      </SettingsCard>}
 
       <SaveBar isDirty={isDirty} isSaving={save.isPending || isUploading} errorCount={errorCount} onReset={reset} onSave={submit} />
     </form>
@@ -217,7 +227,7 @@ export default function EstablishmentSettingsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)] gap-8">
         <aside className="hidden lg:block">
-          <SectionNav sections={SECTIONS} />
+          <SectionNav sections={SECTIONS.filter((s) => (data?.isHealth ? s.id !== "payment" : s.id !== "health"))} />
         </aside>
 
         <div className="min-w-0 max-w-4xl">

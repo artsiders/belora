@@ -1,5 +1,6 @@
 "use client";
 
+import { capitalize, venueWords, type VisitType } from "@/modules/health/health";
 import { useState, useMemo, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -30,6 +31,28 @@ import {
   Gift,
 } from "lucide-react";
 
+/** Deux réponses possibles, côte à côte. */
+function ChoicePair<T extends string>({ legend, name, value, options, onChange }: { legend: string; name: string; value: T | null; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <fieldset>
+      <legend className="text-sm font-semibold text-neutral-900 mb-1">{legend}</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {options.map((o) => (
+          <label
+            key={o.value}
+            className={`h-11 px-3 rounded-lg border flex items-center justify-center text-center text-sm font-semibold cursor-pointer transition-colors has-focus-visible:ring-2 has-focus-visible:ring-primary-600 ${
+              value === o.value ? "bg-neutral-900 border-neutral-900 text-white" : "bg-white border-neutral-200 text-neutral-800 hover:border-neutral-400"
+            }`}
+          >
+            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="sr-only" />
+            {o.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 interface BookClientProps {
   venue: BookingVenue;
 }
@@ -56,7 +79,9 @@ export function BookClient({ venue }: BookClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialServiceId = searchParams.get("service");
-  const isGift = searchParams.get("gift") === "true";
+  const isHealth = venue.isHealth;
+  const words = venueWords(isHealth);
+  const isGift = !isHealth && searchParams.get("gift") === "true";
   // Lien direct partagé par le salon : réservation sans commission d'acquisition
   const bookingSource = searchParams.get("source") === "direct" ? "direct" : "marketplace";
 
@@ -103,6 +128,10 @@ export function BookClient({ venue }: BookClientProps) {
   const [customerNotes, setCustomerNotes] = useState("");
   const [recipientName, setRecipientName] = useState("");
   const [giftMessage, setGiftMessage] = useState("");
+  // Cabinet de santé : aucun motif n'est demandé
+  const [visitType, setVisitType] = useState<VisitType | null>(null);
+  const [isForRelative, setIsForRelative] = useState(false);
+  const [patientName, setPatientName] = useState("");
 
   // Produits de la boutique à emporter le jour du rendez-vous
   const bookingShop = useBookingShop(venue.slug, !isGift);
@@ -197,6 +226,11 @@ export function BookClient({ venue }: BookClientProps) {
   const toggleService = (service: BookableService) => {
     setSelectedTimeSlot(""); // la durée change : le créneau est à rechoisir
     setSelectedArtisan("any"); // la personne choisie ne fait peut-être pas cette prestation
+    // Une consultation par rendez-vous
+    if (isHealth) {
+      setSelectedServices([service]);
+      return;
+    }
     const exists = selectedServices.some((s) => s.id === service.id);
     if (exists) {
       if (selectedServices.length > 1) {
@@ -218,6 +252,12 @@ export function BookClient({ venue }: BookClientProps) {
     if (!selectedTimeSlot) {
       setSubmitError("Veuillez sélectionner un horaire de rendez-vous.");
       setStep(3);
+      return;
+    }
+
+    if (isHealth && !visitType) {
+      setSubmitError("Indiquez s'il s'agit d'une première visite ou d'un suivi.");
+      stepRefs.current[4]?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
 
@@ -261,6 +301,8 @@ export function BookClient({ venue }: BookClientProps) {
         clientEmail: customerEmail.trim() || undefined,
         clientPhone: customerPhone.trim(),
         notes: computedNotes || undefined,
+        visitType: visitType ?? undefined,
+        patientName: isHealth && isForRelative ? patientName.trim() : undefined,
         source: bookingSource,
         products: productLines.length
           ? productLines.map((l) => ({ productId: l.product.id, quantity: l.quantity }))
@@ -285,6 +327,7 @@ export function BookClient({ venue }: BookClientProps) {
         return;
       }
 
+      window.scrollTo({ top: 0 }); // la confirmation remplace le formulaire, en haut de page
       setConfirmedBooking({
         reference: res.data.booking.reference,
         startTime: res.data.booking.startTime,
@@ -321,7 +364,7 @@ export function BookClient({ venue }: BookClientProps) {
         </div>
 
         <p className="text-sm sm:text-base text-neutral-600 mb-8 leading-relaxed max-w-md mx-auto">
-          {venue.name} {isGift && recipientName.trim() ? <>attend <strong className="text-neutral-950">{recipientName.trim()}</strong></> : "vous attend"} le{" "}
+          {venue.name} {isGift && recipientName.trim() ? <>attend <strong className="text-neutral-950">{recipientName.trim()}</strong></> : isForRelative && patientName.trim() ? <>attend <strong className="text-neutral-950">{patientName.trim()}</strong></> : "vous attend"} le{" "}
           <strong className="text-neutral-950">{selectedDayInfo.dateLabel}</strong> à <strong className="text-neutral-950">{selectedTimeSlot}</strong>.
           {customerEmail.trim() && " Vous recevrez un e-mail de confirmation."}
         </p>
@@ -342,7 +385,7 @@ export function BookClient({ venue }: BookClientProps) {
 
           <div className="space-y-2 text-sm">
             <div className="text-neutral-500 font-medium">
-              Prestations réservées :
+              {isHealth ? "Consultation" : "Prestations réservées"} :
             </div>
             {selectedServices.map((s) => (
               <div
@@ -359,7 +402,7 @@ export function BookClient({ venue }: BookClientProps) {
 
           <div className="pt-3 border-t border-neutral-200/80 space-y-1.5 text-sm">
             <div className="flex justify-between font-bold text-neutral-950 text-base pt-1">
-              <span>Total à régler au salon</span>
+              <span>Total à régler {words.atVenue}</span>
               <span className="num text-primary-600">{price(totalCents)}</span>
             </div>
           </div>
@@ -410,7 +453,7 @@ export function BookClient({ venue }: BookClientProps) {
                 href={`/search`}
                 className="hover:text-white transition-colors"
               >
-                Salons
+                {capitalize(words.venues)}
               </Link>
               <span>/</span>
               <span className="text-white font-medium truncate">{venue.name}</span>
@@ -419,7 +462,7 @@ export function BookClient({ venue }: BookClientProps) {
               <h1 className="text-2xl sm:text-3xl font-bold text-white">
                 {isGift
                   ? `Offrir un rendez-vous chez ${venue.name}`
-                  : `Réservation chez ${venue.name}`}
+                  : isHealth ? `Rendez-vous : ${venue.name}` : `Réservation chez ${venue.name}`}
               </h1>
               {isGift && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-100 text-secondary-800 text-xs font-bold uppercase tracking-wider">
@@ -462,7 +505,7 @@ export function BookClient({ venue }: BookClientProps) {
                   1
                 </span>
                 <h2 className="text-lg sm:text-xl font-bold text-neutral-950">
-                  Choisissez vos prestations
+                  {isHealth ? "Choisissez votre consultation" : "Choisissez vos prestations"}
                 </h2>
               </div>
               {step > 1 && (
@@ -494,7 +537,7 @@ export function BookClient({ venue }: BookClientProps) {
                     >
                       <div className="flex items-start gap-3">
                         <div
-                          className={`w-5 h-5 rounded-md border mt-0.5 flex items-center justify-center shrink-0 transition-colors ${
+                          className={`w-5 h-5 ${isHealth ? "rounded-full" : "rounded-md"} border mt-0.5 flex items-center justify-center shrink-0 transition-colors ${
                             isChecked
                               ? "bg-neutral-950 border-neutral-950 text-white"
                               : "border-neutral-300 bg-white"
@@ -521,7 +564,7 @@ export function BookClient({ venue }: BookClientProps) {
 
                 {needsTwoBookings && (
                   <p role="alert" className="text-sm text-rose-700">
-                    Ces prestations ne sont pas faites par la même personne. Réservez-les en deux rendez-vous.
+                    Ces {words.services} ne sont pas faites par la même personne. Réservez-les en deux rendez-vous.
                   </p>
                 )}
                 <div className="pt-4 hidden lg:flex justify-end">
@@ -821,7 +864,7 @@ export function BookClient({ venue }: BookClientProps) {
               <h2 className="text-lg sm:text-xl font-bold text-neutral-950">
                 {isGift
                   ? "Vos coordonnées et le bénéficiaire"
-                  : "Vos coordonnées"}
+                  : isHealth ? "Le patient et vos coordonnées" : "Vos coordonnées"}
               </h2>
             </div>
 
@@ -870,11 +913,38 @@ export function BookClient({ venue }: BookClientProps) {
                   </div>
                 )}
 
+                {isHealth && (
+                  <>
+                    <ChoicePair
+                      legend="Ce rendez-vous est"
+                      name="visit-type"
+                      value={visitType}
+                      options={[{ value: "FIRST", label: "Première visite" }, { value: "FOLLOW_UP", label: "Suivi" }]}
+                      onChange={setVisitType}
+                    />
+                    <ChoicePair
+                      legend="Pour qui ?"
+                      name="patient"
+                      value={isForRelative ? "RELATIVE" : "ME"}
+                      options={[{ value: "ME", label: "Pour moi" }, { value: "RELATIVE", label: "Pour un proche" }]}
+                      onChange={(v) => setIsForRelative(v === "RELATIVE")}
+                    />
+                    {isForRelative && (
+                      <div>
+                        <label htmlFor="patient-name" className="text-sm font-semibold text-neutral-900 mb-1 block">
+                          Nom et prénom du patient *
+                        </label>
+                        <input id="patient-name" type="text" required maxLength={80} value={patientName} onChange={(e) => setPatientName(e.target.value)} placeholder="Ex : Louis Martin" className="input" />
+                      </div>
+                    )}
+                  </>
+                )}
+
                 <div>
                   <label className="text-sm font-semibold text-neutral-900 mb-1 block">
                     {isGift
                       ? "Votre nom et prénom *"
-                      : "Nom et prénom complet *"}
+                      : isForRelative ? "Votre nom et prénom *" : "Nom et prénom complet *"}
                   </label>
                   <input
                     type="text"
@@ -933,10 +1003,11 @@ export function BookClient({ venue }: BookClientProps) {
                   <BookingProductsPicker shop={bookingShop} value={chosenProducts} onChange={setChosenProducts} />
                 )}
 
-                <PaymentBreakdown onlineCents={onlineCents} salonCents={totalCents - onlineCents} productsCents={productsCents} />
+                <PaymentBreakdown onlineCents={onlineCents} salonCents={totalCents - onlineCents} productsCents={productsCents} isHealth={isHealth} />
 
                 <div className="text-sm text-neutral-600 space-y-1">
-                  <p>{cancellationTerms(venue.cancellationDelayHours, onlineCents > 0, availableSlots.find((s) => s.time === selectedTimeSlot)?.startTime)}</p>
+                  <p>{cancellationTerms(venue.cancellationDelayHours, onlineCents > 0, availableSlots.find((s) => s.time === selectedTimeSlot)?.startTime, isHealth)}</p>
+                  {isHealth && <p>N&apos;indiquez aucune information médicale ici : vous en parlerez en consultation. En cas d&apos;urgence, appelez le 15 ou le 112.</p>}
                   <p>
                     Vos coordonnées servent à gérer ce rendez-vous :{" "}
                     <Link href="/privacy" target="_blank" className="underline underline-offset-2 hover:text-neutral-950">
@@ -992,7 +1063,7 @@ export function BookClient({ venue }: BookClientProps) {
 
             <div className="pt-4 border-t border-neutral-200/80 space-y-3">
               <div className="text-sm font-semibold text-neutral-900">
-                Prestations choisies ({selectedServices.length}) :
+                {isHealth ? "Consultation choisie" : `Prestations choisies (${selectedServices.length})`} :
               </div>
               <div className="space-y-2">
                 {selectedServices.map((s) => (

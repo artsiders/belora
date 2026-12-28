@@ -39,6 +39,7 @@ interface AdminVenueItem {
   status: VenueStatus;
   commissionRate: number | null;
   commissionRateUntil: string | null;
+  health: { activity: string; rpps: string; specialty: string } | null;
   subscription: (AdminVenueSubscription & { planName: string; state: EffectiveSubscriptionStateValue }) | null;
   ownerName: string;
   ownerEmail: string;
@@ -227,9 +228,15 @@ export default function AdminVenuesPage() {
               ) : (
                 venues.map((venue) => (
                   <tr key={venue.id} className="hover:bg-neutral-50/50 transition-colors">
-                    <td className="px-6 py-4">
+                    <td className="px-6 py-4 min-w-56">
                       <div className="font-semibold text-neutral-900">{venue.name}</div>
                       <div className="text-xs text-neutral-400 font-mono mt-0.5">/{venue.slug}</div>
+                      {venue.health && (
+                        <div className="mt-1 text-sm text-neutral-700">
+                          {venue.health.specialty || venue.health.activity}
+                          <span className={`block ${venue.health.rpps ? "" : "text-amber-800"}`}>{venue.health.rpps ? `RPPS ${venue.health.rpps}` : "RPPS non renseigné"}</span>
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-neutral-600 text-xs">
                       <div>{venue.city} ({venue.postalCode})</div>
@@ -268,7 +275,7 @@ export default function AdminVenuesPage() {
                         className="inline-flex items-center gap-1 text-sm font-semibold text-neutral-700 hover:text-primary-700 transition-colors"
                         title="Définir un taux négocié"
                       >
-                        {venue.commissionRate === null ? "Standard" : formatRate(venue.commissionRate)}
+                        {venue.health ? "Aucune" : venue.commissionRate === null ? "Standard" : formatRate(venue.commissionRate)}
                         <Percent className="w-3 h-3 text-neutral-400" />
                       </button>
                     </td>

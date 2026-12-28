@@ -12,6 +12,7 @@ import { activitySchema, type ActivityInput } from "@/lib/validations/activity.s
 import type { AdminActivity } from "@/modules/activities/activity.service";
 import { ACTIVITY_ICON_IDS, ACTIVITY_ICONS, activityIcon } from "@/modules/activities/icons";
 import { ActivityIcon } from "@/components/activities/activity-icon";
+import { HEALTH_ACTIVITY_RULES } from "@/modules/health/health";
 import { VAT_OPTIONS } from "@/modules/activities/vat";
 
 export const ADMIN_ACTIVITIES_KEY = ["admin", "activities"] as const;
@@ -27,6 +28,7 @@ function initial(a: AdminActivity | null, nextOrder: number): ActivityInput {
     shopAllowed: a?.shopAllowed ?? true,
     clientNotes: a?.clientNotes ?? true,
     requiresApproval: a?.requiresApproval ?? false,
+    isHealth: a?.isHealth ?? false,
   };
 }
 
@@ -99,27 +101,45 @@ export function ActivityFormModal({ activity, nextOrder, onClose }: { activity: 
             ))}
           </div>
         </fieldset>
+        <div className="pt-5 border-t border-neutral-100">
+          <ToggleSwitch
+            label="Métier de santé"
+            description={activity?.venueCount ? "Ne change plus : des établissements exercent déjà ce métier." : "Médecin, ostéopathe, kiné... L'app parle alors de cabinet et de patients."}
+            checked={form.isHealth}
+            disabled={Boolean(activity?.venueCount)}
+            onChange={(v) => setForm((f) => (v ? { ...f, ...HEALTH_ACTIVITY_RULES, vatRateBps: 0, isHealth: true, icon: f.icon === "store" ? "health" : f.icon } : { ...f, isHealth: false, commissionRate: null, vatRateBps: 2000 }))}
+          />
+          {form.isHealth && (
+            <p className="mt-3 text-sm text-neutral-700">
+              Toujours appliqué : numéro RPPS vérifié par votre équipe avant la mise en ligne, aucune commission, ni avis, ni boutique, ni acompte, et aucun message libre du patient.
+            </p>
+          )}
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormSelect
             label="TVA des prestations"
-            helper="Chaque salon peut choisir la sienne."
+            helper="Chaque établissement peut choisir la sienne."
             options={VAT_OPTIONS}
             value={String(form.vatRateBps)}
             onChange={(e) => set("vatRateBps", Number(e.target.value) as ActivityInput["vatRateBps"])}
           />
-          <div className="space-y-1.5">
+          {!form.isHealth && <div className="space-y-1.5">
             <label htmlFor="activity-commission" className="block text-sm font-semibold text-neutral-800 uppercase tracking-wider">
               Commission rendez-vous
             </label>
             <NumberField id="activity-commission" label="Commission rendez-vous" factor={0.01} unit="%" nullable placeholder="Taux du forfait" value={form.commissionRate} invalid={Boolean(errors.commissionRate)} onChange={(v) => set("commissionRate", v)} />
             <p className={`text-sm ${errors.commissionRate ? "text-rose-600" : "text-neutral-500"}`}>{errors.commissionRate ?? "0 : aucune commission. Un taux négocié avec un salon reste prioritaire."}</p>
-          </div>
+          </div>}
         </div>
         <div className="space-y-5 pt-5 border-t border-neutral-100">
           <ToggleSwitch label="Proposé" description="Visible à l'inscription et dans la recherche. Les établissements qui l'exercent déjà ne changent pas." checked={form.isActive} onChange={(v) => set("isActive", v)} />
+          {!form.isHealth && (
+            <>
           <ToggleSwitch label="Valider avant publication" description="Un nouvel établissement reste hors ligne jusqu'à votre accord, dans « Établissements »." checked={form.requiresApproval} onChange={(v) => set("requiresApproval", v)} />
           <ToggleSwitch label="Boutique en ligne" description="Désactivée, la vente en caisse reste possible." checked={form.shopAllowed} onChange={(v) => set("shopAllowed", v)} />
           <ToggleSwitch label="Message du client à la réservation" description="Champ libre. À désactiver si les clients risquent d'y écrire des informations de santé." checked={form.clientNotes} onChange={(v) => set("clientNotes", v)} />
+            </>
+          )}
         </div>
         <div className="space-y-1.5 sm:w-40">
           <p className="text-sm font-semibold text-neutral-800 uppercase tracking-wider">Position dans la liste</p>

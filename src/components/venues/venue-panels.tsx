@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Star } from "lucide-react";
 import { ProductTile } from "@/components/marketplace/product-tile";
 import { formatCentsToEuros } from "@/lib/utils/money";
+import { capitalize, HEALTH_SECTORS, venueWords } from "@/modules/health/health";
 import type { PublicShop } from "@/modules/shop/shop.service";
 import type { VenuePage } from "@/modules/venues/venue-page.service";
 
@@ -10,7 +11,8 @@ const duration = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math
 const shortDate = (d: Date) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" }).format(d);
 
 export function ServicesPanel({ venue }: { venue: VenuePage }) {
-  if (venue.categories.length === 0) return <p className="text-base text-neutral-600">Ce salon n&apos;a pas encore publié ses prestations.</p>;
+  const words = venueWords(venue.isHealth);
+  if (venue.categories.length === 0) return <p className="text-base text-neutral-600">{`${capitalize(words.thisVenue)} n'a pas encore publié ses ${words.services}.`}</p>;
   return (
     <div className="space-y-9">
       {venue.categories.map((c) => (
@@ -107,13 +109,39 @@ export function ReviewsPanel({ reviews }: { reviews: VenuePage["reviews"] }) {
   );
 }
 
+/** Ce qu'un patient vérifie avant de prendre rendez-vous ; une ligne vide ne s'affiche pas. */
+function HealthFacts({ health }: { health: NonNullable<VenuePage["health"]> }) {
+  const facts = [
+    ["Spécialité", health.specialty],
+    ["Tarifs", health.sector && HEALTH_SECTORS[health.sector]],
+    ["Carte Vitale", health.vitaleCard ? "Acceptée" : "Non acceptée"],
+    ["Langues parlées", health.languages],
+    ["Accès", health.access],
+    ["Numéro RPPS", health.rpps],
+  ].filter((f): f is [string, string] => Boolean(f[1]));
+  return (
+    <section className="md:col-span-2">
+      <h2 className="text-lg font-bold text-neutral-950">Informations pratiques</h2>
+      <dl className="mt-2 divide-y divide-neutral-200 border-y border-neutral-200 text-sm">
+        {facts.map(([label, value]) => (
+          <div key={label} className="py-2.5 grid grid-cols-[8.5rem_minmax(0,1fr)] gap-4">
+            <dt className="text-neutral-600">{label}</dt>
+            <dd className="text-neutral-950">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 export function InfoPanel({ venue: v }: { venue: VenuePage }) {
   const today = new Date(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date())).getUTCDay();
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-8">
+      {v.health && <HealthFacts health={v.health} />}
       {v.description && (
         <section className="md:col-span-2">
-          <h2 className="text-lg font-bold text-neutral-950">Le salon</h2>
+          <h2 className="text-lg font-bold text-neutral-950">{capitalize(venueWords(v.isHealth).theVenue)}</h2>
           <p className="mt-2 text-base text-neutral-700 max-w-prose whitespace-pre-line">{v.description}</p>
         </section>
       )}

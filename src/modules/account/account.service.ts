@@ -2,6 +2,7 @@ import { mediaUrl } from "@/modules/media/limits";
 import { euros as formatEuros } from "@/modules/shop/format";
 import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
+import { visitTypeLabel } from "@/modules/health/health";
 import { onBookingCancelled } from "@/modules/shop/orders.service";
 import { auth } from "@/lib/auth";
 import { BookingStatus, PaymentStatus, Role } from "@prisma/client";
@@ -119,6 +120,10 @@ export interface FormattedAccountBooking {
   cancellationDelayHours: number;
   isEligibleForRefund: boolean;
   hasReview: boolean;
+  /** Cabinet de santé : pas d'avis, vocabulaire adapté. */
+  isHealth: boolean;
+  visitType?: string;
+  patientName: string | null;
   review?: {
     id: string;
     rating: number;
@@ -153,7 +158,7 @@ export async function getCustomerBookings(
       ],
     },
     include: {
-      venue: true,
+      venue: { include: { activity: { select: { isHealth: true } } } },
       items: {
         include: {
           service: true,
@@ -224,7 +229,10 @@ export async function getCustomerBookings(
       cancellationDelayHours: delayAllowed,
       isEligibleForRefund,
       hasReview: Boolean(b.review),
-      review: b.review
+      isHealth: b.venue.activity?.isHealth ?? false,
+      visitType: visitTypeLabel(b.visitType),
+      patientName: b.patientName,
+      review: b.review && !b.venue.activity?.isHealth
         ? {
             id: b.review.id,
             rating: b.review.rating,
@@ -285,7 +293,7 @@ export async function cancelBookingByCustomer(
   const booking = await db.booking.findUnique({
     where: { id: bookingId },
     include: {
-      venue: true,
+      venue: { include: { activity: { select: { isHealth: true } } } },
       items: true,
       customer: true,
     },
@@ -338,7 +346,8 @@ export async function cancelBookingByCustomer(
     where: { id: bookingId },
     data: {
       status: BookingStatus.CANCELLED,
-      cancellationReason: reason?.trim() || "Annulé par le client",
+      // Un motif libre pourrait contenir une information médicale
+      cancellationReason: booking.venue.activity?.isHealth ? "Annulé par le patient" : reason?.trim() || "Annulé par le client",
       cancelledAt: now,
       cancelledBy: "CLIENT",
     },
@@ -380,6 +389,7 @@ export async function createReviewForBooking(
     include: {
       customer: true,
       review: true,
+      venue: { select: { activity: { select: { isHealth: true } } } },
     },
   });
 
@@ -394,6 +404,10 @@ export async function createReviewForBooking(
 
   if (!isOwner && user.role !== Role.ADMIN) {
     throw new Error("Vous n'êtes pas autorisé à laisser un avis sur cette réservation.");
+  }
+
+  if (booking.venue.activity?.isHealth) {
+    throw new Error("Les avis ne sont pas ouverts pour les professionnels de santé.");
   }
 
   if (booking.review) {

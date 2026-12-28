@@ -32,8 +32,9 @@ interface AgendaGridProps {
   ) => void;
 }
 
-const START_HOUR = 9; // 09:00
-const END_HOUR = 20; // 20:00
+// Plage affichée par défaut, élargie si l'équipe ou un rendez-vous en sort
+const DEFAULT_START_HOUR = 9;
+const DEFAULT_END_HOUR = 20;
 const HOUR_HEIGHT = 80; // 80px per hour
 
 export function AgendaGrid({
@@ -48,6 +49,16 @@ export function AgendaGrid({
 }: AgendaGridProps) {
   // Un rendez-vous annulé libère sa place : il ne doit pas cacher le créneau
   const appointments = useMemo(() => allAppointments.filter((a) => a.status !== "cancelled"), [allAppointments]);
+
+  const [startHour, endHour] = useMemo(() => {
+    const planned = staffList.map((st) => st.presenceToday).filter((day) => day?.plannedStart && day.plannedEnd);
+    const starts = [...appointments.map((a) => a.startTime), ...planned.map((day) => day!.plannedStart)];
+    const ends = [...appointments.map((a) => a.endTime), ...planned.map((day) => day!.plannedEnd)];
+    return [
+      Math.min(DEFAULT_START_HOUR, ...starts.map((t) => parseInt(t, 10)).filter(Number.isFinite)),
+      Math.min(23, Math.max(DEFAULT_END_HOUR, ...ends.map((t) => parseInt(t, 10)).filter(Number.isFinite))),
+    ];
+  }, [appointments, staffList]);
 
   // Filtre d'affichage des colonnes en vue Jour (Collaborateurs vs Cabines vs Tous)
   const [dayColumnFilter, setDayColumnFilter] = useState<
@@ -68,8 +79,8 @@ export function AgendaGrid({
       const currentH = now.getHours();
       const currentM = now.getMinutes();
 
-      if (currentH >= START_HOUR && currentH <= END_HOUR) {
-        const minutesSinceStart = (currentH - START_HOUR) * 60 + currentM;
+      if (currentH >= startHour && currentH <= endHour) {
+        const minutesSinceStart = (currentH - startHour) * 60 + currentM;
         setCurrentLineTop((minutesSinceStart / 60) * HOUR_HEIGHT);
       } else {
         setCurrentLineTop(null);
@@ -79,25 +90,25 @@ export function AgendaGrid({
     updateTimeLine();
     const interval = setInterval(updateTimeLine, 60000);
     return () => clearInterval(interval);
-  }, []);
+  }, [startHour, endHour]);
 
   const hours = useMemo(() => {
     const list: string[] = [];
-    for (let h = START_HOUR; h <= END_HOUR; h++) {
+    for (let h = startHour; h <= endHour; h++) {
       list.push(`${String(h).padStart(2, "0")}:00`);
     }
     return list;
-  }, []);
+  }, [startHour, endHour]);
 
-  const totalGridHeight = (END_HOUR - START_HOUR + 1) * HOUR_HEIGHT;
+  const totalGridHeight = (endHour - startHour + 1) * HOUR_HEIGHT;
 
   // Calcul du positionnement vertical d'un créneau
   const getPosition = (startTime: string, endTime: string) => {
     const [startH, startM] = startTime.split(":").map(Number);
     const [endH, endM] = endTime.split(":").map(Number);
 
-    const startMinutes = (startH - START_HOUR) * 60 + startM;
-    const endMinutes = (endH - START_HOUR) * 60 + endM;
+    const startMinutes = (startH - startHour) * 60 + startM;
+    const endMinutes = (endH - startHour) * 60 + endM;
 
     const topPx = (startMinutes / 60) * HOUR_HEIGHT;
     const heightPx = Math.max(
@@ -387,7 +398,7 @@ export function AgendaGrid({
                     const offsetY = e.clientY - rect.top;
                     const minutesFromStart = (offsetY / HOUR_HEIGHT) * 60;
                     const clickedH =
-                      START_HOUR + Math.floor(minutesFromStart / 60);
+                      startHour + Math.floor(minutesFromStart / 60);
                     const rawM = Math.floor(minutesFromStart % 60);
                     const snappedM =
                       Math.floor(rawM / intervalMinutes) * intervalMinutes;
@@ -454,7 +465,7 @@ export function AgendaGrid({
                     const offsetY = e.clientY - rect.top;
                     const minutesFromStart = (offsetY / HOUR_HEIGHT) * 60;
                     const clickedH =
-                      START_HOUR + Math.floor(minutesFromStart / 60);
+                      startHour + Math.floor(minutesFromStart / 60);
                     const rawM = Math.floor(minutesFromStart % 60);
                     const snappedM =
                       Math.floor(rawM / intervalMinutes) * intervalMinutes;

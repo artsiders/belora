@@ -1,5 +1,6 @@
 import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
+import { isHealthVenue } from "@/modules/health/health.service";
 import { formatUtcToLocalParts } from "@/modules/availability/time-utils";
 import { CreateClientInput, UpdateClientInput } from "@/lib/validations/client.schema";
 import { ProClient, ProAppointment } from "@/lib/data/pro-mock-data";
@@ -129,7 +130,9 @@ export async function getClientsCRM(
 export async function createClientCRM(
   input: CreateClientInput & { venueId: string }
 ): Promise<ProClient> {
-  const { venueId, firstName, lastName, phone, email, isVip = false, notes, techSheet } = input;
+  const { venueId, firstName, lastName, phone, email } = input;
+  // Cabinet de santé : identité et coordonnées seulement
+  const { isVip = false, notes, techSheet } = (await isHealthVenue(venueId)) ? {} : input;
 
   // Vérification de doublon de numéro
   const existing = await db.customerCRM.findFirst({
@@ -263,6 +266,7 @@ export async function updateClientCRM(
   input: UpdateClientInput & { venueId: string }
 ): Promise<ProClient> {
   const { venueId } = input;
+  if (await isHealthVenue(venueId)) input = { ...input, isVip: undefined, notes: undefined, techSheet: undefined };
 
   const existing = await db.customerCRM.findFirst({
     where: { id, venueId },

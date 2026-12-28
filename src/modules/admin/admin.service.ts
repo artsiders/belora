@@ -1,3 +1,5 @@
+import { readHealthDetails } from "@/modules/health/health";
+import { isHealthVenue } from "@/modules/health/health.service";
 import { refundBookingPayment } from "@/modules/booking/payment.service";
 import { UNLOCATED, locateVenue } from "@/modules/venues/geocoding.service";
 import { paidOnlineCents } from "@/modules/booking/online-payment";
@@ -251,6 +253,8 @@ export interface AdminVenueListItem {
     trialEndsAt: string | null;
     isComplimentary: boolean;
   } | null;
+  /** Cabinet de santé : numéro à contrôler avant la mise en ligne. */
+  health: { activity: string; rpps: string; specialty: string } | null;
   createdAt: string;
 }
 
@@ -280,11 +284,13 @@ export async function getAdminVenues(filter?: {
         select: { totalPriceCents: true, commissionCents: true, status: true },
       },
       subscription: { include: { plan: { select: { id: true, name: true } } } },
+      activity: { select: { name: true, isHealth: true } },
     },
     orderBy: { createdAt: "desc" },
   });
 
   return venues.map((v) => {
+    const health = readHealthDetails(v.healthDetails);
     let totalRevenueCents = 0;
     let commissionsCents = 0;
     for (const b of v.bookings) {
@@ -324,6 +330,7 @@ export async function getAdminVenues(filter?: {
             isComplimentary: v.subscription.isComplimentary,
           }
         : null,
+      health: v.activity?.isHealth ? { activity: v.activity.name, rpps: health.rpps, specialty: health.specialty } : null,
       createdAt: v.createdAt.toISOString(),
     };
   });
@@ -333,8 +340,11 @@ export async function updateAdminVenue(
   venueId: string,
   input: UpdateVenueStatusInput
 ) {
-  const venue = await db.venue.findUnique({ where: { id: venueId } });
+  const venue = await db.venue.findUnique({ where: { id: venueId }, include: { activity: { select: { isHealth: true } } } });
   if (!venue) throw new Error("Établissement introuvable.");
+  if (input.status === "PUBLISHED" && venue.activity?.isHealth && !readHealthDetails(venue.healthDetails).rpps) {
+    throw new Error("Ce cabinet n'a pas encore indiqué son numéro RPPS. Il doit le renseigner avant d'être mis en ligne.");
+  }
 
   const updated = await db.venue.update({
     where: { id: venueId },
@@ -972,6 +982,8 @@ export async function updateAdminBookingStatus(
 ) {
   const booking = await db.booking.findUnique({ where: { id: bookingId } });
   if (!booking) throw new Error("Réservation introuvable.");
+  // Cabinet de santé : aucun motif libre n'est conservé ni envoyé
+  if (await isHealthVenue(booking.venueId)) input = { ...input, cancellationReason: undefined };
 
   const isCancelling = input.status === BookingStatus.CANCELLED;
 

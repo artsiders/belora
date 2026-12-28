@@ -268,6 +268,7 @@ model Venue {
   subscription      VenueSubscription?
   notificationsSeen NotificationSeen[]
 
+  healthDetails Json? // Fiche du cabinet (spécialité, RPPS, secteur...) : voir modules/health
   @@index([activityId])
   @@map("venues")
 }
@@ -290,6 +291,7 @@ model Activity {
 
   venues Venue[]
 
+  isHealth Boolean @default(false) // Métier de santé : cabinet, patient ; ni commission, ni avis, ni boutique, ni acompte
   @@map("activities")
 }
 
@@ -522,6 +524,8 @@ model Booking {
   productOrders ProductOrder[]
   review      Review?
 
+  visitType   String? // Santé : FIRST ou FOLLOW_UP. Jamais de motif médical
+  patientName String? // Santé : rendez-vous pris pour un proche
   @@index([venueId, status])
   @@index([venueId, createdAt])
   @@index([paymentToken])
@@ -868,6 +872,7 @@ model PlatformSetting {
   legalUpdatedAt        DateTime?
   updatedAt     DateTime  @updatedAt
 
+  healthEnabled Boolean @default(false) // Cabinets de santé visibles du public
   @@map("platform_settings")
 }
 

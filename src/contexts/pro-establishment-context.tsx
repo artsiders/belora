@@ -12,6 +12,8 @@ export interface Establishment {
   tagline?: string | null;
   /** TVA des prestations réellement appliquée. */
   serviceVatRateBps?: number;
+  /** Cabinet de santé : vocabulaire et écrans adaptés. */
+  isHealth?: boolean;
   description?: string | null;
   address: string;
   postalCode: string;
@@ -94,7 +96,7 @@ export function EstablishmentProvider({ children }: { children: React.ReactNode 
 
     // Invalidation globale pour recharger les données du nouveau salon
     queryClient.invalidateQueries({ queryKey: ["pro"] });
-    toast.success(`Salon actif : ${venue.name}`);
+    toast.success(`Établissement actif : ${venue.name}`);
   };
 
   // Mutation création d'un nouvel établissement en base

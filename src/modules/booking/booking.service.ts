@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { onBookingCancelled } from "@/modules/shop/orders.service";
 import { BookingChannel, BookingStatus, PaymentStatus } from "@prisma/client";
 import { bookingWindowError, computeOnlinePaymentCents, findClosure } from "@/modules/booking/booking-policy";
+import { venueWords, type VisitType } from "@/modules/health/health";
 import { computeCommission, resolveCommissionRate } from "@/modules/billing/commission";
 import { getPlatformSettings, toCommissionPolicy } from "@/modules/billing/platform-settings.service";
 import { hasActiveAccess, resolveSubscriptionState } from "@/modules/billing/subscription-state";
@@ -22,6 +23,9 @@ export interface CreateBookingInput {
     phone: string;
   };
   notes?: string;
+  /** Santé : première visite ou suivi, et nom du proche concerné. */
+  visitType?: VisitType;
+  patientName?: string;
   userId?: string | null;
   /** Origine de la réservation : détermine l'application de la commission. */
   channel?: BookingChannel;
@@ -56,6 +60,7 @@ export async function createBookingTransaction(input: CreateBookingInput) {
   }
 
   const platformSetting = await getPlatformSettings();
+  const isHealth = venue.activity?.isHealth ?? false;
 
   // Réservations en ligne : plateforme ouverte et abonnement du salon actif
   if (channel !== BookingChannel.IN_SALON) {
@@ -65,6 +70,10 @@ export async function createBookingTransaction(input: CreateBookingInput) {
     if (venue.subscription && !hasActiveAccess(resolveSubscriptionState(venue.subscription))) {
       throw new Error("Cet établissement ne prend pas de réservation en ligne pour le moment. Contactez-le directement.");
     }
+    if (isHealth && !platformSetting.healthEnabled) {
+      throw new Error("Cet établissement ne prend pas de réservation en ligne pour le moment. Contactez-le directement.");
+    }
+    if (isHealth && !input.visitType) throw new Error("Indiquez s'il s'agit d'une première visite ou d'un suivi.");
     if (!venue.onlineBookingEnabled) {
       throw new Error("Cet établissement ne prend pas de réservation en ligne pour le moment. Contactez-le directement.");
     }
@@ -111,7 +120,8 @@ export async function createBookingTransaction(input: CreateBookingInput) {
       : computeOnlinePaymentCents(services, venuePaymentPolicy(venue, resolvePaymentMode(platformSetting)));
 
   const remainingCents = Math.max(0, subtotalCents - depositCents);
-  const commissionPolicy = toCommissionPolicy(platformSetting);
+  // Santé : aucune commission, même si un taux a été négocié
+  const commissionPolicy = { ...toCommissionPolicy(platformSetting), ...(isHealth && { mode: "DISABLED" as const }) };
   const commissionRate = resolveCommissionRate({
     venueRate: venue.commissionRate,
     venueRateUntil: venue.commissionRateUntil,
@@ -139,7 +149,7 @@ export async function createBookingTransaction(input: CreateBookingInput) {
       throw new Error(
         "reason" in check && check.reason === "taken"
           ? "Ce créneau vient d'être réservé par un autre client. Veuillez choisir un autre horaire."
-          : "Cet horaire n'est pas proposé par le salon. Veuillez en choisir un autre."
+          : `Cet horaire n'est pas proposé par ${venueWords(isHealth).theVenue}. Veuillez en choisir un autre.`
       );
     }
     const { staffId: resolvedStaffId, resourceIds } = check.free[0];
@@ -240,7 +250,8 @@ export async function createBookingTransaction(input: CreateBookingInput) {
         commissionCollectedCents: commission.collectedCents,
         paymentFeeCents: commission.paymentFeeCents,
         // Champ masqué pour ce métier : rien n'est conservé, même si l'appel l'envoie
-        notes: channel !== BookingChannel.IN_SALON && venue.activity?.clientNotes === false ? null : notes || null,
+        notes: isHealth || (channel !== BookingChannel.IN_SALON && venue.activity?.clientNotes === false) ? null : notes || null,
+        ...(isHealth && { visitType: input.visitType, patientName: input.patientName?.trim() || null }),
         items: {
           create: itemsData,
         },

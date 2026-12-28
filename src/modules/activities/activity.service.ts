@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import type { ActivityInput } from "@/lib/validations/activity.schema";
 import { activityIcon, type ActivityIconId } from "./icons";
 import { DEFAULT_SERVICE_VAT_BPS } from "./vat";
+import { getPlatformSettings } from "@/modules/billing/platform-settings.service";
+import { HEALTH_ACTIVITY_RULES } from "@/modules/health/health";
 
 /** Erreur métier affichable telle quelle. */
 export class ActivityError extends Error {
@@ -34,9 +36,9 @@ async function allActivities() {
 export type AdminActivity = Omit<Activity, "createdAt" | "updatedAt"> & { venueCount: number };
 
 export async function listAdminActivities() {
-  const [rows, unassigned] = await Promise.all([allActivities(), db.venue.count({ where: { activityId: null } })]);
+  const [rows, unassigned, setting] = await Promise.all([allActivities(), db.venue.count({ where: { activityId: null } }), getPlatformSettings()]);
   const activities: AdminActivity[] = rows.map(({ _count, createdAt: _c, updatedAt: _u, ...a }) => ({ ...a, venueCount: _count.venues }));
-  return { activities, unassigned };
+  return { activities, unassigned, healthEnabled: setting.healthEnabled };
 }
 
 export interface PublicActivity {
@@ -46,12 +48,14 @@ export interface PublicActivity {
   icon: ActivityIconId;
   vatRateBps: number;
   requiresApproval: boolean;
+  isHealth: boolean;
 }
 
 export async function listPublicActivities(): Promise<PublicActivity[]> {
-  return (await allActivities())
-    .filter((a) => a.isActive)
-    .map(({ id, slug, name, icon, vatRateBps, requiresApproval }) => ({ id, slug, name, icon: activityIcon({ slug, icon }), vatRateBps, requiresApproval }));
+  const [rows, { healthEnabled }] = await Promise.all([allActivities(), getPlatformSettings()]);
+  return rows
+    .filter((a) => a.isActive && (healthEnabled || !a.isHealth))
+    .map(({ id, slug, name, icon, vatRateBps, requiresApproval, isHealth }) => ({ id, slug, name, icon: activityIcon({ slug, icon }), vatRateBps, requiresApproval, isHealth }));
 }
 
 function slugify(name: string) {
@@ -70,20 +74,33 @@ async function assertNameFree(name: string, exceptId?: string) {
   if (same) throw new ActivityError(`Le métier « ${same.name} » existe déjà.`, 409);
 }
 
+/** Un métier de santé garde ses règles, même si l'appel en envoie d'autres. */
+const withHealthRules = (input: ActivityInput): ActivityInput => (input.isHealth ? { ...input, ...HEALTH_ACTIVITY_RULES } : input);
+
+export async function setHealthEnabled(enabled: boolean) {
+  const { id } = await getPlatformSettings();
+  await db.platformSetting.update({ where: { id }, data: { healthEnabled: enabled } });
+}
+
 export async function createActivity(input: ActivityInput) {
   await assertNameFree(input.name);
   const base = slugify(input.name);
   let slug = base;
   // "all" est réservé à la recherche sans filtre
   for (let i = 2; slug === "all" || (await db.activity.findUnique({ where: { slug } })); i++) slug = `${base}-${i}`;
-  return db.activity.create({ data: { ...input, slug } });
+  return db.activity.create({ data: { ...withHealthRules(input), slug } });
 }
 
 /** L'adresse (slug) ne change jamais : les liens de recherche déjà partagés restent valables. */
 export async function updateActivity(id: string, input: ActivityInput) {
-  if (!(await db.activity.findUnique({ where: { id } }))) throw new ActivityError("Métier introuvable.", 404);
+  const current = await db.activity.findUnique({ where: { id }, include: { _count: { select: { venues: true } } } });
+  if (!current) throw new ActivityError("Métier introuvable.", 404);
+  // Des établissements déjà en ligne échapperaient à la vérification, ou garderaient des données de cabinet
+  if (input.isHealth !== current.isHealth && current._count.venues > 0) {
+    throw new ActivityError("Des établissements exercent ce métier : le réglage « Métier de santé » ne peut plus changer. Créez un autre métier.", 409);
+  }
   await assertNameFree(input.name, id);
-  return db.activity.update({ where: { id }, data: input });
+  return db.activity.update({ where: { id }, data: withHealthRules(input) });
 }
 
 export async function deleteActivity(id: string) {
@@ -98,7 +115,7 @@ export async function deleteActivity(id: string) {
 export async function resolveSelectedActivity(id: string | null | undefined): Promise<Activity | null> {
   if (!id) return null;
   const activity = await db.activity.findUnique({ where: { id } });
-  if (!activity?.isActive) throw new ActivityError("Ce métier n'est plus proposé. Choisissez-en un autre.");
+  if (!activity?.isActive || (activity.isHealth && !(await getPlatformSettings()).healthEnabled)) throw new ActivityError("Ce métier n'est plus proposé. Choisissez-en un autre.");
   return activity;
 }
 

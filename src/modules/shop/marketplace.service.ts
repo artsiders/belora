@@ -7,9 +7,10 @@ import { maxQuantity, onlineStock } from "./rules";
 import { readPlatformShopSettings, resolveVenueShopSettings, type VenueShopSettings } from "./settings";
 import { PUBLIC_PRODUCT_WHERE } from "./shop.service";
 
-/** Salon visible du public : publié, abonnement en cours (sans abonnement : données antérieures). */
-export function publicVenueWhere(): Prisma.VenueWhereInput {
-  return { status: "PUBLISHED", OR: [{ subscription: { is: null } }, activeSubscriptionWhere()] };
+/** Établissement visible du public : publié, abonnement en cours (sans abonnement : données antérieures), santé ouverte s'il en relève. */
+export async function publicVenueWhere(): Promise<Prisma.VenueWhereInput> {
+  const { healthEnabled } = await getPlatformSettings();
+  return { status: "PUBLISHED", OR: [{ subscription: { is: null } }, activeSubscriptionWhere()], ...(healthEnabled ? {} : { NOT: { activity: { is: { isHealth: true } } } }) };
 }
 
 interface OpenShop {
@@ -28,7 +29,7 @@ export async function listOpenShops(): Promise<OpenShop[]> {
   const venues = await db.venue.findMany({
     where: {
       AND: [
-        publicVenueWhere(),
+        await publicVenueWhere(),
         { shopBlocked: false, shopSettings: { path: ["enabled"], equals: true } },
         { OR: [{ activityId: null }, { activity: { is: { shopAllowed: true } } }] },
         { OR: [{ subscription: { is: null } }, { subscription: { is: { plan: { includesShop: true } } } }] },

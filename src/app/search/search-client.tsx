@@ -1,5 +1,6 @@
 "use client";
 
+import { venueWords } from "@/modules/health/health";
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
@@ -55,7 +56,9 @@ export function SearchClient({ withProducts }: { withProducts: boolean }) {
   };
   const go = (changes: Parameters<typeof hrefWith>[0]) => router.push(hrefWith(changes), { scroll: false });
 
-  const activityName = activities.find((a) => a.slug === query.category)?.name;
+  const activity = activities.find((a) => a.slug === query.category);
+  const activityName = activity?.name;
+  const words = venueWords(activity?.isHealth);
   const hasFilters = Object.values(query).some(Boolean);
 
   return (
@@ -101,7 +104,7 @@ export function SearchClient({ withProducts }: { withProducts: boolean }) {
               {query.location && `, ${query.location}`}
             </h1>
             <p className="text-sm text-neutral-600 shrink-0" aria-live="polite">
-              {data && plural(activeFamily ? shown.length : total, "salon")}
+              {data && plural(activeFamily ? shown.length : total, words.venue)}
             </p>
           </div>
 
@@ -121,7 +124,7 @@ export function SearchClient({ withProducts }: { withProducts: boolean }) {
             </ul>
           ) : shown.length === 0 ? (
             <div className="py-14 text-center space-y-4">
-              <p className="text-base text-neutral-700">{query.date ? "Aucun salon n'a de créneau libre ce jour-là avec ces filtres." : "Aucun salon ne correspond à cette recherche."}</p>
+              <p className="text-base text-neutral-700">{query.date ? `Aucun ${words.venue} n'a de créneau libre ce jour-là avec ces filtres.` : `Aucun ${words.venue} ne correspond à cette recherche.`}</p>
               {hasFilters && (
                 <button type="button" onClick={() => router.push("/search")} className="btn btn-outline">
                   Effacer les filtres
@@ -137,7 +140,7 @@ export function SearchClient({ withProducts }: { withProducts: boolean }) {
               </ul>
               {hasNextPage && (
                 <button type="button" onClick={() => fetchNextPage()} disabled={isFetchingNextPage} className="btn btn-outline btn-block mt-6">
-                  {isFetchingNextPage ? "Chargement..." : "Afficher plus de salons"}
+                  {isFetchingNextPage ? "Chargement..." : `Afficher plus de ${words.venues}`}
                 </button>
               )}
             </>

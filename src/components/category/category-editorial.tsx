@@ -1,15 +1,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { capitalize, venueWords } from "@/modules/health/health";
 import type { CategoryText } from "@/lib/data/categories";
 import { plural, ratingLabel, wholeEuros } from "@/modules/venues/format";
 import type { CategoryPageData } from "@/modules/venues/category-page.service";
 
 /** Trois repères chiffrés, uniquement quand la base a de quoi les calculer. */
-function keyFigures({ stats, services }: CategoryPageData) {
+function keyFigures({ activity, stats, services }: CategoryPageData) {
+  const words = venueWords(activity.isHealth);
   return [
-    stats.venues > 0 && { value: String(stats.venues), title: stats.venues > 1 ? "Salons" : "Salon", text: `Dans ${plural(stats.cities, "ville")}` },
-    stats.fromCents !== null && services.length > 0 && { value: `Dès ${wholeEuros(stats.fromCents)}`, title: plural(stats.services, "prestation"), text: "Tarifs fixés par chaque salon" },
+    stats.venues > 0 && { value: String(stats.venues), title: capitalize(stats.venues > 1 ? words.venues : words.venue), text: `Dans ${plural(stats.cities, "ville")}` },
+    stats.fromCents !== null && services.length > 0 && { value: `Dès ${wholeEuros(stats.fromCents)}`, title: plural(stats.services, words.service), text: `Tarifs fixés par chaque ${words.venue}` },
     stats.rating !== null && { value: `${ratingLabel(stats.rating)}/5`, title: "Note moyenne", text: `Sur ${stats.reviews} avis` },
   ].filter((f) => f !== false);
 }
@@ -18,6 +20,7 @@ export function CategoryEditorial({ text, data }: { text: CategoryText; data: Ca
   const { story } = text;
   const { activity, services } = data;
   const figures = keyFigures(data);
+  const words = venueWords(activity.isHealth);
   const half = Math.ceil(services.length / 2);
   const columns = [services.slice(0, half), services.slice(half)].filter((c) => c.length > 0);
   return (
@@ -52,7 +55,7 @@ export function CategoryEditorial({ text, data }: { text: CategoryText; data: Ca
         <section className="py-12 sm:py-16 bg-white border-b border-primary-200/80" aria-labelledby="services-heading">
           <div className="container-belora">
             <h2 id="services-heading" className="mb-7 sm:mb-9 pb-4 border-b border-neutral-100 text-xl sm:text-2xl lg:text-3xl font-bold text-neutral-950">
-              Les prestations, <span className="text-primary-600">proposées par les salons</span>
+              Les {words.services}, <span className="text-primary-600">proposées par les {words.venues}</span>
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 lg:gap-x-14">
               {columns.map((column, i) => (
@@ -62,7 +65,7 @@ export function CategoryEditorial({ text, data }: { text: CategoryText; data: Ca
                       <Link href={`/search?category=${activity.slug}&q=${encodeURIComponent(s.name)}`} className="group flex items-center justify-between gap-4 py-3">
                         <span className="min-w-0">
                           <span className="block text-sm sm:text-base font-medium text-neutral-950 group-hover:text-primary-600 transition-colors">{s.name}</span>
-                          <span className="block text-sm text-neutral-500">{plural(s.venueCount, "salon")}</span>
+                          <span className="block text-sm text-neutral-500">{plural(s.venueCount, words.venue)}</span>
                         </span>
                         <span className="shrink-0 flex items-center gap-2.5 text-sm font-semibold text-neutral-900 tabular-nums">
                           dès {wholeEuros(s.fromCents)}

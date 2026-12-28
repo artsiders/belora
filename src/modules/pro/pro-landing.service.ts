@@ -25,11 +25,12 @@ export interface ProDemo {
 
 const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}h${String(minutes % 60).padStart(2, "0")}`;
 
-const demoWhere = () => ({ AND: [publicVenueWhere(), { staff: { some: { isActive: true } } }, { services: { some: { isActive: true } } }] });
+/** Un cabinet de santé ne sert jamais de vitrine. */
+const demoWhere = async () => ({ AND: [await publicVenueWhere(), { NOT: { activity: { is: { isHealth: true } } } }, { staff: { some: { isActive: true } } }, { services: { some: { isActive: true } } }] });
 
 /** Salons que l'administration peut montrer sur la page pro. */
-export function listProDemoVenues() {
-  return db.venue.findMany({ where: demoWhere(), orderBy: { name: "asc" }, select: { slug: true, name: true, city: true } });
+export async function listProDemoVenues() {
+  return db.venue.findMany({ where: await demoWhere(), orderBy: { name: "asc" }, select: { slug: true, name: true, city: true } });
 }
 
 /**
@@ -40,7 +41,7 @@ export async function getProDemo(): Promise<ProDemo | null> {
   const { proDemo } = await getHomeSettings();
   if (proDemo === "none") return null;
   const venue = await db.venue.findFirst({
-    where: { AND: [demoWhere(), ...(proDemo === "auto" ? [] : [{ slug: proDemo }])] },
+    where: { AND: [await demoWhere(), ...(proDemo === "auto" ? [] : [{ slug: proDemo }])] },
     orderBy: [{ staff: { _count: "desc" } }, { createdAt: "asc" }],
     select: {
       slug: true, name: true, city: true,
@@ -70,6 +71,6 @@ export async function getProDemo(): Promise<ProDemo | null> {
 }
 
 export async function getProNetwork(): Promise<{ venues: number; cities: number }> {
-  const venues = await db.venue.findMany({ where: publicVenueWhere(), select: { city: true } });
+  const venues = await db.venue.findMany({ where: await publicVenueWhere(), select: { city: true } });
   return { venues: venues.length, cities: new Set(venues.map((v) => v.city)).size };
 }

@@ -11,6 +11,8 @@ export const ACTIVITY_ICONS = {
   hand: "Main",
   pen: "Aiguille",
   heart: "Cœur",
+  health: "Stéthoscope",
+  spine: "Mouvement",
   sun: "Soleil",
   home: "Maison",
   store: "Boutique",

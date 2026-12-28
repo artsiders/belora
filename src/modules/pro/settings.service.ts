@@ -1,3 +1,4 @@
+import { readHealthDetails, type HealthDetails } from "@/modules/health/health";
 import { getPlatformSettings } from "@/modules/billing/platform-settings.service";
 import { capacityServiceSelect } from "@/modules/availability/day-capacity";
 import { toProService } from "@/modules/pro/pro-service";
@@ -426,6 +427,11 @@ export interface FormattedEstablishment {
   name: string;
   category: string;
   activity: { id: string; name: string } | null;
+  isHealth: boolean;
+  /** Fiche du cabinet ; null hors santé. */
+  health: HealthDetails | null;
+  /** Fiche en attente de l'accord de l'équipe. */
+  isPending: boolean;
   activityId: string | null;
   serviceVatRateBps: number | null;
   images: string[];
@@ -469,7 +475,7 @@ export async function getEstablishmentSettings(venueId: string): Promise<Formatt
   const venue = await db.venue.findUnique({
     where: { id: venueId },
     include: {
-      activity: { select: { id: true, name: true } },
+      activity: { select: { id: true, name: true, isHealth: true } },
       openingHours: { orderBy: { dayOfWeek: "asc" } },
       // Les fermetures passées n'ont plus d'effet : seules celles en cours ou à venir sont gérées
       closures: {
@@ -504,7 +510,10 @@ export async function getEstablishmentSettings(venueId: string): Promise<Formatt
     slug: venue.slug,
     name: venue.name,
     category: venue.tagline || "",
-    activity: venue.activity,
+    activity: venue.activity && { id: venue.activity.id, name: venue.activity.name },
+    isHealth: venue.activity?.isHealth ?? false,
+    health: venue.activity?.isHealth ? readHealthDetails(venue.healthDetails) : null,
+    isPending: venue.status === "PENDING_VALIDATION",
     activityId: venue.activityId,
     serviceVatRateBps: venue.serviceVatRateBps,
     images: venue.images,
@@ -543,7 +552,7 @@ export async function updateEstablishmentSettings(
   venueId: string,
   input: UpdateEstablishmentInput
 ): Promise<FormattedEstablishment> {
-  const venue = await db.venue.findUnique({ where: { id: venueId } });
+  const venue = await db.venue.findUnique({ where: { id: venueId }, include: { activity: { select: { isHealth: true } } } });
   if (!venue) throw new Error("Établissement introuvable.");
 
   const activityChanged = input.activityId !== undefined && input.activityId !== venue.activityId;
@@ -552,6 +561,10 @@ export async function updateEstablishmentSettings(
   // Remplir les réglages complète aussi une inscription courte : mêmes règles de mise en ligne
   const wasIncomplete = isIncompleteVenue(venue);
   if (wasIncomplete && !activity) throw new Error("Choisissez votre métier principal.");
+
+  const keepsHealth = activityChanged ? activity?.isHealth : venue.activity?.isHealth;
+  // Un numéro vérifié ne se change pas sans nouvel accord
+  const rppsChanged = Boolean(keepsHealth && input.health && input.health.rpps !== readHealthDetails(venue.healthDetails).rpps);
 
   if (input.images) await assertOwnImages(venueId, input.images);
 
@@ -566,8 +579,9 @@ export async function updateEstablishmentSettings(
         ...(activityChanged ? { activityId: activity?.id ?? null } : {}),
         ...(wasIncomplete ? { status: publicationStatus(activity) } : {}),
         // Un métier vérifié ne s'obtient pas en changeant simplement de réglage
-        ...(activity?.requiresApproval && venue.status === "PUBLISHED" ? { status: "PENDING_VALIDATION" as const } : {}),
+        ...((activity?.requiresApproval || rppsChanged) && venue.status === "PUBLISHED" ? { status: "PENDING_VALIDATION" as const } : {}),
         ...(input.serviceVatRateBps !== undefined ? { serviceVatRateBps: input.serviceVatRateBps } : {}),
+        ...(keepsHealth && input.health ? { healthDetails: input.health } : {}),
         name: input.name.trim(),
         tagline: input.category?.trim() || null,
         description: input.description?.trim() || null,

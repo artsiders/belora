@@ -65,6 +65,7 @@ export class AvailabilityService {
         depositPercentage: true,
         stripeAccountId: true,
         stripeChargesEnabled: true,
+        activity: { select: { isHealth: true } },
         closures: { where: { endDate: { gte: new Date(`${date}T00:00:00.000Z`) } } },
       },
     });

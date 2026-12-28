@@ -42,7 +42,7 @@ export function VenueTabs({ tabs }: { tabs: VenueTab[] }) {
   return (
     <div>
       <div ref={topRef} className="scroll-mt-16.25" />
-      <div ref={listRef} role="tablist" aria-label="Fiche du salon" onKeyDown={onKeyDown} className="sticky top-16.25 z-20 bg-white border-b border-neutral-200 flex gap-6 sm:gap-8 overflow-x-auto no-scrollbar">
+      <div ref={listRef} role="tablist" aria-label="Fiche de l'établissement" onKeyDown={onKeyDown} className="sticky top-16.25 z-20 bg-white border-b border-neutral-200 flex gap-6 sm:gap-8 overflow-x-auto no-scrollbar">
         {tabs.map((t) => {
           const isActive = t.id === active;
           return (

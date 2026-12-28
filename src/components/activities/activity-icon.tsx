@@ -1,4 +1,4 @@
-import { Brush, Droplet, Eye, Hand, Heart, Home, LayoutGrid, Leaf, PenTool, Scissors, ShoppingBag, Store, Sun, type LucideIcon } from "lucide-react";
+import { Brush, Droplet, Eye, Hand, Heart, Home, LayoutGrid, Leaf, PenTool, PersonStanding, Scissors, ShoppingBag, Stethoscope, Store, Sun, type LucideIcon } from "lucide-react";
 import type { ActivityIconId } from "@/modules/activities/icons";
 
 /** Dessins propres à Prestalinea ; les autres viennent de lucide. */
@@ -22,7 +22,7 @@ const DRAWN: Partial<Record<ActivityIconId, React.ReactNode>> = {
   mustache: <path d="M4 14c2-4 5.5-3.5 8-1 2.5-2.5 6-3 8 1-2 2.5-5 2-8 0-3 2-6 2.5-8 0z" />,
 };
 
-const LUCIDE: Partial<Record<ActivityIconId, LucideIcon>> = { scissors: Scissors, leaf: Leaf, drop: Droplet, brush: Brush, eye: Eye, hand: Hand, pen: PenTool, heart: Heart, sun: Sun, home: Home, store: Store };
+const LUCIDE: Partial<Record<ActivityIconId, LucideIcon>> = { scissors: Scissors, leaf: Leaf, drop: Droplet, brush: Brush, eye: Eye, hand: Hand, pen: PenTool, heart: Heart, health: Stethoscope, spine: PersonStanding, sun: Sun, home: Home, store: Store };
 
 export type CircleIconId = ActivityIconId | "all" | "products";
 

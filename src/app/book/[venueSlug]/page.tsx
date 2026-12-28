@@ -18,7 +18,7 @@ const loadVenue = cache(getBookingVenue);
 export async function generateMetadata({ params }: BookPageProps): Promise<Metadata> {
   await connection();
   const venue = await loadVenue((await params).venueSlug);
-  return { title: venue ? `Réserver chez ${venue.name}` : "Salon introuvable", robots: { index: false }, ...shareMetadata(venue?.image) };
+  return { title: venue ? venue.isHealth ? `Rendez-vous : ${venue.name}` : `Réserver chez ${venue.name}` : "Établissement introuvable", robots: { index: false }, ...shareMetadata(venue?.image) };
 }
 
 export default function BookPage({ params }: BookPageProps) {

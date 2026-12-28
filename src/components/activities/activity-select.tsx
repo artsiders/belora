@@ -25,7 +25,13 @@ export function ActivitySelect({ value, onChange, required, current }: ActivityS
         </button>
       ) : (
         selected?.requiresApproval &&
-        selected.id !== current?.id && <p className="mt-1.5 text-sm text-neutral-600">Pour ce métier, notre équipe vérifie l&apos;établissement avant sa mise en ligne.</p>
+        selected.id !== current?.id && (
+          <p className="mt-1.5 text-sm text-neutral-600">
+            {selected.isHealth
+              ? "Votre cabinet sera en ligne après vérification de votre numéro RPPS, à indiquer dans les réglages de l'établissement."
+              : "Pour ce métier, notre équipe vérifie l'établissement avant sa mise en ligne."}
+          </p>
+        )
       )}
     </div>
   );

@@ -61,5 +61,15 @@ Elles illustrent des salons et produits fictifs. Chaque salon réel ajoute ses p
 | v-hair-bun.webp | Hair In Messy Bun | shopify-some-rights-reserved | https://www.shopify.com/stock-photos/photos/hair-in-messy-bun |
 | perfume.webp | Hand Holds Pink Glass Bottle Against Pink | shopify-some-rights-reserved | https://www.shopify.com/stock-photos/photos/hand-holds-pink-glass-bottle-against-pink |
 | soap-indigo.webp | All Natural Soap Bar With Blue | shopify-some-rights-reserved | https://www.shopify.com/stock-photos/photos/all-natural-soap-bar-with-blue |
+| v-health-room.webp | Doctors Office | shopify-some-rights-reserved | https://www.shopify.com/stock-photos/photos/doctors-office |
+| v-health-gear.webp | Doctors Medical Gear | shopify-some-rights-reserved | https://www.shopify.com/stock-photos/photos/doctors-medical-gear |
+| v-health-scale.webp | The Top Of A Mechanical Scale In A Hospital Exam Room | shopify-some-rights-reserved | https://www.shopify.com/stock-photos/photos/the-top-of-a-mechanical-scale-in-a-hospital-exam-room |
+| v-derm-desk.webp | Medical Staff At Computer | shopify-some-rights-reserved | https://www.shopify.com/stock-photos/photos/medical-staff-at-computer |
+| v-derm-scrubs.webp | Stethoscope & Scrubs | shopify-some-rights-reserved | https://www.shopify.com/stock-photos/photos/stethoscope-scrubs |
+| v-derm-flatlay.webp | Doctor's Office Flatlay | shopify-some-rights-reserved | https://www.shopify.com/stock-photos/photos/doctors-office-flatlay |
+| v-osteo-table.webp | Empty Medical Examining Table Sitting Next To Supplies | shopify-some-rights-reserved | https://www.shopify.com/stock-photos/photos/empty-medical-examining-table-sitting-next-to-supplies |
+| v-osteo-stretch.webp | Crescent Moon Pose Side Stretch | creative-commons | https://www.shopify.com/stock-photos/photos/crescent-moon-pose-side-stretch |
 
 Les fichiers commençant par `v-` absents de ce tableau viennent de `public/images`, déjà dans le projet.
+
+Même source et mêmes licences pour `public/images/heroes/hero-health.jpg` (doctors-office), `editorial/health-desk.jpg` (medical-doctors-desk) et `editorial/pro-health.jpg` (medical-staff-at-computer).

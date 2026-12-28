@@ -22,6 +22,8 @@ import {
   ClockInStaffInput,
   UpdateStaffPresenceInput,
 } from "@/lib/validations/pro-agenda.schema";
+import { visitTypeLabel } from "@/modules/health/health";
+import { isHealthVenue } from "@/modules/health/health.service";
 import { ProAppointment, ProStaffMember, ProResource, ProService, ProClient } from "@/lib/data/pro-mock-data";
 
 /**
@@ -253,6 +255,8 @@ export async function getProAppointments(params: {
       awaitingPayment: item.booking.status === BookingStatus.PENDING_PAYMENT,
       status: mapPrismaStatusToPro(item.booking.status),
       isRecurring: (item.booking.customer?.totalVisits ?? 0) > 1,
+      visitType: visitTypeLabel(item.booking.visitType),
+      patientName: item.booking.patientName || undefined,
       notes: item.booking.notes || undefined,
     };
   });
@@ -303,6 +307,7 @@ export async function createManualProAppointment(
 
   if (endUtc <= startUtc) throw new Error("L'heure de fin doit suivre l'heure de début.");
 
+  const isHealth = await isHealthVenue(venueId);
   const [planned] = planItems([service], startUtc);
   const times = { startTime: startUtc, endTime: endUtc, ...movePause(planned, startUtc, endUtc) };
 
@@ -377,7 +382,7 @@ export async function createManualProAppointment(
         depositCents: 0,
         remainingCents: priceCents,
         paymentStatus: PaymentStatus.PENDING,
-        notes: input.notes,
+        notes: isHealth ? null : input.notes,
         items: {
           create: {
             serviceId: service.id,
@@ -488,6 +493,9 @@ export async function updateProAppointment(
   if (!primaryItem) {
     throw new Error("Le rendez-vous ne contient aucune prestation associée.");
   }
+
+  // Cabinet de santé : ni note, ni motif libre
+  if (await isHealthVenue(venueId)) input = { ...input, notes: undefined, cancellationReason: undefined };
 
   // 1. Mise à jour du statut
   let updatedBookingStatus = booking.status;

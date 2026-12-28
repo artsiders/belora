@@ -42,12 +42,16 @@ interface ClientDrawerProps {
   onClose: () => void;
   client: ProClient | null;
   appointments: ProAppointment[];
+  /** Cabinet de santé : ni note, ni fiche technique. */
+  isHealth?: boolean;
   onUpdateClient: (updated: ProClient) => void;
 }
 
 interface InnerContentProps {
   client: ProClient;
   appointments: ProAppointment[];
+  /** Cabinet de santé : ni note, ni fiche technique. */
+  isHealth?: boolean;
   onUpdateClient: (updated: ProClient) => void;
   onClose: () => void;
 }
@@ -55,6 +59,7 @@ interface InnerContentProps {
 function ClientDrawerInner({
   client,
   appointments,
+  isHealth = false,
   onUpdateClient,
 }: Omit<InnerContentProps, "onClose">) {
 
@@ -172,6 +177,7 @@ function ClientDrawerInner({
   return (
     <div className="space-y-6">
       {/* KPI Synthèse Client */}
+      {!isHealth && (
       <div className="grid grid-cols-3 gap-3 p-4 rounded-xl bg-neutral-50/80 border border-neutral-200">
         <div>
           <span className="text-neutral-500 text-sm block mb-0.5">
@@ -200,6 +206,7 @@ function ClientDrawerInner({
           </span>
         </div>
       </div>
+      )}
 
       {/* Navigation par Onglets */}
       <div className="flex items-center gap-2 border-b border-neutral-200 pb-1 text-sm font-semibold">
@@ -215,6 +222,7 @@ function ClientDrawerInner({
           Profil & Coordonnées
         </button>
 
+        {!isHealth && (
         <button
           type="button"
           onClick={() => setActiveTab("tech")}
@@ -226,6 +234,7 @@ function ClientDrawerInner({
         >
           Fiche Technique Beauté ({client.techSheet?.lastFormulas?.length || 0})
         </button>
+        )}
 
         <button
           type="button"
@@ -257,7 +266,7 @@ function ClientDrawerInner({
               </Badge>
             )}
             <span className="text-sm text-neutral-500">
-              Dernière visite au salon : {client.lastVisit}
+              Dernière visite : {client.lastVisit}
             </span>
           </div>
 
@@ -276,12 +285,12 @@ function ClientDrawerInner({
             />
           </div>
 
-          <FormTextarea
+          {!isHealth && <FormTextarea
             label="Notes d'accueil & préférences"
             placeholder="Boissons préférées, température de rinçage, rythme de conversation..."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-          />
+          />}
 
           <div className="flex justify-end pt-2">
             <button
@@ -448,7 +457,7 @@ function ClientDrawerInner({
                     {apt.serviceName}
                   </span>
                   <p className="text-neutral-500">
-                    {apt.date} à {apt.startTime} &bull; Réalisé par{" "}
+                    {apt.date} à {apt.startTime} &bull; {isHealth ? "Avec" : "Réalisé par"}{" "}
                     {apt.staffName}
                   </p>
                 </div>
@@ -492,6 +501,7 @@ export function ClientDrawer({
   onClose,
   client,
   appointments,
+  isHealth = false,
   onUpdateClient,
 }: ClientDrawerProps) {
   const router = useRouter();
@@ -503,7 +513,7 @@ export function ClientDrawer({
       isOpen={isOpen}
       onClose={onClose}
       title={`${client.firstName} ${client.lastName}`}
-      subtitle={`Client #${client.id.toUpperCase()} • Membre depuis ${client.createdAt}`}
+      subtitle={isHealth ? `Patient depuis le ${client.createdAt.split("-").reverse().join("/")}` : `Client #${client.id.toUpperCase()} • Membre depuis ${client.createdAt}`}
       width="lg"
       footer={
         <div className="flex items-center justify-between w-full">
@@ -545,6 +555,7 @@ export function ClientDrawer({
         key={client.id}
         client={client}
         appointments={appointments}
+        isHealth={isHealth}
         onUpdateClient={onUpdateClient}
       />
     </Drawer>

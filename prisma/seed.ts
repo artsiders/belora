@@ -4,7 +4,7 @@ import { PrismaClient, Role, VenueStatus, BookingStatus, PaymentStatus, PaymentM
 import bcrypt from "bcryptjs";
 import "dotenv/config";
 import { bootstrapBilling } from "../src/modules/billing/bootstrap";
-import { seedDemoVenues } from "./seed/demo";
+import { seedDemoVenues, seedHealthVenues } from "./seed/demo";
 
 const connectionString = process.env.DIRECT_URL || process.env.DATABASE_URL;
 const pool = new Pool({ connectionString });
@@ -1080,6 +1080,7 @@ async function main() {
   // Forfaits, forfait par défaut et abonnements des établissements de démonstration
   const billing = await bootstrapBilling(prisma);
   console.log("Facturation initialisée :", billing);
+  console.log("Cabinets de démonstration :", await seedHealthVenues(prisma, commonPasswordHash));
 
   console.log("✅ Prestalinea seed completed successfully!");
 }

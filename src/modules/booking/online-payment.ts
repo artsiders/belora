@@ -23,6 +23,7 @@ interface PayingVenue {
   depositPercentage: number;
   stripeAccountId: string | null;
   stripeChargesEnabled: boolean;
+  activity: { isHealth: boolean } | null;
 }
 
 /** Le salon peut-il recevoir l'argent payé en ligne ? */
@@ -32,7 +33,7 @@ export function canReceivePayouts(venue: Pick<PayingVenue, "stripeAccountId" | "
 
 /** Règle du salon, ou « rien en ligne » si le paiement est fermé ou si l'argent ne peut pas lui être versé. */
 export function venuePaymentPolicy(venue: PayingVenue, mode: PaymentMode): PaymentPolicy {
-  const isOpen = mode === "TEST" || (mode === "LIVE" && canReceivePayouts(venue));
+  const isOpen = !venue.activity?.isHealth && (mode === "TEST" || (mode === "LIVE" && canReceivePayouts(venue)));
   return { mode: isOpen ? venue.onlinePaymentMode : "NONE", scope: venue.depositScope, depositPercentage: venue.depositPercentage };
 }
 

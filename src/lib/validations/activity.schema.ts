@@ -14,6 +14,9 @@ export const activitySchema = z.object({
   shopAllowed: z.boolean(),
   clientNotes: z.boolean(),
   requiresApproval: z.boolean(),
+  isHealth: z.boolean().default(false),
 });
+
+export const healthSwitchSchema = z.object({ enabled: z.boolean() });
 
 export type ActivityInput = z.infer<typeof activitySchema>;

@@ -77,7 +77,7 @@ Ces conditions sont soumises au droit français. Un consommateur garde la protec
 
 export const DEFAULT_PRIVACY = `## Qui est responsable de vos données
 {societe} est responsable des données de votre compte et du fonctionnement du site.
-Chaque salon est responsable des données de ses propres clients. Prestalinea les héberge pour lui.
+Chaque salon ou cabinet est responsable des données de ses propres clients ou patients. Prestalinea les héberge pour lui.
 Pour toute question : {email}
 
 ## Données utilisées
@@ -86,7 +86,8 @@ Pour toute question : {email}
 - Commandes : produits, montant, date de retrait et coordonnées.
 - Avis : note, commentaire et nom affiché.
 - Salons : informations de l'établissement, équipe, ventes et abonnement.
-Ne mentionnez pas d'information de santé dans les messages au salon.
+- Cabinets de santé : première visite ou suivi, et nom du proche si le rendez-vous est pour lui.
+Prestalinea n'enregistre aucun dossier médical. Ne mentionnez pas d'information de santé dans les messages.
 
 ## Pourquoi
 - Gérer votre compte, vos rendez-vous et vos commandes : nécessaire au service que vous demandez.

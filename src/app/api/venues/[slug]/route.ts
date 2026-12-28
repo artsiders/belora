@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { VenueStatus } from "@prisma/client";
+import { publicVenueWhere } from "@/modules/shop/marketplace.service";
 import { mediaUrl } from "@/modules/media/limits";
 
 interface RouteProps {
@@ -20,12 +20,10 @@ export async function GET(request: Request, { params }: RouteProps) {
       );
     }
 
-    const venue = await db.venue.findUnique({
-      where: {
-        slug: slug.toLowerCase().trim(),
-        status: VenueStatus.PUBLISHED,
-      },
+    const venue = await db.venue.findFirst({
+      where: { AND: [{ slug: slug.toLowerCase().trim() }, await publicVenueWhere()] },
       include: {
+        activity: { select: { isHealth: true } },
         openingHours: {
           orderBy: { dayOfWeek: "asc" },
         },
@@ -82,12 +80,13 @@ export async function GET(request: Request, { params }: RouteProps) {
     }
 
     // Calcul de la note globale et distribution
-    const reviewCount = venue.reviews.length;
+    const reviews = venue.activity?.isHealth ? [] : venue.reviews;
+    const reviewCount = reviews.length;
     const averageRating =
       reviewCount > 0
         ? Number(
             (
-              venue.reviews.reduce((acc, r) => acc + r.rating, 0) / reviewCount
+              reviews.reduce((acc, r) => acc + r.rating, 0) / reviewCount
             ).toFixed(1)
           )
         : 5.0;
@@ -120,7 +119,7 @@ export async function GET(request: Request, { params }: RouteProps) {
       staff: venue.staff,
       resources: venue.resources,
       openingHours: venue.openingHours,
-      reviews: venue.reviews,
+      reviews,
       images: venue.images.map(mediaUrl),
     };
 

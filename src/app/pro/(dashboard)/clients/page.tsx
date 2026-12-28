@@ -14,6 +14,8 @@ import {
   ClientsSidebar,
   ClientFilterSegment,
 } from "@/components/pro-dashboard/clients/clients-sidebar";
+import { useEstablishment } from "@/contexts/pro-establishment-context";
+import { capitalize, venueWords } from "@/modules/health/health";
 import { ProClient, ProAppointment } from "@/lib/data/pro-mock-data";
 
 
@@ -33,6 +35,8 @@ function ClientsContent() {
   const searchParams = useSearchParams();
   const initialSearch = searchParams.get("search") || "";
   const queryClient = useQueryClient();
+  const isHealth = Boolean(useEstablishment().currentEstablishment?.isHealth);
+  const words = venueWords(isHealth);
 
   const [filterSegment, setFilterSegment] = useState<ClientFilterSegment>("all");
   const [searchQuery, setSearchQuery] = useState<string>(initialSearch);
@@ -164,7 +168,7 @@ function ClientsContent() {
   const columns: Column<ProClient>[] = [
     {
       key: "name",
-      header: "Client",
+      header: capitalize(words.client),
       sortable: true,
       render: (client) => {
         const initials = `${client.firstName.charAt(0)}${client.lastName.charAt(0)}`;
@@ -235,7 +239,7 @@ function ClientsContent() {
     },
     {
       key: "totalSpent",
-      header: "Dépenses cumulées",
+      header: isHealth ? "Total réglé" : "Dépenses cumulées",
       sortable: true,
       className: "text-right",
       render: (client) => (
@@ -270,13 +274,13 @@ function ClientsContent() {
       case "vip":
         return "Clients Privilégiés / VIP";
       case "regulars":
-        return "Clients Habitués (4+ visites)";
+        return `${capitalize(words.clients)} habitués (4+ visites)`;
       case "new":
-        return "Nouveaux Clients";
+        return `Nouveaux ${words.clients}`;
       case "inactive":
-        return "Clients Inactifs (> 60 jours)";
+        return `${capitalize(words.clients)} inactifs (> 60 jours)`;
       default:
-        return "Tous les clients de l'atelier";
+        return isHealth ? "Tous les patients" : "Tous les clients de l'atelier";
     }
   };
 
@@ -288,7 +292,7 @@ function ClientsContent() {
           <AlertCircle className="w-6 h-6" />
         </div>
         <h3 className="text-lg font-bold text-neutral-900 mb-1">
-          Impossible de charger le fichier clients
+          Impossible de charger le fichier {words.clients}
         </h3>
         <p className="text-sm text-neutral-600 max-w-md mb-6">
           Une erreur est survenue lors de la synchronisation de l&apos;annuaire client.
@@ -331,7 +335,7 @@ function ClientsContent() {
               </span>
             </h1>
             <p className="text-sm text-neutral-500">
-              Consultez les fiches de vos clients, l&apos;historique des rituels et les fiches techniques.
+              {isHealth ? "Coordonnées et rendez-vous seulement : aucune information médicale n'est enregistrée ici." : "Consultez les fiches de vos clients, l'historique des rituels et les fiches techniques."}
             </p>
           </div>
 
@@ -342,7 +346,7 @@ function ClientsContent() {
               className="btn btn-primary btn-sm flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
-              <span>Nouveau client</span>
+              <span>Nouveau {words.client}</span>
             </button>
           </div>
         </div>
@@ -365,8 +369,8 @@ function ClientsContent() {
               setSelectedClient(client);
               setIsDrawerOpen(true);
             }}
-            emptyMessage="Aucun client ne correspond à ce filtre"
-            emptySubMessage="Essayez un autre segment ou créez une nouvelle fiche client."
+            emptyMessage={`Aucun ${words.client} ne correspond à ce filtre`}
+            emptySubMessage="Essayez un autre segment ou créez une nouvelle fiche."
             pageSize={9}
           />
           )}
@@ -379,6 +383,7 @@ function ClientsContent() {
         onClose={() => setIsDrawerOpen(false)}
         client={selectedClient}
         appointments={appointments}
+        isHealth={isHealth}
         onUpdateClient={handleUpdateClient}
       />
 
@@ -387,6 +392,7 @@ function ClientsContent() {
         isOpen={isNewClientModalOpen}
         onClose={() => setIsNewClientModalOpen(false)}
         onClientCreated={handleCreateClient}
+        isHealth={isHealth}
         isCreating={createClientMutation.isPending}
         onCreateClientAction={async (payload) => {
           return await createClientMutation.mutateAsync(payload);

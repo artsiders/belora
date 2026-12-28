@@ -32,6 +32,30 @@ const DEFAULT_TEXT: CategoryText = {
   proImage: "/images/editorial/pro-manager.jpg",
 };
 
+/** Métiers de santé : informer, sans promettre un résultat. */
+const HEALTH_TEXT: CategoryText = {
+  titlePrefix: "Prendre rendez-vous",
+  titleHighlight: "dans un cabinet.",
+  searchPlaceholder: "Consultation, spécialité, cabinet...",
+  heroImage: "/images/heroes/hero-health.jpg",
+  story: {
+    title: "Votre rendez-vous,",
+    highlight: "sans attendre au téléphone.",
+    lead: "Chaque cabinet indique ses consultations, ses tarifs et ses horaires.",
+    text: "Avant de réserver, vérifiez le secteur, la carte Vitale et l'accès au cabinet. Vous indiquez seulement s'il s'agit d'une première visite ou d'un suivi : le reste se dit en consultation.",
+    image: "/images/editorial/health-desk.jpg",
+  },
+  guide: {
+    title: "bien préparer sa consultation",
+    intro: "Deux gestes qui font gagner du temps à tout le monde.",
+    sections: [
+      { title: "Rassemblez vos documents", content: "Carte Vitale, carte de mutuelle, ordonnances et résultats récents : apportez-les le jour du rendez-vous." },
+      { title: "Notez vos questions", content: "Écrivez-les avant de venir, avec la date de vos premiers symptômes. Vous n'oublierez rien une fois sur place." },
+    ],
+  },
+  proImage: "/images/editorial/pro-health.jpg",
+};
+
 const CATEGORY_TEXTS: Record<string, CategoryText> = {
   hair: {
     titlePrefix: "Réserver en ligne un rendez-vous",
@@ -185,4 +209,4 @@ const CATEGORY_TEXTS: Record<string, CategoryText> = {
 
 export const CATEGORY_TEXT_SLUGS = Object.keys(CATEGORY_TEXTS);
 /** Un métier ajouté dans l'administration a tout de suite sa page, avec des textes neutres. */
-export const categoryText = (slug: string): CategoryText => CATEGORY_TEXTS[slug] ?? DEFAULT_TEXT;
+export const categoryText = (slug: string, isHealth = false): CategoryText => CATEGORY_TEXTS[slug] ?? (isHealth ? HEALTH_TEXT : DEFAULT_TEXT);
