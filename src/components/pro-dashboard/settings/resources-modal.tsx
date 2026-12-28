@@ -1,14 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { useProSubscription, usePublicPricing } from "@/components/billing/billing-queries";
 import { FormInput, FormSelect } from "@/components/pro-dashboard/ui/form-controls";
 import { Modal } from "@/components/pro-dashboard/ui/modal";
+import { useEstablishment } from "@/contexts/pro-establishment-context";
 import { apiClient } from "@/lib/api-client";
 import type { ProResource } from "@/lib/data/pro-mock-data";
 import { resourceSchema, type ResourceInput } from "@/lib/validations/service.schema";
+import { formatPrice, planForResources, planMonthlyPrice } from "@/modules/billing/format";
+import type { VenueSubscriptionSummary } from "@/modules/billing/types";
 
 const TYPES = ["Cabine", "Fauteuil", "Bac", "Table", "Poste"];
 
@@ -58,6 +63,49 @@ function ResourceForm({ initial, isPending, onSubmit, onCancel }: {
   );
 }
 
+/** Remplace le formulaire d'ajout quand le forfait n'en permet plus : pourquoi, et quoi faire. */
+function LimitReached({ subscription }: { subscription: VenueSubscriptionSummary }) {
+  const pricing = usePublicPricing();
+  const { plan, usage, hasAccess, isComplimentary, billingAvailable } = subscription;
+  const next = hasAccess ? planForResources(pricing.data?.plans ?? [], usage.resources.used + 1) : null;
+  const email = pricing.data?.commission.salesContactEmail;
+  const interval = subscription.interval ?? "MONTHLY";
+  const canChoose = billingAvailable && !isComplimentary;
+
+  return (
+    <div className="p-4 rounded-xl border border-neutral-200 bg-neutral-50 space-y-3 text-sm text-neutral-700">
+      <p>
+        {hasAccess ? (
+          <>
+            <strong className="text-neutral-950">Votre forfait {plan?.name} est au complet.</strong>{" "}
+            {next && !next.isContactSales
+              ? `Le forfait ${next.name} en comprend ${next.maxResources ?? "autant que vous voulez"}, pour ${formatPrice(planMonthlyPrice(next, interval), next.currency)} HT par mois.`
+              : "Pour en ajouter, contactez l'équipe Prestalinea."}
+          </>
+        ) : (
+          <>
+            <strong className="text-neutral-950">Votre abonnement n&apos;est plus actif.</strong> Choisissez un forfait pour ajouter une cabine ou un poste.
+          </>
+        )}
+      </p>
+      {canChoose && (!hasAccess || (next && !next.isContactSales)) ? (
+        <Link
+          href={next && !next.isContactSales ? `/pro/settings/subscription/checkout?plan=${next.id}&interval=${interval}` : "/pro/settings/subscription"}
+          className="btn btn-primary btn-sm"
+        >
+          {next ? `Passer à ${next.name}` : "Voir les forfaits"}
+        </Link>
+      ) : (
+        email && (
+          <a href={`mailto:${email}?subject=${encodeURIComponent("Ajouter des cabines ou des postes")}`} className="btn btn-outline btn-sm">
+            Nous écrire
+          </a>
+        )
+      )}
+    </div>
+  );
+}
+
 export function ResourcesModal({ isOpen, onClose, resources, isError, onRetry }: {
   isOpen: boolean;
   onClose: () => void;
@@ -66,6 +114,10 @@ export function ResourcesModal({ isOpen, onClose, resources, isError, onRetry }:
   onRetry: () => void;
 }) {
   const queryClient = useQueryClient();
+  // En cas d'échec, le formulaire reste ouvert : le serveur vérifie la limite de toute façon
+  const { data: subscription } = useProSubscription(useEstablishment().currentEstablishment?.id);
+  const limit = subscription?.usage.resources.limit ?? null;
+  const isBlocked = Boolean(subscription?.plan) && (!subscription!.hasAccess || (limit !== null && resources.length >= limit));
   const [editingId, setEditingId] = useState<string | null>(null);
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["pro", "resources"] });
@@ -141,9 +193,20 @@ export function ResourcesModal({ isOpen, onClose, resources, isError, onRetry }:
         )}
         {!isError && (
           <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-neutral-900">Ajouter une cabine ou un poste</h3>
-            {/* Vidé après chaque ajout */}
-            <ResourceForm key={resources.length} isPending={save.isPending} onSubmit={(input) => save.mutate({ input })} />
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 className="text-sm font-semibold text-neutral-900">Ajouter une cabine ou un poste</h3>
+              {limit !== null && (
+                <span className="text-sm text-neutral-500 num">
+                  {resources.length} sur {limit}
+                </span>
+              )}
+            </div>
+            {isBlocked ? (
+              <LimitReached subscription={subscription!} />
+            ) : (
+              // Vidé après chaque ajout
+              <ResourceForm key={resources.length} isPending={save.isPending} onSubmit={(input) => save.mutate({ input })} />
+            )}
           </div>
         )}
       </div>

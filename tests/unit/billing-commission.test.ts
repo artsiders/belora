@@ -7,7 +7,7 @@ import {
   type CommissionPolicy,
 } from "@/modules/billing/commission";
 import { activeSubscriptionWhere, hasActiveAccess, resolveSubscriptionState, trialDaysLeft } from "@/modules/billing/subscription-state";
-import { annualDiscountPercent, commissionFacts, planAudience, planExtras } from "@/modules/billing/format";
+import { annualDiscountPercent, commissionFacts, planAudience, planExtras, planForResources } from "@/modules/billing/format";
 
 const policy: CommissionPolicy = {
   mode: "NEW_CLIENTS_ONLY",
@@ -140,6 +140,21 @@ describe("Textes de tarification", () => {
     const basic = { ...plan, includesShop: false, commissionRate: 0 };
     expect(planExtras(plan, [plan, basic], "NEW_CLIENTS_ONLY")).toEqual(["Boutique en ligne", expect.stringMatching(/^Commission de 2.%$/)]);
     expect(planExtras(basic, [plan, basic], "NEW_CLIENTS_ONLY")).toEqual(["Sans commission"]);
+  });
+
+  it("annonce les cabines quand elles diffèrent, et propose le plus petit forfait suffisant", () => {
+    const base = { includesShop: true, includesSmsReminders: false, commissionRate: 0, features: [] as string[] };
+    const plan = (maxResources: number | null, monthlyPriceCents: number, isContactSales = false) =>
+      ({ ...base, maxResources, monthlyPriceCents, isContactSales }) as unknown as PublicPlan;
+    const [solo, team, large] = [plan(2, 3900), plan(10, 6900), plan(null, 0, true)];
+    const all = [large, team, solo];
+    expect([solo, team, large].map((p) => planExtras(p, all, "DISABLED")[0])).toEqual([
+      "Jusqu'à 2 cabines ou postes", "Jusqu'à 10 cabines ou postes", "Cabines et postes illimités",
+    ]);
+    expect(planForResources(all, 2)).toBe(solo);
+    expect(planForResources(all, 3)).toBe(team);
+    expect(planForResources(all, 11)).toBe(large);
+    expect(planForResources([solo], 3)).toBeNull();
   });
 
   it("dit à qui s'adresse un forfait", () => {

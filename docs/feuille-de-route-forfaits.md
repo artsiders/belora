@@ -45,9 +45,10 @@ La page tarifs et l'app doivent dire la même chose, dans les deux sens :
 ## Étape 2 : ce qui justifie de changer de forfait
 
 ### 2.1 Gérer ses cabines et ses postes
-- **Fait le 27 décembre 2026 :** le salon ajoute, renomme et retire ses cabines dans Réglages › Prestations, et la limite du forfait s'applique à l'ajout. Il reste à proposer le forfait supérieur par un bouton.
+- **Fait le 28 décembre 2026 :** le salon ajoute, renomme et retire ses cabines dans Réglages › Prestations. La limite s'applique à l'ajout et au choix d'un forfait plus petit, et le forfait supérieur est proposé quand elle est atteinte.
+- **Reste ouvert :** passer à un forfait trop petit pour son équipe n'est pas bloqué, car on ne peut pas encore retirer un collaborateur.
 - **Fini quand :** un salon ajoute une cabine et la voit dans l'agenda ; au-delà de la limite, on lui propose le forfait supérieur.
-- **Sur la page :** on pourra ajouter « 2 cabines », « 10 cabines » et « illimité » sur les cartes.
+- **Sur la page :** le nombre de cabines et postes figure sur chaque carte.
 
 ### 2.2 Des statistiques utiles
 - **Aujourd'hui :** la case « Statistiques » existe dans l'administration, mais aucun écran n'y correspond. Elle n'est plus affichée sur la page.
@@ -104,7 +105,7 @@ La page tarifs et l'app doivent dire la même chose, dans les deux sens :
 
 1. Compte de paiement (1.1) et e-mail commercial (1.4)
 2. Alerte de fin d'essai (1.2)
-3. Cabines (2.1) : fait, reste à l'afficher sur les cartes
+3. Cabines (2.1) : fait
 4. Relevé de commission (1.3)
 5. Accès par rôle (2.3), puis statistiques (2.2)
 6. Acompte (3.2) et SMS (3.1)

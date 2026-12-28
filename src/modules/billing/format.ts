@@ -128,9 +128,28 @@ export function commissionDetails(commission: PublicPricing["commission"]): stri
   return lines;
 }
 
+/** Cabines et postes en trop pour ce forfait (0 si tout tient). */
+export function excessResources(plan: Pick<PublicPlan, "maxResources">, used: number): number {
+  return plan.maxResources === null ? 0 : Math.max(0, used - plan.maxResources);
+}
+
+/** Le forfait le moins cher qui accepte ce nombre de cabines et postes ; à défaut, celui sur devis. */
+export function planForResources(plans: PublicPlan[], count: number): PublicPlan | null {
+  const fitting = plans.filter((p) => excessResources(p, count) === 0);
+  const priced = fitting.filter((p) => !p.isContactSales).sort((a, b) => a.monthlyPriceCents - b.monthlyPriceCents);
+  return priced[0] ?? fitting[0] ?? null;
+}
+
+function resourcesLabel(max: number | null): string {
+  if (max === null) return "Cabines et postes illimités";
+  if (max === 0) return "Sans cabine ni poste";
+  return max === 1 ? "1 cabine ou poste" : `Jusqu'à ${max} cabines ou postes`;
+}
+
 /** Ce qui distingue ce forfait des autres, en plus de la taille : rien si tous offrent la même chose. */
 export function planExtras(plan: PublicPlan, plans: PublicPlan[], mode: PublicPricing["commission"]["mode"]): string[] {
   const extras: string[] = [];
+  if (plans.some((p) => p.maxResources !== plan.maxResources)) extras.push(resourcesLabel(plan.maxResources));
   if (plan.includesShop && plans.some((p) => !p.includesShop)) extras.push("Boutique en ligne");
   if (plan.includesSmsReminders && plans.some((p) => !p.includesSmsReminders)) extras.push("Rappels par SMS");
   if (mode !== "DISABLED" && !sameRate(plans)) {
