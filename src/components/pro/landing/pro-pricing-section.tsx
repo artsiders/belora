@@ -60,7 +60,7 @@ export function ProPricingSection({ pricing, isLoading, hasError, onRetry, onSho
               {lowest && <span className="text-primary-600">dès {formatPrice(lowest.monthlyPriceCents, lowest.currency)} HT par mois.</span>}
             </h2>
             <p className="mt-2 text-sm sm:text-base text-neutral-600">
-              Les mêmes outils pour tous. Le prix dépend seulement de votre équipe.
+              Les mêmes outils pour tous. Le prix dépend de la taille de votre salon.
             </p>
           </div>
           {discount > 0 && (

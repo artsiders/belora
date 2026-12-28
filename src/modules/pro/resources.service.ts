@@ -1,7 +1,7 @@
 import { BookingStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { ResourceInput } from "@/lib/validations/service.schema";
-import { assertWithinPlanLimit } from "@/modules/billing/subscription.service";
+import { assertWithinPlanLimit, lockPlanUsage } from "@/modules/billing/subscription.service";
 
 /** Cabines, fauteuils et postes d'un salon. */
 
@@ -14,9 +14,12 @@ async function findOwn(venueId: string, id: string) {
 }
 
 export async function createResource(venueId: string, input: ResourceInput) {
-  await assertWithinPlanLimit(venueId, "resources");
-  const count = await db.resource.count({ where: { venueId } });
-  return db.resource.create({ data: { ...input, venueId, color: COLORS[count % COLORS.length] } });
+  return db.$transaction(async (tx) => {
+    await lockPlanUsage(tx, venueId);
+    await assertWithinPlanLimit(venueId, "resources", 1, tx);
+    const count = await tx.resource.count({ where: { venueId } });
+    return tx.resource.create({ data: { ...input, venueId, color: COLORS[count % COLORS.length] } });
+  });
 }
 
 export async function updateResource(venueId: string, id: string, input: ResourceInput) {

@@ -7,7 +7,7 @@ import type { AdminVenueSubscriptionInput } from "@/lib/validations/billing.sche
 import { getPlatformSettings } from "./platform-settings.service";
 import { toPublicPlan } from "./plan.service";
 import { hasActiveAccess, resolveSubscriptionState, trialDaysLeft } from "./subscription-state";
-import { VAT_PERCENT } from "./format";
+import { VAT_PERCENT, excessResources } from "./format";
 import type { VenueSubscriptionSummary } from "./types";
 
 export type LimitedResource = "staff" | "resources" | "venues";
@@ -82,12 +82,12 @@ export async function setVenueSubscriptionByAdmin(venueId: string, input: AdminV
 // DROITS & LIMITES
 // -----------------------------------------------------------------------------
 
-async function countUsage(venueId: string) {
-  const venue = await db.venue.findUnique({ where: { id: venueId }, select: { ownerId: true } });
+async function countUsage(venueId: string, client: Tx = db) {
+  const venue = await client.venue.findUnique({ where: { id: venueId }, select: { ownerId: true } });
   const [staff, resources, venues] = await Promise.all([
-    db.staffMember.count({ where: { venueId, isActive: true } }),
-    db.resource.count({ where: { venueId, isActive: true } }),
-    venue ? db.venue.count({ where: { ownerId: venue.ownerId } }) : Promise.resolve(0),
+    client.staffMember.count({ where: { venueId, isActive: true } }),
+    client.resource.count({ where: { venueId, isActive: true } }),
+    venue ? client.venue.count({ where: { ownerId: venue.ownerId } }) : Promise.resolve(0),
   ]);
   return { staff, resources, venues };
 }
@@ -129,14 +129,14 @@ export async function getVenueSubscriptionSummary(venueId: string): Promise<Venu
  * Vérifie qu'un ajout reste dans les limites du forfait.
  * Un salon sans abonnement (données antérieures) n'est pas bloqué.
  */
-export async function assertWithinPlanLimit(venueId: string, resource: LimitedResource, adding = 1) {
-  const sub = await db.venueSubscription.findUnique({ where: { venueId }, include: { plan: true } });
+export async function assertWithinPlanLimit(venueId: string, resource: LimitedResource, adding = 1, client: Tx = db) {
+  const sub = await client.venueSubscription.findUnique({ where: { venueId }, include: { plan: true } });
   if (!sub) return;
 
   const state = resolveSubscriptionState(sub);
   if (!hasActiveAccess(state)) {
     throw new PlanLimitError(
-      "Votre abonnement n'est plus actif. Choisissez un forfait dans Admin › Abonnement pour continuer."
+      "Votre abonnement n'est plus actif. Choisissez un forfait dans Réglages › Abonnement pour continuer."
     );
   }
 
@@ -144,10 +144,32 @@ export async function assertWithinPlanLimit(venueId: string, resource: LimitedRe
   const limit = sub.plan[limitKey[resource]];
   if (limit === null) return;
 
-  const usage = await countUsage(venueId);
+  const usage = await countUsage(venueId, client);
   if (usage[resource] + adding > limit) {
     throw new PlanLimitError(
       `Votre forfait ${sub.plan.name} inclut jusqu'à ${limit} ${LIMIT_LABELS[resource]}. Passez à un forfait supérieur pour en ajouter.`
+    );
+  }
+}
+
+/**
+ * Une seule opération à la fois par salon sur ce que limite son forfait :
+ * sans ce verrou, deux ajouts simultanés dépasseraient la limite.
+ */
+export async function lockPlanUsage(tx: Tx, venueId: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`forfait:${venueId}`}))`;
+}
+
+/** Refuse un autre forfait trop petit pour les cabines déjà en service. */
+async function assertResourcesFit(venueId: string, plan: SubscriptionPlan) {
+  const [sub, used] = await Promise.all([
+    db.venueSubscription.findUnique({ where: { venueId }, select: { planId: true } }),
+    db.resource.count({ where: { venueId, isActive: true } }),
+  ]);
+  const excess = sub?.planId === plan.id ? 0 : excessResources(plan, used);
+  if (excess > 0) {
+    throw new PlanLimitError(
+      `Vous avez ${used} cabines et postes, et le forfait ${plan.name} en comprend ${plan.maxResources}. Retirez-en ${excess} dans Réglages › Prestations, ou choisissez un forfait plus grand.`
     );
   }
 }
@@ -277,6 +299,7 @@ export async function createSubscriptionCheckout(params: {
   const plan = await db.subscriptionPlan.findUnique({ where: { id: params.planId } });
   if (!plan || !plan.isActive) throw new Error("Ce forfait n'est plus proposé.");
   if (plan.isContactSales) throw new Error("Ce forfait est proposé sur devis : contactez notre équipe commerciale.");
+  await assertResourcesFit(params.venueId, plan);
 
   if (mode === "TEST") {
     await simulateCheckout(params.venueId, plan, params.interval, params.outcome);

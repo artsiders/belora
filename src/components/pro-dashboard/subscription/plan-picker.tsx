@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { BillingIntervalToggle } from "@/components/billing/billing-interval-toggle";
 import { PlanCard } from "@/components/billing/plan-card";
 import { InlineSkeleton } from "@/components/ui/inline-skeleton";
-import { annualDiscountPercent, planAudience, planExtras } from "@/modules/billing/format";
+import { annualDiscountPercent, excessResources, planAudience, planExtras } from "@/modules/billing/format";
 import type { BillingIntervalValue, PublicPlan, PublicPricing, VenueSubscriptionSummary } from "@/modules/billing/types";
 
 interface PlanPickerProps {
@@ -40,6 +41,18 @@ export function PlanPicker({ pricing, subscription, isLoading, hasError, onRetry
         <button type="button" disabled className="btn btn-outline btn-block">
           Forfait actuel
         </button>
+      );
+    }
+    const excess = plan.id === currentPlanId ? 0 : excessResources(plan, subscription?.usage.resources.used ?? 0);
+    if (excess > 0) {
+      return (
+        <p className="text-sm text-neutral-600">
+          Pour le choisir, retirez d&apos;abord {excess} {excess === 1 ? "cabine ou poste" : "cabines ou postes"} dans{" "}
+          <Link href="/pro/settings/services" className="font-semibold text-primary-700 underline underline-offset-2">
+            Prestations
+          </Link>
+          .
+        </p>
       );
     }
     return (
