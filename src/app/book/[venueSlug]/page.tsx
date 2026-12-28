@@ -1,4 +1,5 @@
 import { cache, Suspense } from "react";
+import { shareMetadata } from "@/lib/share-metadata";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,7 +18,7 @@ const loadVenue = cache(getBookingVenue);
 export async function generateMetadata({ params }: BookPageProps): Promise<Metadata> {
   await connection();
   const venue = await loadVenue((await params).venueSlug);
-  return { title: venue ? `Réserver chez ${venue.name}` : "Salon introuvable", robots: { index: false } };
+  return { title: venue ? `Réserver chez ${venue.name}` : "Salon introuvable", robots: { index: false }, ...shareMetadata(venue?.image) };
 }
 
 export default function BookPage({ params }: BookPageProps) {

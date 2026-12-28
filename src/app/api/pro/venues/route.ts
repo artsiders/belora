@@ -1,3 +1,4 @@
+import { UNLOCATED, locateVenue } from "@/modules/venues/geocoding.service";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -183,8 +184,7 @@ export async function POST(request: Request) {
           email: email?.trim() || null,
           ownerId,
           depositPercentage: depositPercentage ?? 30,
-          latitude: 0, // 0, 0 : adresse jamais localisée
-          longitude: 0,
+          ...UNLOCATED,
           status: activity?.requiresApproval ? VenueStatus.PENDING_VALIDATION : VenueStatus.PUBLISHED,
           activityId: activity?.id,
         },
@@ -231,6 +231,8 @@ export async function POST(request: Request) {
 
       return venue;
     });
+
+    await locateVenue(newVenue.id);
 
     return NextResponse.json({ venue: newVenue }, { status: 201 });
   } catch (err: unknown) {

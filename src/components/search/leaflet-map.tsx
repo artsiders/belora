@@ -140,6 +140,7 @@ export function LeafletMap({
 
         markersRef.current.set(venue.id, marker);
       } else {
+        marker.setLatLng([venue.coordinates.lat, venue.coordinates.lng]);
         marker.setIcon(createMarkerIcon(venue, isHighlighted));
         marker.setZIndexOffset(isHighlighted ? 1000 : 0);
       }

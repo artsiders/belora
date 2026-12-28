@@ -136,7 +136,7 @@ function EstablishmentForm({ saved }: { saved: FormattedEstablishment }) {
         <ImageUploader value={form.images} onChange={(next) => update("images", next)} max={MAX_VENUE_IMAGES} onUploadingChange={setIsUploading} />
       </SettingsCard>
 
-      <SettingsCard id="location" icon={MapPin} title="Adresse" description="Utilisée pour la recherche par ville et l'itinéraire de vos clients.">
+      <SettingsCard id="location" icon={MapPin} title="Adresse" description="Utilisée pour la recherche par ville et pour placer votre salon sur la carte.">
         <FormInput label="Adresse" required value={form.address} error={fieldError("address")} onChange={(e) => set("address", e.target.value)} />
         <div className="grid grid-cols-1 md:grid-cols-[1fr_2fr] gap-4">
           <FormInput
@@ -150,6 +150,14 @@ function EstablishmentForm({ saved }: { saved: FormattedEstablishment }) {
           />
           <FormInput label="Ville" required value={form.city} error={fieldError("city")} onChange={(e) => set("city", e.target.value)} />
         </div>
+        {!isDirty && form.mapStatus === "NOT_FOUND" && (
+          <p role="status" className="text-sm text-amber-800">
+            Nous n&apos;avons pas trouvé cette adresse : votre salon n&apos;apparaît pas sur la carte. Vérifiez le numéro, la rue et le code postal, puis enregistrez.
+          </p>
+        )}
+        {!isDirty && form.mapStatus === "PENDING" && form.address && (
+          <p role="status" className="text-sm text-neutral-600">Votre salon apparaîtra sur la carte dans l&apos;heure.</p>
+        )}
       </SettingsCard>
 
       <SettingsCard id="hours" icon={Clock} title="Horaires d'ouverture" description="Ajoutez une pause pour fermer en milieu de journée.">

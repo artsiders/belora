@@ -206,6 +206,7 @@ model Venue {
   countryCode          String      @default("FR")
   latitude             Float
   longitude            Float
+  geocodedAt           DateTime? // Dernière réponse du service d'adresses ; null avec 0, 0 = à localiser
   phone         String?
   email                String?
   currency             String      @default("EUR")

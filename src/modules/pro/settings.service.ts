@@ -1,6 +1,7 @@
 import { capacityServiceSelect } from "@/modules/availability/day-capacity";
 import { toProService } from "@/modules/pro/pro-service";
 import { serviceCapacitySchema } from "@/lib/validations/service.schema";
+import { UNLOCATED, locateVenue, mapStatus, type MapStatus } from "@/modules/venues/geocoding.service";
 import { isIncompleteVenue, publicationStatus } from "./onboarding.service";
 import { isOnlinePaymentOpen } from "@/modules/booking/online-payment";
 import { assertOwnImages } from "@/modules/media/media.service";
@@ -436,6 +437,8 @@ export interface FormattedEstablishment {
   address: string;
   postalCode: string;
   city: string;
+  /** Position du salon sur la carte de recherche. */
+  mapStatus: MapStatus;
   cancellationDelayHours: number;
   depositPercentage: number;
   onlinePaymentMode: "NONE" | "DEPOSIT" | "FULL";
@@ -506,6 +509,7 @@ export async function getEstablishmentSettings(venueId: string): Promise<Formatt
     address: venue.address,
     postalCode: venue.postalCode,
     city: venue.city,
+    mapStatus: mapStatus(venue),
     cancellationDelayHours: venue.cancellationDelayHours,
     depositPercentage: venue.depositPercentage,
     onlinePaymentMode: venue.onlinePaymentMode,
@@ -542,6 +546,9 @@ export async function updateEstablishmentSettings(
 
   if (input.images) await assertOwnImages(venueId, input.images);
 
+  const addressChanged =
+    input.address.trim() !== venue.address || input.postalCode.trim() !== venue.postalCode || input.city.trim() !== venue.city;
+
   await db.$transaction(async (tx) => {
     await tx.venue.update({
       where: { id: venueId },
@@ -563,6 +570,7 @@ export async function updateEstablishmentSettings(
         address: input.address.trim(),
         postalCode: input.postalCode.trim(),
         city: input.city.trim(),
+        ...(addressChanged ? UNLOCATED : {}),
         cancellationDelayHours: input.cancellationDelayHours,
         depositPercentage: input.depositPercentage,
         onlinePaymentMode: input.onlinePaymentMode,
@@ -608,6 +616,7 @@ export async function updateEstablishmentSettings(
     }
   });
 
+  if (addressChanged || mapStatus(venue) === "PENDING") await locateVenue(venueId);
   return getEstablishmentSettings(venueId);
 }
 

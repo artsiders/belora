@@ -1,3 +1,4 @@
+import { UNLOCATED, locateVenue } from "@/modules/venues/geocoding.service";
 import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
 import { onBookingCancelled } from "@/modules/shop/orders.service";
@@ -435,8 +436,7 @@ export async function createAssistedVenue(
         status: VenueStatus.PENDING_VALIDATION,
         activityId: activity?.id,
         commissionRate: input.commissionRate ?? null,
-        latitude: 48.8566,
-        longitude: 2.3522,
+        ...UNLOCATED,
         ownerId: proUser.id,
       },
     });
@@ -488,6 +488,7 @@ export async function createAssistedVenue(
   // Nouveau gérant : e-mail d'invitation pour choisir son mot de passe.
   // Compte existant : il se connecte avec ses identifiants habituels.
   const { createdOwner, ...created } = result;
+  await locateVenue(created.venue.id);
   if (createdOwner) {
     const invitation = await sendProInvitation(created.owner.id, created.venue.name);
     return { ...created, invitationUrl: invitation.invitationUrl, invitationEmailSent: invitation.email.success };

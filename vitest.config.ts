@@ -7,7 +7,7 @@ export default defineConfig({
     environment: "node",
     testTimeout: 20000,
     fileParallelism: false,
-    env: { CRON_SECRET: "belora-dev-cron-secret" },
+    env: { CRON_SECRET: "belora-dev-cron-secret", GEOCODING_URL: "" },
     server: {
       deps: {
         inline: ["next-auth"],

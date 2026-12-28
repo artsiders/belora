@@ -1,6 +1,7 @@
 import type { VenueStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { CompleteVenueInput } from "@/lib/validations/onboarding.schema";
+import { UNLOCATED, locateVenue } from "@/modules/venues/geocoding.service";
 import { resolveSelectedActivity } from "@/modules/activities/activity.service";
 
 export class OnboardingError extends Error {
@@ -25,9 +26,10 @@ export async function completeVenueProfile(venueId: string, userId: string | und
   const { firstName, lastName, phone, address, postalCode, city } = input;
 
   await db.$transaction([
-    db.venue.update({ where: { id: venueId }, data: { activityId: activity?.id, phone, address, postalCode, city, status } }),
+    db.venue.update({ where: { id: venueId }, data: { activityId: activity?.id, phone, address, postalCode, city, status, ...UNLOCATED } }),
     db.user.update({ where: { id: venue.ownerId }, data: { firstName, lastName, phone } }),
     db.staffMember.updateMany({ where: { venueId, userId: venue.ownerId }, data: { name: `${firstName} ${lastName}` } }),
   ]);
+  await locateVenue(venueId);
   return { status };
 }
