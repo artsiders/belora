@@ -61,6 +61,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
               take: 1,
             },
             staffProfiles: {
+              where: { isActive: true },
               select: { id: true, venueId: true },
               take: 1,
             },

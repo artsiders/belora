@@ -7,7 +7,7 @@ import type { AdminVenueSubscriptionInput } from "@/lib/validations/billing.sche
 import { getPlatformSettings } from "./platform-settings.service";
 import { toPublicPlan } from "./plan.service";
 import { hasActiveAccess, resolveSubscriptionState, trialDaysLeft } from "./subscription-state";
-import { VAT_PERCENT, excessResources } from "./format";
+import { VAT_PERCENT, planExcess, resourceCount, staffCount } from "./format";
 import type { VenueSubscriptionSummary } from "./types";
 
 export type LimitedResource = "staff" | "resources" | "venues";
@@ -160,16 +160,21 @@ export async function lockPlanUsage(tx: Tx, venueId: string) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`forfait:${venueId}`}))`;
 }
 
-/** Refuse un autre forfait trop petit pour les cabines déjà en service. */
-async function assertResourcesFit(venueId: string, plan: SubscriptionPlan) {
-  const [sub, used] = await Promise.all([
+/** Refuse un autre forfait trop petit pour l'équipe et les cabines actuelles. */
+async function assertPlanFits(venueId: string, plan: SubscriptionPlan) {
+  const [sub, usage] = await Promise.all([
     db.venueSubscription.findUnique({ where: { venueId }, select: { planId: true } }),
-    db.resource.count({ where: { venueId, isActive: true } }),
+    countUsage(venueId),
   ]);
-  const excess = sub?.planId === plan.id ? 0 : excessResources(plan, used);
-  if (excess > 0) {
+  if (sub?.planId === plan.id) return; // même forfait : le salon doit toujours pouvoir payer
+  const excess = planExcess(plan, usage);
+  const toRemove = [
+    ...(excess.staff > 0 ? [staffCount(excess.staff)] : []),
+    ...(excess.resources > 0 ? [resourceCount(excess.resources)] : []),
+  ];
+  if (toRemove.length > 0) {
     throw new PlanLimitError(
-      `Vous avez ${used} cabines et postes, et le forfait ${plan.name} en comprend ${plan.maxResources}. Retirez-en ${excess} dans Réglages › Prestations, ou choisissez un forfait plus grand.`
+      `Le forfait ${plan.name} est trop petit pour votre établissement. Retirez d'abord ${toRemove.join(" et ")} dans vos réglages, ou choisissez un forfait plus grand.`
     );
   }
 }
@@ -299,7 +304,7 @@ export async function createSubscriptionCheckout(params: {
   const plan = await db.subscriptionPlan.findUnique({ where: { id: params.planId } });
   if (!plan || !plan.isActive) throw new Error("Ce forfait n'est plus proposé.");
   if (plan.isContactSales) throw new Error("Ce forfait est proposé sur devis : contactez notre équipe commerciale.");
-  await assertResourcesFit(params.venueId, plan);
+  await assertPlanFits(params.venueId, plan);
 
   if (mode === "TEST") {
     await simulateCheckout(params.venueId, plan, params.interval, params.outcome);

@@ -46,7 +46,7 @@ La page tarifs et l'app doivent dire la même chose, dans les deux sens :
 
 ### 2.1 Gérer ses cabines et ses postes
 - **Fait le 28 décembre 2026 :** le salon ajoute, renomme et retire ses cabines dans Réglages › Prestations. La limite s'applique à l'ajout et au choix d'un forfait plus petit, et le forfait supérieur est proposé quand elle est atteinte.
-- **Reste ouvert :** passer à un forfait trop petit pour son équipe n'est pas bloqué, car on ne peut pas encore retirer un collaborateur.
+- **Équipe :** même règle. Le gérant peut retirer un collaborateur, puis le réintégrer si le forfait le permet.
 - **Fini quand :** un salon ajoute une cabine et la voit dans l'agenda ; au-delà de la limite, on lui propose le forfait supérieur.
 - **Sur la page :** le nombre de cabines et postes figure sur chaque carte.
 

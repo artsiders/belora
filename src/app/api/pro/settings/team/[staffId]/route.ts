@@ -1,10 +1,25 @@
 import { NextResponse } from "next/server";
+import { errorResponse, jsonError } from "@/lib/api-route";
+import { getOwnedVenue } from "@/modules/pro/owner";
+import { removeStaffMember } from "@/modules/pro/team.service";
 import { getProVenueContext } from "@/modules/pro/pro-agenda.service";
 import { updateStaffMemberSettings } from "@/modules/pro/settings.service";
 import { updateStaffScheduleSchema } from "@/lib/validations/settings.schema";
 
 interface RouteParams {
   params: Promise<{ staffId: string }>;
+}
+
+/** Départ d'un collaborateur. Réservé au gérant : la personne perd aussi son accès. */
+export async function DELETE(request: Request, { params }: RouteParams) {
+  try {
+    const owned = await getOwnedVenue(request, "Seul le gérant de l'établissement peut retirer un collaborateur.");
+    if ("error" in owned) return jsonError(owned.error!, owned.status!);
+    await removeStaffMember(owned.venue.id, (await params).staffId);
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    return errorResponse(err, "Impossible de retirer ce collaborateur.");
+  }
 }
 
 export async function PATCH(request: Request, { params }: RouteParams) {

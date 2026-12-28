@@ -26,6 +26,14 @@ function parseDay(value: string | null): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function toFormerStaff(apt: ProAppointment): ProStaffMember {
+  return {
+    id: apt.staffId, name: apt.staffName, role: "Ne fait plus partie de l'équipe", email: "", phone: "",
+    avatar: "/images/artisans/avatar-default.webp", color: "#a1a1aa", active: false,
+    presenceToday: { plannedStart: "", plannedEnd: "", clockedIn: false, totalLogged: "0h00" },
+  };
+}
+
 function AgendaContent() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -299,7 +307,8 @@ function AgendaContent() {
     resourceId?: string,
     date?: string
   ) => {
-    setSlotPrefill({ time, staffId, resourceId, date });
+    const isInTeam = staffList.some((s) => s.id === staffId);
+    setSlotPrefill({ time, staffId: isInTeam ? staffId : undefined, resourceId, date });
     setIsCreateModalOpen(true);
   };
 
@@ -370,7 +379,15 @@ function AgendaContent() {
   }
 
   // Filtrage des listes selon les checkboxes
-  const visibleStaff = staffList.filter((s) => selectedStaffIds.includes(s.id));
+  // Une personne partie garde sa colonne les jours où elle avait des rendez-vous
+  const formerStaff = [
+    ...new Map(
+      appointments
+        .filter((a) => a.status !== "cancelled" && !staffList.some((s) => s.id === a.staffId))
+        .map((a) => [a.staffId, toFormerStaff(a)])
+    ).values(),
+  ];
+  const visibleStaff = [...staffList.filter((s) => selectedStaffIds.includes(s.id)), ...formerStaff];
   const visibleResources = resourceList.filter((r) => selectedResourceIds.includes(r.id));
 
   return (

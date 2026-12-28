@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { PlanLimitError, assertWithinPlanLimit } from "@/modules/billing/subscription.service";
+import { db } from "@/lib/db";
+import { listFormerStaff } from "@/modules/pro/team.service";
+import { PlanLimitError } from "@/modules/billing/subscription.service";
 import { getProVenueContext } from "@/modules/pro/pro-agenda.service";
 import {
   getTeamSettings,
@@ -17,8 +19,14 @@ export async function GET(request: Request) {
       );
     }
 
-    const team = await getTeamSettings(venueContext.venueId);
-    return NextResponse.json({ team });
+    const { venueId, userId } = venueContext;
+    const [team, former, venue] = await Promise.all([
+      getTeamSettings(venueId),
+      listFormerStaff(venueId),
+      db.venue.findUnique({ where: { id: venueId }, select: { ownerId: true } }),
+    ]);
+    // Seul le gérant retire ou réintègre quelqu'un
+    return NextResponse.json({ team, former, canManage: Boolean(userId) && venue?.ownerId === userId });
   } catch (err: unknown) {
     const message =
       err instanceof Error
@@ -46,8 +54,6 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-
-    await assertWithinPlanLimit(venueContext.venueId, "staff");
 
     const staffMember = await createStaffMember(
       venueContext.venueId,

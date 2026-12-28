@@ -33,6 +33,7 @@ export async function GET(request: Request) {
           take: 1,
         },
         staffProfiles: {
+          where: { isActive: true },
           select: {
             id: true,
             venueId: true,

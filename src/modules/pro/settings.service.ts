@@ -9,6 +9,7 @@ import { canReceivePayouts, resolvePaymentMode } from "@/modules/booking/online-
 import { assertOwnImages } from "@/modules/media/media.service";
 import { resolveSelectedActivity } from "@/modules/activities/activity.service";
 import { db } from "@/lib/db";
+import { assertWithinPlanLimit, lockPlanUsage } from "@/modules/billing/subscription.service";
 import {
   MassPriceAdjustmentInput,
   UpdateEstablishmentInput,
@@ -95,7 +96,7 @@ async function capacityData(
 
   const mine = (ids: string[]) => ({ venueId, id: { in: ids } });
   const [staff, resources] = await Promise.all([
-    assignedStaffIds ? db.staffMember.findMany({ where: mine(assignedStaffIds), select: { id: true } }) : undefined,
+    assignedStaffIds ? db.staffMember.findMany({ where: { ...mine(assignedStaffIds), isActive: true }, select: { id: true } }) : undefined,
     requiredResourceIds ? db.resource.findMany({ where: mine(requiredResourceIds), select: { id: true } }) : undefined,
   ]);
   if (staff && staff.length !== assignedStaffIds!.length) throw new Error("Collaborateur introuvable.");
@@ -648,6 +649,8 @@ export async function updateEstablishmentSettings(
 // =============================================================================
 
 export interface FormattedStaffWithSchedules extends ProStaffMember {
+  /** Fiche du gérant : il garde son accès même sans recevoir de clients. */
+  isOwner: boolean;
   schedules: {
     dayOfWeek: number;
     dayName: string;
@@ -664,6 +667,7 @@ export async function getTeamSettings(
     where: { venueId, isActive: true },
     include: {
       user: { select: { email: true, phone: true } },
+      venue: { select: { ownerId: true } },
       schedules: { orderBy: { dayOfWeek: "asc" } },
       clockIns: {
         where: {
@@ -704,8 +708,8 @@ export async function getTeamSettings(
       name: s.name,
       role: s.role,
       avatar: s.avatarUrl || "/images/artisans/avatar-default.webp",
-      email: s.user?.email || "collaborateur@atelierbotanique.fr",
-      phone: s.user?.phone || "06 00 00 00 00",
+      email: s.user?.email ?? "",
+      phone: s.user?.phone ?? "",
       color: s.color,
       presenceToday: {
         plannedStart: todaySchedule?.plannedStart || "09:30",
@@ -720,6 +724,7 @@ export async function getTeamSettings(
         totalLogged: "0h00",
       },
       active: s.isActive,
+      isOwner: s.userId === s.venue.ownerId,
       schedules,
     };
   });
@@ -731,7 +736,7 @@ export async function updateStaffMemberSettings(
   input: UpdateStaffScheduleInput
 ): Promise<FormattedStaffWithSchedules> {
   const staff = await db.staffMember.findFirst({
-    where: { id: staffId, venueId },
+    where: { id: staffId, venueId, isActive: true },
   });
   if (!staff) throw new Error("Collaborateur introuvable.");
 
@@ -784,6 +789,8 @@ export async function createStaffMember(
   input: CreateStaffMemberInput
 ): Promise<FormattedStaffWithSchedules> {
   const created = await db.$transaction(async (tx) => {
+    await lockPlanUsage(tx, venueId);
+    await assertWithinPlanLimit(venueId, "staff", 1, tx);
     const staff = await tx.staffMember.create({
       data: {
         venueId,

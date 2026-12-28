@@ -68,7 +68,7 @@ export async function getProVenueContext(
       select: {
         id: true,
         ownerId: true,
-        staff: sessionUserId ? { where: { userId: sessionUserId }, select: { id: true } } : false,
+        staff: sessionUserId ? { where: { userId: sessionUserId, isActive: true }, select: { id: true } } : false,
       },
     });
     if (venue) {
@@ -163,6 +163,10 @@ const CONFLICT_MESSAGES = {
 
 /** Refuse le rendez-vous si la personne ou la cabine est déjà prise. */
 async function assertAgendaFree(tx: Prisma.TransactionClient, item: Parameters<typeof findAgendaConflict>[1]) {
+  // Relu sous le verrou de l'agenda : la personne a pu être retirée de l'équipe entre-temps
+  if (!(await tx.staffMember.count({ where: { id: item.staffId, venueId: item.venueId, isActive: true } }))) {
+    throw new Error("Cette personne ne fait plus partie de l'équipe. Choisissez quelqu'un d'autre.");
+  }
   const conflict = await findAgendaConflict(tx, item);
   if (conflict) throw new Error(CONFLICT_MESSAGES[conflict]);
 }
@@ -759,7 +763,7 @@ export async function updateStaffPresence(
 
   for (const update of updates) {
     const staff = await db.staffMember.findFirst({
-      where: { id: update.staffId, venueId },
+      where: { id: update.staffId, venueId, isActive: true },
     });
     if (!staff) continue;
 
@@ -857,8 +861,8 @@ export async function getProStaffMembers(venueId: string): Promise<ProStaffMembe
       id: s.id,
       name: s.name,
       role: s.role,
-      email: s.user?.email || "collaborateur@prestalinea.com",
-      phone: s.user?.phone || "",
+      email: s.user?.email ?? "",
+      phone: s.user?.phone ?? "",
       avatar: s.avatarUrl || "/images/artisans/artisan-1.jpg",
       color: s.color || "#82385a",
       active: s.isActive,

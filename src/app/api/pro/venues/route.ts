@@ -45,7 +45,7 @@ export async function GET() {
       // 2. Si aucun salon possédé, vérifier si rattaché comme collaborateur
       if (venues.length === 0) {
         const staffProfiles = await db.staffMember.findMany({
-          where: { userId },
+          where: { userId, isActive: true },
           include: { venue: { include: { activity: true } } },
         });
         venues = staffProfiles.map((sp) => sp.venue).filter(Boolean);
