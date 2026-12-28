@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { BillingIntervalToggle } from "@/components/billing/billing-interval-toggle";
 import { PlanCard } from "@/components/billing/plan-card";
 import { InlineSkeleton } from "@/components/ui/inline-skeleton";
-import { annualDiscountPercent, excessResources, planAudience, planExtras } from "@/modules/billing/format";
+import { annualDiscountPercent, planAudience, planExcess, planExtras, resourceCount, staffCount } from "@/modules/billing/format";
 import type { BillingIntervalValue, PublicPlan, PublicPricing, VenueSubscriptionSummary } from "@/modules/billing/types";
 
 interface PlanPickerProps {
@@ -43,14 +43,26 @@ export function PlanPicker({ pricing, subscription, isLoading, hasError, onRetry
         </button>
       );
     }
-    const excess = plan.id === currentPlanId ? 0 : excessResources(plan, subscription?.usage.resources.used ?? 0);
-    if (excess > 0) {
+    const excess = planExcess(plan, {
+      staff: subscription?.usage.staff.used ?? 0,
+      resources: subscription?.usage.resources.used ?? 0,
+    });
+    const blockers = [
+      ...(excess.staff > 0 ? [{ label: staffCount(excess.staff), href: "/pro/settings/team" }] : []),
+      ...(excess.resources > 0 ? [{ label: resourceCount(excess.resources), href: "/pro/settings/services" }] : []),
+    ];
+    if (plan.id !== currentPlanId && blockers.length > 0) {
       return (
         <p className="text-sm text-neutral-600">
-          Pour le choisir, retirez d&apos;abord {excess} {excess === 1 ? "cabine ou poste" : "cabines ou postes"} dans{" "}
-          <Link href="/pro/settings/services" className="font-semibold text-primary-700 underline underline-offset-2">
-            Prestations
-          </Link>
+          Pour le choisir, retirez d&apos;abord{" "}
+          {blockers.map(({ label, href }, i) => (
+            <Fragment key={href}>
+              {i > 0 && " et "}
+              <Link href={href} className="font-semibold text-primary-700 underline underline-offset-2">
+                {label}
+              </Link>
+            </Fragment>
+          ))}
           .
         </p>
       );

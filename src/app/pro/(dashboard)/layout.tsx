@@ -1,5 +1,6 @@
 import React, { Suspense } from "react";
 import { DashboardHeader } from "@/components/pro-dashboard/header/dashboard-header";
+import { VenueAccess } from "@/components/pro-dashboard/venue-access";
 import { EstablishmentProvider } from "@/contexts/pro-establishment-context";
 import { CompleteProfileBanner } from "@/components/pro-dashboard/onboarding/complete-profile-banner";
 import { SubscriptionBanner } from "@/components/pro-dashboard/subscription/subscription-banner";
@@ -29,7 +30,7 @@ export default function ProDashboardLayout({
         {/* Main Content Area */}
         {/* Hauteur restante sous l'en-tête : chaque page gère son propre défilement */}
         <main className="flex-1 min-h-0 flex flex-col overflow-x-hidden overflow-y-auto">
-          {children}
+          <VenueAccess>{children}</VenueAccess>
         </main>
       </div>
     </EstablishmentProvider>

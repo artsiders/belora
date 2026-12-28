@@ -64,7 +64,7 @@ describe("Limite de cabines et postes", () => {
   it("refuse un forfait trop petit, mais pas de repayer le sien", async () => {
     await choose(big);
     for (const n of [1, 2, 3]) await add(`Cabine ${n}`);
-    await expect(choose(small)).rejects.toThrow(/Retirez-en 1/);
+    await expect(choose(small)).rejects.toThrow(/Retirez d'abord 1 cabine ou poste/);
     expect((await db.venueSubscription.findUniqueOrThrow({ where: { venueId } })).planId).toBe(big);
     // Limite abaissée ensuite par l'administration : le salon garde ses cabines et peut toujours payer
     await db.subscriptionPlan.update({ where: { id: big }, data: { maxResources: 1 } });

@@ -32,6 +32,8 @@ interface EstablishmentContextType {
   establishments: Establishment[];
   isLoading: boolean;
   isLoadingEstablishments: boolean;
+  /** Liste bien reçue, mais vide (à distinguer d'un échec de chargement). */
+  hasNoEstablishment: boolean;
   setCurrentEstablishmentId: (id: string) => void;
   switchEstablishment: (id: string) => void;
   createEstablishment: (payload: {
@@ -58,7 +60,7 @@ export function EstablishmentProvider({ children }: { children: React.ReactNode 
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // Récupération des établissements depuis l'API (100% base de données)
-  const { data: establishments = [], isLoading } = useQuery<Establishment[]>({
+  const { data: establishments = [], isLoading, isSuccess } = useQuery<Establishment[]>({
     queryKey: ["pro", "venues"],
     queryFn: async () => {
       const res = await apiClient.get<{ venues?: Establishment[] }>("/pro/venues");
@@ -139,6 +141,7 @@ export function EstablishmentProvider({ children }: { children: React.ReactNode 
         establishments,
         isLoading,
         isLoadingEstablishments: isLoading,
+        hasNoEstablishment: isSuccess && establishments.length === 0,
         setCurrentEstablishmentId: handleSelectEstablishment,
         switchEstablishment: handleSelectEstablishment,
         createEstablishment: createMutation.mutateAsync,

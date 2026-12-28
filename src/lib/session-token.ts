@@ -19,7 +19,7 @@ export async function refreshSessionToken(token: JWT, refreshProfile = false): P
         lastName: true,
         phone: true,
         ownedVenues: { select: { id: true, slug: true }, take: 1 },
-        staffProfiles: { select: { id: true, venueId: true }, take: 1 },
+        staffProfiles: { where: { isActive: true }, select: { id: true, venueId: true } },
       },
     });
   } catch {
@@ -37,6 +37,12 @@ export async function refreshSessionToken(token: JWT, refreshProfile = false): P
     next.firstName ||= user.firstName;
     next.lastName ||= user.lastName;
     next.phone ||= user.phone;
+  }
+  // Collaborateur retiré de l'équipe : la session déjà ouverte perd l'accès au salon
+  if (next.staffId && !user.staffProfiles.some((p) => p.id === next.staffId)) {
+    next.staffId = null;
+    next.venueId = null;
+    next.venueSlug = null;
   }
   if (!next.venueId && !next.staffId) {
     if (user.ownedVenues[0]) {

@@ -128,14 +128,28 @@ export function commissionDetails(commission: PublicPricing["commission"]): stri
   return lines;
 }
 
-/** Cabines et postes en trop pour ce forfait (0 si tout tient). */
-export function excessResources(plan: Pick<PublicPlan, "maxResources">, used: number): number {
-  return plan.maxResources === null ? 0 : Math.max(0, used - plan.maxResources);
+export interface PlanUsage {
+  staff: number;
+  resources: number;
 }
 
-/** Le forfait le moins cher qui accepte ce nombre de cabines et postes ; à défaut, celui sur devis. */
-export function planForResources(plans: PublicPlan[], count: number): PublicPlan | null {
-  const fitting = plans.filter((p) => excessResources(p, count) === 0);
+const over = (used: number, max: number | null) => (max === null ? 0 : Math.max(0, used - max));
+
+/** Collaborateurs, cabines et postes en trop pour ce forfait (0 si tout tient). */
+export function planExcess(plan: Pick<PublicPlan, "maxStaff" | "maxResources">, used: PlanUsage): PlanUsage {
+  return { staff: over(used.staff, plan.maxStaff), resources: over(used.resources, plan.maxResources) };
+}
+
+/** « 2 collaborateurs », « 1 cabine ou poste » : ce qu'il faut retirer pour tenir dans un forfait. */
+export const staffCount = (n: number) => `${n} collaborateur${n > 1 ? "s" : ""}`;
+export const resourceCount = (n: number) => (n > 1 ? `${n} cabines ou postes` : "1 cabine ou poste");
+
+/** Le forfait le moins cher où tout tient ; à défaut, celui sur devis. */
+export function planWithRoom(plans: PublicPlan[], needed: PlanUsage): PublicPlan | null {
+  const fitting = plans.filter((p) => {
+    const excess = planExcess(p, needed);
+    return excess.staff === 0 && excess.resources === 0;
+  });
   const priced = fitting.filter((p) => !p.isContactSales).sort((a, b) => a.monthlyPriceCents - b.monthlyPriceCents);
   return priced[0] ?? fitting[0] ?? null;
 }
@@ -143,7 +157,7 @@ export function planForResources(plans: PublicPlan[], count: number): PublicPlan
 function resourcesLabel(max: number | null): string {
   if (max === null) return "Cabines et postes illimités";
   if (max === 0) return "Sans cabine ni poste";
-  return max === 1 ? "1 cabine ou poste" : `Jusqu'à ${max} cabines ou postes`;
+  return max === 1 ? resourceCount(1) : `Jusqu'à ${resourceCount(max)}`;
 }
 
 /** Ce qui distingue ce forfait des autres, en plus de la taille : rien si tous offrent la même chose. */

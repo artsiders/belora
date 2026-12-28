@@ -2,26 +2,40 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
-import { Clock, Plus, AlertCircle, RefreshCw, Calendar } from "lucide-react";
+import { Clock, Plus, AlertCircle, RefreshCw, Calendar, UserMinus } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api-client";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { PlanLimitNotice, usePlanLimit } from "@/components/pro-dashboard/subscription/plan-limit-notice";
 import { Badge } from "@/components/pro-dashboard/ui/badge";
 import { Modal } from "@/components/pro-dashboard/ui/modal";
 import { FormInput, Checkbox } from "@/components/pro-dashboard/ui/form-controls";
 import { FormattedStaffWithSchedules } from "@/modules/pro/settings.service";
 
+interface TeamData {
+  team: FormattedStaffWithSchedules[];
+  former: { id: string; name: string; role: string }[];
+  canManage: boolean;
+}
+
+function errorMessage(err: unknown, fallback: string) {
+  const message = err && typeof err === "object" && "error" in err ? (err as { error: unknown }).error : null;
+  return typeof message === "string" ? message : fallback;
+}
+
 export default function TeamSettingsPage() {
   const queryClient = useQueryClient();
 
   const [editingStaff, setEditingStaff] = useState<FormattedStaffWithSchedules | null>(null);
+  const [leavingStaff, setLeavingStaff] = useState<FormattedStaffWithSchedules | null>(null);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [newStaffName, setNewStaffName] = useState("");
   const [newStaffRole, setNewStaffRole] = useState("");
   const [newStaffColor, setNewStaffColor] = useState("#82385a");
 
   const {
-    data: staffList = [],
+    data,
     isLoading,
     isError,
     error,
@@ -29,12 +43,38 @@ export default function TeamSettingsPage() {
   } = useQuery({
     queryKey: ["pro", "settings", "team"],
     queryFn: async () => {
-      const res = await apiClient.get<{ team: FormattedStaffWithSchedules[] }>(
-        "/pro/settings/team"
-      );
-      return res.data.team;
+      const res = await apiClient.get<TeamData>("/pro/settings/team");
+      return res.data;
     },
     staleTime: 60_000,
+  });
+  const staffList = data?.team ?? [];
+  const former = data?.former ?? [];
+  const { subscription, limit, isBlocked } = usePlanLimit("staff", staffList.length);
+
+  const refreshTeam = () => {
+    for (const key of [["pro", "settings", "team"], ["pro", "staff"], ["pro", "services"], ["pro", "subscription"]]) {
+      queryClient.invalidateQueries({ queryKey: key });
+    }
+  };
+
+  const removeMutation = useMutation({
+    mutationFn: (staff: FormattedStaffWithSchedules) => apiClient.delete(`/pro/settings/team/${staff.id}`),
+    onSuccess: (_, staff) => {
+      refreshTeam();
+      toast.success(`${staff.name} ne fait plus partie de l'équipe.`);
+    },
+    onError: (err) => toast.error(errorMessage(err, "Le retrait a échoué. Réessayez.")),
+    onSettled: () => setLeavingStaff(null),
+  });
+
+  const restoreMutation = useMutation({
+    mutationFn: (staff: { id: string; name: string }) => apiClient.post(`/pro/settings/team/${staff.id}/restore`),
+    onSuccess: (_, staff) => {
+      refreshTeam();
+      toast.success(`${staff.name} est de retour dans l'équipe.`);
+    },
+    onError: (err) => toast.error(errorMessage(err, "Le retour a échoué. Réessayez.")),
   });
 
   const updateScheduleMutation = useMutation({
@@ -52,15 +92,11 @@ export default function TeamSettingsPage() {
       return res.data.staffMember;
     },
     onSuccess: (updated) => {
-      queryClient.invalidateQueries({ queryKey: ["pro", "settings", "team"] });
+      refreshTeam();
       toast.success(`Planning de ${updated.name} mis à jour avec succès.`);
       setEditingStaff(null);
     },
-    onError: (err: unknown) => {
-      const msg =
-        err instanceof Error ? err.message : "Erreur lors de la mise à jour.";
-      toast.error(msg);
-    },
+    onError: (err) => toast.error(errorMessage(err, "Erreur lors de la mise à jour.")),
   });
 
   const createStaffMutation = useMutation({
@@ -72,17 +108,13 @@ export default function TeamSettingsPage() {
       return res.data.staffMember;
     },
     onSuccess: (created) => {
-      queryClient.invalidateQueries({ queryKey: ["pro", "settings", "team"] });
+      refreshTeam();
       toast.success(`Collaborateur ${created.name} ajouté.`);
       setIsInviteModalOpen(false);
       setNewStaffName("");
       setNewStaffRole("");
     },
-    onError: (err: unknown) => {
-      const msg =
-        err instanceof Error ? err.message : "Erreur lors de la création.";
-      toast.error(msg);
-    },
+    onError: (err) => toast.error(errorMessage(err, "Erreur lors de la création.")),
   });
 
   const handleDayScheduleChange = (
@@ -223,9 +255,7 @@ export default function TeamSettingsPage() {
                       <p className="text-sm text-neutral-500 font-medium">
                         {staff.role}
                       </p>
-                      <p className="text-sm text-neutral-400 mt-0.5">
-                        {staff.email}
-                      </p>
+                      {staff.email && <p className="text-sm text-neutral-400 mt-0.5">{staff.email}</p>}
                     </div>
                   </div>
 
@@ -257,24 +287,82 @@ export default function TeamSettingsPage() {
                 </div>
 
                 {/* Jours travaillés & Bouton modifier */}
-                <div className="flex items-center justify-between pt-1 text-sm text-neutral-600">
-                  <span className="truncate max-w-[200px]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm text-neutral-600">
+                  <span className="truncate">
                     Jours : <strong>{activeDays || "Aucun jour actif"}</strong>
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setEditingStaff(staff)}
-                    className="btn btn-outline btn-xs flex items-center gap-1"
-                  >
-                    <Calendar className="w-3 h-3 text-neutral-500" />
-                    <span>Modifier planning</span>
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingStaff(staff)}
+                      className="btn btn-outline btn-xs flex items-center gap-1"
+                    >
+                      <Calendar className="w-3 h-3 text-neutral-500" />
+                      <span>Modifier planning</span>
+                    </button>
+                    {data?.canManage && staffList.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setLeavingStaff(staff)}
+                        aria-label={`Retirer ${staff.name} de l'équipe`}
+                        className="btn btn-outline btn-xs flex items-center gap-1"
+                      >
+                        <UserMinus className="w-3 h-3 text-neutral-500" aria-hidden />
+                        <span>Retirer</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );
           })}
         </div>
       )}
+
+      {former.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-base font-bold text-neutral-950">Anciens collaborateurs</h2>
+          <ul className="divide-y divide-neutral-200 rounded-xl border border-neutral-200 bg-white px-5">
+            {former.map((staff) => (
+              <li key={staff.id} className="py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-neutral-900">{staff.name}</p>
+                  <p className="truncate text-sm text-neutral-500">{staff.role}</p>
+                </div>
+                {data?.canManage && (
+                  <button
+                    type="button"
+                    disabled={restoreMutation.isPending}
+                    onClick={() => restoreMutation.mutate(staff)}
+                    aria-label={`Réintégrer ${staff.name}`}
+                    className="btn btn-outline btn-xs shrink-0"
+                  >
+                    Réintégrer
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <ConfirmModal
+        isOpen={leavingStaff !== null}
+        title={`Retirer ${leavingStaff?.name ?? ""} de l'équipe ?`}
+        description={
+          <>
+            Vos clients ne pourront plus réserver avec cette personne. Ses anciens rendez-vous gardent son nom.
+            {leavingStaff?.isOwner
+              ? " C'est votre propre fiche : vous gardez l'accès à cet espace."
+              : leavingStaff?.email && " Son compte n'aura plus accès à cet espace."}
+          </>
+        }
+        confirmLabel="Retirer de l'équipe"
+        tone="danger"
+        isPending={removeMutation.isPending}
+        onConfirm={() => leavingStaff && removeMutation.mutate(leavingStaff)}
+        onClose={() => setLeavingStaff(null)}
+      />
 
       {/* Modale d'Édition du Planning d'un Collaborateur */}
       {editingStaff && (
@@ -374,10 +462,10 @@ export default function TeamSettingsPage() {
         isOpen={isInviteModalOpen}
         onClose={() => setIsInviteModalOpen(false)}
         title="Ajouter un collaborateur"
-        description="Créez la fiche d'un nouvel artisan coiffeur ou membre de l'équipe."
+        description={limit === null ? undefined : `${staffList.length} sur ${limit} avec votre forfait.`}
         maxWidth="sm"
         footer={
-          <div className="flex justify-end gap-2 w-full">
+          isBlocked ? undefined : <div className="flex justify-end gap-2 w-full">
             <button
               type="button"
               onClick={() => setIsInviteModalOpen(false)}
@@ -396,6 +484,9 @@ export default function TeamSettingsPage() {
           </div>
         }
       >
+        {isBlocked ? (
+          <PlanLimitNotice kind="staff" subscription={subscription!} />
+        ) : (
         <form onSubmit={handleCreateStaff} className="space-y-4">
           <FormInput
             label="Nom & Prénom"
@@ -429,6 +520,7 @@ export default function TeamSettingsPage() {
             </div>
           </div>
         </form>
+        )}
       </Modal>
     </div>
   );
