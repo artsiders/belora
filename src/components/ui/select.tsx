@@ -59,6 +59,9 @@ export interface SelectProps<T = string> {
   renderValue?: (option: SelectOption<T>) => React.ReactNode;
 }
 
+/** Options affichées à la fois dans une liste avec recherche. */
+const MAX_SHOWN = 100;
+
 export function Select<T = string>({
   id,
   label,
@@ -113,7 +116,7 @@ export function Select<T = string>({
   }, [options, value]);
 
   // Filtrage selon la recherche
-  const filteredOptions = useMemo(() => {
+  const matchingOptions = useMemo(() => {
     if (!searchQuery.trim()) return options;
     const query = searchQuery.toLowerCase().trim();
     return options.filter((opt) => {
@@ -124,6 +127,13 @@ export function Select<T = string>({
       return Boolean(matchLabel || matchSub || matchBadge || matchDesc);
     });
   }, [options, searchQuery]);
+
+  // Un fichier de milliers de clients figerait la liste : la recherche fait le reste
+  const hiddenCount = searchable ? Math.max(0, matchingOptions.length - MAX_SHOWN) : 0;
+  const filteredOptions = useMemo(
+    () => (hiddenCount ? matchingOptions.slice(0, MAX_SHOWN) : matchingOptions),
+    [matchingOptions, hiddenCount]
+  );
 
   // Regroupement des options si `group` est défini
   const groupedOptions = useMemo(() => {
@@ -561,6 +571,12 @@ export function Select<T = string>({
                         </li>
                       );
                     })
+                  )}
+
+                  {hiddenCount > 0 && (
+                    <li role="presentation" className="px-3 py-2 text-sm text-neutral-500">
+                      {hiddenCount.toLocaleString("fr-FR")} de plus : précisez votre recherche.
+                    </li>
                   )}
 
                   {/* Option de création rapide */}

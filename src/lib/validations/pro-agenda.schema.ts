@@ -8,7 +8,7 @@ export const createProAppointmentSchema = z.object({
   venueId: z.string().optional(),
   clientId: z.string().optional(),
   clientName: z.string().min(2, "Le nom du client est requis (au moins 2 caractères)"),
-  clientPhone: z.string().min(8, "Numéro de téléphone requis"),
+  clientPhone: z.string(),
   clientEmail: z.string().email("Adresse email invalide").optional().or(z.literal("")),
   serviceId: z.string().min(1, "Prestation requise"),
   staffId: z.string().min(1, "Collaborateur requis"),
@@ -18,6 +18,10 @@ export const createProAppointmentSchema = z.object({
   endTime: z.string().regex(/^\d{2}:\d{2}$/, "Format d'heure de fin invalide (HH:mm)").optional(),
   notes: z.string().max(500, "Notes trop longues (max 500 caractères)").optional(),
   price: z.number().nonnegative().optional(),
+}).refine((a) => a.clientPhone.length >= 8 || (a.clientId && !a.clientPhone), {
+  // Une fiche déjà au fichier peut n'avoir qu'un e-mail
+  message: "Numéro de téléphone requis",
+  path: ["clientPhone"],
 });
 
 export type CreateProAppointmentInput = z.infer<typeof createProAppointmentSchema>;

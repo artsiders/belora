@@ -1,5 +1,6 @@
 import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
+import { phoneVariants } from "@/lib/phone";
 import { isHealthVenue } from "@/modules/health/health.service";
 import { formatUtcToLocalParts } from "@/modules/availability/time-utils";
 import { CreateClientInput, UpdateClientInput } from "@/lib/validations/client.schema";
@@ -136,7 +137,7 @@ export async function createClientCRM(
 
   // Vérification de doublon de numéro
   const existing = await db.customerCRM.findFirst({
-    where: { venueId, phone },
+    where: { venueId, phone: { in: phoneVariants(phone) } },
   });
 
   if (existing) {

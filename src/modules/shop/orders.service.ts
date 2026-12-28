@@ -2,6 +2,7 @@ import type { CancelledBy } from "@prisma/client";
 import { randomBytes, randomInt } from "node:crypto";
 import type { Prisma, ProductOrderStatus } from "@prisma/client";
 import { db } from "@/lib/db";
+import { phoneVariants } from "@/lib/phone";
 import { runAfterResponse } from "@/lib/after-response";
 import type { CreateOrderInput, OrderAction } from "@/lib/validations/shop.schema";
 import { OPEN_ORDER_STATUSES } from "./collect";
@@ -18,12 +19,6 @@ const HOUR = 3_600_000;
 const REFERENCE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // sans 0/O ni 1/I
 const newReference = () =>
   `CMD-${Array.from({ length: 6 }, () => REFERENCE_ALPHABET[randomInt(REFERENCE_ALPHABET.length)]).join("")}`;
-
-/** Un même numéro peut avoir été saisi avec ou sans espaces, ou en +33. */
-function phoneVariants(phone: string): string[] {
-  const digits = phone.replace(/[^\d+]/g, "").replace(/^(\+33|0033)/, "0");
-  return [...new Set([phone, digits, digits.replace(/(\d{2})(?=\d)/g, "$1 "), digits.replace(/^0/, "+33")])];
-}
 
 const notify = (orderId: string, kind: OrderEmailKind) => runAfterResponse(() => sendOrderEmail(orderId, kind));
 

@@ -109,7 +109,7 @@ export function ProLanding({ network, demo }: ProLandingProps) {
     {
       question: "Puis-je importer mes clients depuis mon ancien logiciel ?",
       answer:
-        "Il n'y a pas encore d'import automatique. Vous ajoutez vos clients un par un, et une fiche se crée aussi à chaque nouvelle réservation en ligne.",
+        "Oui, depuis un fichier Excel (.xlsx) ou CSV, jusqu'à 5 000 lignes à la fois. Vous vérifiez les colonnes et les doublons avant d'enregistrer. Vos clients importés sont reconnus comme des habitués, pas comme de nouveaux clients.",
     },
     {
       id: "commission",

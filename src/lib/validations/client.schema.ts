@@ -33,7 +33,8 @@ export const updateClientSchema = z.object({
   venueId: z.string().optional(),
   firstName: z.string().min(2).optional(),
   lastName: z.string().min(2).optional(),
-  phone: z.string().min(8).optional(),
+  // Vide : un client importé peut n'avoir qu'un e-mail
+  phone: z.string().min(8, "Numéro de téléphone incomplet").or(z.literal("")).optional(),
   email: z.string().email().optional().or(z.literal("")),
   isVip: z.boolean().optional(),
   notes: z.string().max(1000).optional(),

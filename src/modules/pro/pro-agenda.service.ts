@@ -4,6 +4,7 @@ import { AGENDA_TX, capacityServiceSelect, findAgendaConflict, lockAgenda } from
 import { toProService } from "@/modules/pro/pro-service";
 import { PAYMENT_GRACE_MS, paidOnlineCents } from "@/modules/booking/online-payment";
 import { db } from "@/lib/db";
+import { phoneVariants } from "@/lib/phone";
 import { onBookingCancelled, onBookingMoved } from "@/modules/shop/orders.service";
 import { auth } from "@/lib/auth";
 import { hasAccess, type AccessNeed, type VenueAccess } from "@/modules/pro/access";
@@ -333,7 +334,7 @@ export async function createManualProAppointment(
 
     if (!customer && input.clientPhone) {
       customer = await tx.customerCRM.findFirst({
-        where: { venueId, phone: input.clientPhone },
+        where: { venueId, phone: { in: phoneVariants(input.clientPhone) } },
       });
     }
 
