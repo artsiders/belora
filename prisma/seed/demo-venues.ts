@@ -32,7 +32,7 @@ export interface DemoVenue {
   staff: { name: string; role: string; avatar?: string }[];
   services: { category: string; items: [name: string, minutes: number, price: number, description: string][] }[];
   brand: string;
-  shop: { intro: string; bookingDiscountPercent?: number; prepHours?: number };
+  shop: { intro: string; bookingDiscountPercent?: number; prepHours?: number } | null;
   products: DemoProduct[];
   reviews: [author: string, rating: number, comment: string, reply?: string][];
 }

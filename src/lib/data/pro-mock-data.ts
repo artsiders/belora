@@ -99,6 +99,9 @@ export interface ProAppointment {
   awaitingPayment?: boolean;
   status: "confirmed" | "in_progress" | "completed" | "cancelled" | "no_show";
   isRecurring?: boolean;
+  /** Cabinet de santé : première visite ou suivi, et proche concerné. */
+  visitType?: string;
+  patientName?: string;
   notes?: string;
 }
 

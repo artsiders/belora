@@ -14,9 +14,11 @@ import {
   ShoppingBag,
   Store,
 } from "lucide-react";
+import { useEstablishment } from "@/contexts/pro-establishment-context";
 
 export function SettingsSidebar() {
   const pathname = usePathname();
+  const isHealth = useEstablishment().currentEstablishment?.isHealth;
 
   const isServicesActive = pathname === "/pro/settings/services" || pathname === "/pro/settings";
   const isEstablishmentActive = pathname === "/pro/settings/establishment";
@@ -48,7 +50,7 @@ export function SettingsSidebar() {
           }`}
         >
           <Calendar className="w-4 h-4 shrink-0" />
-          <span>Gestion des prestations</span>
+          <span>{isHealth ? "Consultations" : "Gestion des prestations"}</span>
         </Link>
 
         <Link
@@ -75,6 +77,8 @@ export function SettingsSidebar() {
           <span>Gestion Temps de Travail</span>
         </Link>
 
+        {!isHealth && (
+          <>
         <Link
           href="/pro/settings/products"
           className={`flex items-center gap-2.5 p-2.5 shrink-0 rounded-lg transition-all duration-150 ${
@@ -98,6 +102,8 @@ export function SettingsSidebar() {
           <Store className="w-4 h-4 shrink-0" />
           <span>Boutique en ligne</span>
         </Link>
+          </>
+        )}
 
         <Link
           href="/pro/settings/cash-register"

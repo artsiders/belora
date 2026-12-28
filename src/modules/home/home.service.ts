@@ -52,7 +52,7 @@ export async function getNavigation(): Promise<NavigationData> {
   const [settings, activities, counts, products] = await Promise.all([
     getHomeSettings(),
     listPublicActivities(),
-    db.venue.groupBy({ by: ["activityId"], where: publicVenueWhere() }),
+    db.venue.groupBy({ by: ["activityId"], where: await publicVenueWhere() }),
     anyProducts(),
   ]);
   const used = new Set(counts.map((c) => c.activityId));
@@ -64,13 +64,14 @@ export async function getNavigation(): Promise<NavigationData> {
 
 export async function getHomeData(now = new Date()): Promise<HomeData> {
   const settings = await getHomeSettings();
-  const where = publicVenueWhere();
+  const where = await publicVenueWhere();
   const activities = await listPublicActivities();
   const [allVenues, products, showcase, rows] = await Promise.all([
     db.venue.findMany({ where, select: { city: true, activityId: true } }),
     listMarketplaceProducts({ sort: "selection", page: 1 }, settings.productCount),
+    // Portraits et réalisations : jamais ceux d'un cabinet de santé
     db.venue.findMany({
-      where,
+      where: { AND: [where, { NOT: { activity: { is: { isHealth: true } } } }] },
       orderBy: { createdAt: "asc" },
       take: 50,
       select: {

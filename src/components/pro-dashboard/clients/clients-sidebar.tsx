@@ -12,6 +12,8 @@ import {
   Crown,
   TrendingUp,
 } from "lucide-react";
+import { useEstablishment } from "@/contexts/pro-establishment-context";
+import { capitalize, venueWords } from "@/modules/health/health";
 import { ProClient } from "@/lib/data/pro-mock-data";
 
 export type ClientFilterSegment = "all" | "vip" | "regulars" | "new" | "inactive";
@@ -36,6 +38,8 @@ export function ClientsSidebar({
   onOpenNewClientModal,
   counts,
 }: ClientsSidebarProps) {
+  const isHealth = useEstablishment().currentEstablishment?.isHealth;
+  const words = venueWords(isHealth);
   // Compteurs par segment (serveur), avec repli local
   const totalCount = counts?.all ?? clients.length;
   const vipCount = counts?.vip ?? clients.filter((c) => c.isVip).length;
@@ -52,7 +56,7 @@ export function ClientsSidebar({
   const segments = [
     {
       id: "all" as const,
-      label: "Tous les clients",
+      label: `Tous les ${words.clients}`,
       count: totalCount,
       icon: Users,
     },
@@ -71,7 +75,7 @@ export function ClientsSidebar({
     },
     {
       id: "new" as const,
-      label: "Nouveaux clients",
+      label: `Nouveaux ${words.clients}`,
       count: newCount,
       icon: UserPlus,
     },
@@ -81,7 +85,7 @@ export function ClientsSidebar({
       count: inactiveCount,
       icon: UserX,
     },
-  ];
+  ].filter((s) => !isHealth || s.id !== "vip");
 
   return (
     <aside className="w-64 sm:w-72 bg-white border-e border-neutral-200/90 flex flex-col shrink-0 overflow-y-auto custom-scrollbar select-none">
@@ -89,10 +93,10 @@ export function ClientsSidebar({
       <div className="p-4 border-b border-neutral-200/80 space-y-3">
         <div>
           <h2 className="text-sm font-bold text-neutral-950 uppercase tracking-wider">
-            Fichier Clients &bull; CRM
+            {isHealth ? "Fichier patients" : <>Fichier Clients &bull; CRM</>}
           </h2>
           <p className="text-sm text-neutral-500 mt-0.5">
-            Segmentation & gestion de la patientèle
+            {isHealth ? "Coordonnées et rendez-vous" : "Segmentation et gestion de la clientèle"}
           </p>
         </div>
 
@@ -103,7 +107,7 @@ export function ClientsSidebar({
           className="btn btn-primary btn-sm w-full flex items-center justify-center gap-1.5 shadow-2xs"
         >
           <Plus className="w-4 h-4" />
-          <span>Nouveau client</span>
+          <span>Nouveau {words.client}</span>
         </button>
 
         {/* Recherche rapide */}
@@ -113,7 +117,7 @@ export function ClientsSidebar({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Rechercher un client..."
+            placeholder={`Rechercher un ${words.client}...`}
             className="input input-sm w-full ps-9 text-sm"
           />
         </div>
@@ -122,7 +126,7 @@ export function ClientsSidebar({
       {/* Navigation des segments */}
       <nav className="p-3 space-y-1 text-sm font-semibold flex-1">
         <span className="px-2.5 py-1 text-xs font-bold text-neutral-500 uppercase tracking-wider block">
-          Segments Clients
+          {capitalize(words.clients)}
         </span>
 
         {segments.map((seg) => {
@@ -163,7 +167,7 @@ export function ClientsSidebar({
       </nav>
 
       {/* Synthèse CRM en bas de la sidebar */}
-      <div className="p-4 mt-auto border-t border-neutral-200/80 bg-neutral-50/60 space-y-2.5">
+      {!isHealth && <div className="p-4 mt-auto border-t border-neutral-200/80 bg-neutral-50/60 space-y-2.5">
         <div className="flex items-center gap-2">
           <TrendingUp className="w-4 h-4 text-primary-700" />
           <span className="text-xs font-bold text-neutral-900 uppercase tracking-wider">
@@ -190,7 +194,7 @@ export function ClientsSidebar({
         <div className="text-xs text-neutral-500 text-center pt-1">
           {totalCount} fiches enregistrées dans l&apos;atelier
         </div>
-      </div>
+      </div>}
     </aside>
   );
 }

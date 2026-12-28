@@ -1,5 +1,6 @@
 "use client";
 
+import { capitalize, venueWords } from "@/modules/health/health";
 import React, { useCallback, useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -28,6 +29,8 @@ import { useEstablishment } from "@/contexts/pro-establishment-context";
 import { useVenueOrders } from "@/components/pro-dashboard/shop/shop-queries";
 import { NotificationBell } from "@/components/pro-dashboard/notifications/notification-bell";
 import { NewEstablishmentModal } from "@/components/pro-dashboard/establishment/new-establishment-modal";
+
+type NavItem = { label: string; href: string; icon: typeof ShoppingBag; active: boolean; count?: number };
 
 export function DashboardHeader() {
   const pathname = usePathname();
@@ -80,7 +83,8 @@ export function DashboardHeader() {
 
   const { data: orders } = useVenueOrders("todo");
 
-  const NAV_ITEMS: { label: string; href: string; icon: typeof ShoppingBag; active: boolean; count?: number }[] = [
+  const isHealth = currentEstablishment?.isHealth;
+  const NAV_ITEMS = ([
     {
       label: "Agenda",
       href: "/pro/agenda",
@@ -101,7 +105,7 @@ export function DashboardHeader() {
       count: orders?.counts.todo,
     },
     {
-      label: "Clients",
+      label: capitalize(venueWords(isHealth).clients),
       href: "/pro/clients",
       icon: Users,
       active: pathname.startsWith("/pro/clients"),
@@ -112,7 +116,7 @@ export function DashboardHeader() {
       icon: Settings,
       active: pathname.startsWith("/pro/settings"),
     },
-  ];
+  ] as NavItem[]).filter((item) => !isHealth || item.href !== "/pro/orders");
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white border-b border-neutral-200/90 shadow-2xs select-none">

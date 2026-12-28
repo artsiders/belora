@@ -34,8 +34,8 @@ export interface VenueSearchPage {
 
 const contains = (value: string) => ({ contains: value, mode: "insensitive" as const });
 
-export function searchWhere({ category, location, q }: VenueSearchQuery): Prisma.VenueWhereInput[] {
-  const where: Prisma.VenueWhereInput[] = [publicVenueWhere()];
+export async function searchWhere({ category, location, q }: VenueSearchQuery): Promise<Prisma.VenueWhereInput[]> {
+  const where: Prisma.VenueWhereInput[] = [await publicVenueWhere()];
   if (location) where.push({ OR: [{ city: contains(location) }, { address: contains(location) }, { postalCode: contains(location) }] });
   if (category) {
     // Le métier déclaré fait foi ; les mots-clés ne servent qu'aux salons qui ne l'ont pas encore choisi
@@ -51,6 +51,7 @@ export function searchWhere({ category, location, q }: VenueSearchQuery): Prisma
       OR: [
         { name: contains(q) }, { tagline: contains(q) }, { description: contains(q) }, { city: contains(q) },
         { activity: { is: { name: contains(q) } } },
+        { healthDetails: { path: ["specialty"], string_contains: q, mode: "insensitive" } },
         { services: { some: { isActive: true, name: contains(q) } } },
       ],
     });
@@ -66,7 +67,7 @@ const SELECT = {
 
 export async function searchVenues(query: VenueSearchQuery, limit = SEARCH_PAGE_SIZE): Promise<VenueSearchPage> {
   const withProducts = await venueIdsWithProducts();
-  const where = { AND: [...searchWhere(query), ...(query.shop ? [{ id: { in: [...withProducts] } }] : [])] };
+  const where = { AND: [...(await searchWhere(query)), ...(query.shop ? [{ id: { in: [...withProducts] } }] : [])] };
   const { date, page } = query;
   const orderBy: Prisma.VenueOrderByWithRelationInput[] = [{ reviews: { _count: "desc" } }, { createdAt: "asc" }, { id: "asc" }];
   const skip = (page - 1) * limit;

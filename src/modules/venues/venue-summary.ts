@@ -1,3 +1,4 @@
+import { readHealthDetails } from "@/modules/health/health";
 import type { Prisma } from "@prisma/client";
 import { AvailabilityService } from "@/modules/availability/availability.service";
 
@@ -15,6 +16,7 @@ export interface VenueSummary {
   name: string;
   city: string;
   activity: string | null;
+  isHealth: boolean;
   image: string | null;
   /** null : aucun avis. */
   rating: number | null;
@@ -25,7 +27,8 @@ export interface VenueSummary {
 
 export const VENUE_SUMMARY_SELECT = {
   id: true, slug: true, name: true, city: true, images: true, timezone: true, onlineBookingEnabled: true,
-  activity: { select: { name: true } },
+  activity: { select: { name: true, isHealth: true } },
+  healthDetails: true,
   reviews: { select: { rating: true } },
   services: { where: { isActive: true }, select: { id: true, priceCents: true, durationMinutes: true } },
 } satisfies Prisma.VenueSelect;
@@ -48,8 +51,12 @@ export async function findNextSlot(venue: Pick<SummaryRow, "id" | "timezone" | "
 }
 
 export async function summarizeVenue(v: SummaryRow, now = new Date()): Promise<VenueSummary> {
+  // Pas d'avis public sur un professionnel de santé
+  const reviews = v.activity?.isHealth ? [] : v.reviews;
+  // « Dermatologie » situe mieux que « Médecin »
+  const specialty = v.activity?.isHealth && readHealthDetails(v.healthDetails).specialty;
   return {
-    id: v.id, slug: v.slug, name: v.name, city: v.city, activity: v.activity?.name ?? null, image: v.images[0] ?? null,
-    rating: averageRating(v.reviews), reviewCount: v.reviews.length, fromCents: lowestPrice(v.services), nextSlot: await findNextSlot(v, now),
+    id: v.id, slug: v.slug, name: v.name, city: v.city, activity: specialty || (v.activity?.name ?? null), isHealth: v.activity?.isHealth ?? false, image: v.images[0] ?? null,
+    rating: averageRating(reviews), reviewCount: reviews.length, fromCents: lowestPrice(v.services), nextSlot: await findNextSlot(v, now),
   };
 }

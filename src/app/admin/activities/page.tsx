@@ -9,6 +9,7 @@ import { ActivityFormModal, ADMIN_ACTIVITIES_KEY } from "@/components/admin/acti
 import { AdminPageHeader } from "@/components/admin/ui/admin-page-header";
 import { ACTIVITIES_KEY } from "@/components/activities/use-activities";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { ToggleSwitch } from "@/components/pro-dashboard/ui/form-controls";
 import { LoadError } from "@/components/ui/load-error";
 import type { AdminActivity } from "@/modules/activities/activity.service";
 import { vatLabel } from "@/modules/activities/vat";
@@ -17,6 +18,7 @@ import { vatLabel } from "@/modules/activities/vat";
 function particularities(a: AdminActivity) {
   const list: string[] = [];
   if (!a.isActive) list.push("Masqué");
+  if (a.isHealth) return [...list, "Métier de santé, numéro vérifié avant publication"].join(", ");
   if (a.requiresApproval) list.push("Validation avant publication");
   if (!a.shopAllowed) list.push("Pas de boutique");
   if (!a.clientNotes) list.push("Pas de message du client");
@@ -32,8 +34,17 @@ export default function AdminActivitiesPage() {
   const [toDelete, setToDelete] = useState<AdminActivity | null>(null);
   const { data, isError, refetch, isFetching } = useQuery({
     queryKey: ADMIN_ACTIVITIES_KEY,
-    queryFn: async () => (await apiClient.get<{ activities: AdminActivity[]; unassigned: number }>("/admin/activities")).data,
+    queryFn: async () => (await apiClient.get<{ activities: AdminActivity[]; unassigned: number; healthEnabled: boolean }>("/admin/activities")).data,
     staleTime: 30_000,
+  });
+  const toggleHealth = useMutation({
+    mutationFn: async (enabled: boolean) => apiClient.patch("/admin/health", { enabled }),
+    onSuccess: (_, enabled) => {
+      toast.success(enabled ? "Les cabinets de santé sont visibles." : "Les cabinets de santé sont masqués.");
+      queryClient.invalidateQueries({ queryKey: ADMIN_ACTIVITIES_KEY });
+      queryClient.invalidateQueries({ queryKey: ACTIVITIES_KEY });
+    },
+    onError: (err: ApiErrorResponse) => toast.error(err.error),
   });
   const remove = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`/admin/activities/${id}`),
@@ -69,6 +80,17 @@ export default function AdminActivitiesPage() {
             <p className="text-sm text-neutral-700">
               {data.unassigned} établissement{data.unassigned > 1 ? "s n'ont" : " n'a"} pas encore choisi de métier. En attendant, la recherche se fie au nom de leurs prestations.
             </p>
+          )}
+          {data.activities.some((a) => a.isHealth) && (
+            <div className="bg-white rounded-xl border border-neutral-200 p-5">
+              <ToggleSwitch
+                label="Cabinets de santé visibles du public"
+                description="Désactivé, ils disparaissent du site et ne prennent plus de rendez-vous en ligne. Avant d'accueillir de vrais patients, faites confirmer par un juriste si un hébergement certifié est obligatoire."
+                checked={data.healthEnabled}
+                disabled={toggleHealth.isPending}
+                onChange={(v) => toggleHealth.mutate(v)}
+              />
+            </div>
           )}
           <div className="relative bg-white rounded-xl border border-neutral-200 overflow-x-auto">
             <table className="w-full text-sm">

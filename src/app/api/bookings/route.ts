@@ -35,6 +35,8 @@ export async function POST(request: Request) {
       clientEmail,
       clientPhone,
       notes,
+      visitType,
+      patientName,
       source,
       products,
     } = parseResult.data;
@@ -52,6 +54,8 @@ export async function POST(request: Request) {
         phone: clientPhone,
       },
       notes,
+      visitType,
+      patientName,
       userId: session?.user?.id || null,
       channel: source === "direct" ? "DIRECT_LINK" : "MARKETPLACE",
     });

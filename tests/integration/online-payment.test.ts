@@ -143,7 +143,7 @@ describe("Paiement en ligne d'un rendez-vous", () => {
   });
 
   it("ne demande rien en réel tant que le salon ne peut pas être versé, ni sans clés", async () => {
-    const venue = { onlinePaymentMode: "FULL", depositScope: "ALL_SERVICES", depositPercentage: 30, stripeAccountId: "acct_mock_1", stripeChargesEnabled: true } as const;
+    const venue = { onlinePaymentMode: "FULL", depositScope: "ALL_SERVICES", depositPercentage: 30, stripeAccountId: "acct_mock_1", stripeChargesEnabled: true, activity: null } as const;
     expect(venuePaymentPolicy(venue, "LIVE").mode).toBe("NONE");
     expect(venuePaymentPolicy({ ...venue, stripeAccountId: "acct_1" }, "LIVE").mode).toBe("FULL");
     process.env.PAYMENT_MODE = "LIVE";

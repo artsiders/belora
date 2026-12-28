@@ -10,6 +10,7 @@ import { MainNav } from "@/components/layout/main-nav";
 import { cancellationLabel, InfoPanel, ProductsPanel, ReviewsPanel, ServicesPanel, TeamPanel } from "@/components/venues/venue-panels";
 import { VenueTabs, type VenueTab } from "@/components/venues/venue-tabs";
 import { Rating } from "@/components/venues/venue-tile";
+import { capitalize, HEALTH_SECTORS, venueWords, type HealthDetails } from "@/modules/health/health";
 import { mediaUrl } from "@/modules/media/limits";
 import { getPublicShop } from "@/modules/shop/shop.service";
 import { slotLabel, wholeEuros } from "@/modules/venues/format";
@@ -25,7 +26,7 @@ const loadVenue = cache(async (slug: string) => getVenuePage(slug));
 export async function generateMetadata({ params }: VenuePageProps): Promise<Metadata> {
   await connection();
   const venue = await loadVenue((await params).slug);
-  if (!venue) return { title: "Salon introuvable", robots: { index: false } };
+  if (!venue) return { title: "Établissement introuvable", robots: { index: false } };
   return {
     title: [venue.name, venue.activity?.name, venue.city].filter(Boolean).join(", "),
     description: venue.tagline || venue.description?.slice(0, 160) || `Prenez rendez-vous chez ${venue.name}, à ${venue.city}.`,
@@ -64,7 +65,7 @@ async function VenueContent({ params }: VenuePageProps) {
   const serviceCount = venue.categories.reduce((acc, c) => acc + c.services.length, 0);
   // Un onglet vide ne s'affiche pas
   const tabs: VenueTab[] = [
-    { id: "prestations", label: "Prestations", count: serviceCount || undefined, content: <ServicesPanel venue={venue} /> },
+    { id: "prestations", label: capitalize(venueWords(venue.isHealth).services), count: serviceCount || undefined, content: <ServicesPanel venue={venue} /> },
     ...(hasShop ? [{ id: "produits", label: "Produits", count: shop.products.length, content: <ProductsPanel shop={shop} city={venue.city} /> }] : []),
     ...(venue.staff.length ? [{ id: "equipe", label: "Équipe", count: venue.staff.length, content: <TeamPanel staff={venue.staff} /> }] : []),
     ...(venue.reviewCount ? [{ id: "avis", label: "Avis", count: venue.reviewCount, content: <ReviewsPanel reviews={venue.reviews} /> }] : []),
@@ -94,6 +95,7 @@ async function VenueContent({ params }: VenuePageProps) {
             <Rating rating={venue.rating} count={venue.reviewCount} />
           </div>
           {venue.tagline && <p className="mt-1 text-base text-neutral-700">{venue.tagline}</p>}
+          {venue.health && <p className="mt-1 text-sm text-neutral-700">{healthSummary(venue.health)}</p>}
           <p className="mt-1 text-sm text-neutral-500">{venue.address}</p>
         </header>
 
@@ -118,6 +120,8 @@ async function VenueContent({ params }: VenuePageProps) {
     </>
   );
 }
+
+const healthSummary = (h: HealthDetails) => [h.sector && HEALTH_SECTORS[h.sector], h.vitaleCard && "Carte Vitale acceptée"].filter(Boolean).join(" · ");
 
 /** Une grande photo, puis une ou deux à côté. */
 function Gallery({ images, name }: { images: string[]; name: string }) {
@@ -146,7 +150,7 @@ function BookingAction({ venue, block }: { venue: VenuePageData; block?: boolean
   }
   return venue.phone ? (
     <a href={`tel:${venue.phone.replace(/\s/g, "")}`} className={className}>
-      Appeler le salon
+      Appeler {venueWords(venue.isHealth).theVenue}
     </a>
   ) : null;
 }
@@ -166,7 +170,7 @@ function BookingSummary({ venue }: { venue: VenuePageData }) {
         </p>
       )}
       <BookingAction venue={venue} block />
-      {venue.onlineBookingEnabled && (
+      {venue.onlineBookingEnabled && !venue.isHealth && (
         <Link href={`/book/${venue.slug}?gift=true`} className="btn btn-outline btn-block">
           Offrir une prestation
         </Link>

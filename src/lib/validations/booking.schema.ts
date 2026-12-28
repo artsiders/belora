@@ -25,6 +25,9 @@ export const createBookingSchema = z.object({
     .optional()
     .or(z.literal("")),
   notes: z.string().max(500, "Les notes ne peuvent pas dépasser 500 caractères").optional(),
+  // Cabinets de santé seulement ; aucun motif médical n'est demandé
+  visitType: z.enum(["FIRST", "FOLLOW_UP"]).optional(),
+  patientName: z.string().trim().max(80, "Nom du patient : 80 caractères maximum").optional(),
   // Origine publique : "direct" = lien partagé par le salon (aucune commission d'acquisition)
   source: z.enum(["marketplace", "direct"]).optional(),
   // Produits de la boutique à remettre pendant le rendez-vous

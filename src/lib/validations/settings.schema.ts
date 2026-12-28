@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_VENUE_IMAGES } from "@/modules/media/limits";
+import { healthDetailsSchema } from "@/modules/health/health";
 import { vatRateSchema } from "./activity.schema";
 import { isValidFrenchVat, isValidSiret, normalizeDigits } from "./fr-business";
 
@@ -108,6 +109,7 @@ export const updateEstablishmentSchema = z.object({
   bufferMinutes: z.number().int().min(0).max(120),
   allowStaffChoice: z.boolean(),
   openingHours: z.array(establishmentOpeningHourSchema).length(7).optional(),
+  health: healthDetailsSchema.nullable().optional(),
   closures: z.array(establishmentClosureSchema).max(60, "60 fermetures maximum").optional(),
 });
 

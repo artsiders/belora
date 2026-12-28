@@ -27,6 +27,8 @@ import {
   ProClient,
 } from "@/lib/data/pro-mock-data";
 
+import { useEstablishment } from "@/contexts/pro-establishment-context";
+import { capitalize, venueWords } from "@/modules/health/health";
 import { toast } from "sonner";
 
 interface AppointmentModalProps {
@@ -62,6 +64,8 @@ export function AppointmentModal({
   onStatusChange,
   onNavigateToCheckout,
 }: AppointmentModalProps) {
+  const isHealth = useEstablishment().currentEstablishment?.isHealth;
+  const words = venueWords(isHealth);
   // Liste locale des clients pour création instantanée
   const [localClients, setLocalClients] = useState<ProClient[]>(clientsList);
   const [isQuickAddClientOpen, setIsQuickAddClientOpen] = useState(false);
@@ -250,7 +254,9 @@ export function AppointmentModal({
                   <h4 className="font-bold text-neutral-950 text-base">
                     {appointment.clientName}
                   </h4>
-                  <p className="text-sm text-neutral-500">Client habitué</p>
+                  <p className="text-sm text-neutral-500">
+                    {[appointment.visitType, appointment.patientName && `Patient : ${appointment.patientName}`].filter(Boolean).join(" · ") || (appointment.isRecurring ? `${capitalize(words.client)} habitué` : `Nouveau ${words.client}`)}
+                  </p>
                 </div>
               </div>
 
@@ -260,7 +266,7 @@ export function AppointmentModal({
                 )}`}
                 className="text-sm text-primary-700 font-semibold hover:underline"
               >
-                Voir fiche CRM &rarr;
+                Voir la fiche &rarr;
               </Link>
             </div>
 
@@ -340,7 +346,7 @@ export function AppointmentModal({
             )}
 
             <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-sm font-bold text-neutral-950">
-              <span>Solde restant à percevoir au salon</span>
+              <span>Solde restant à percevoir {words.atVenue}</span>
               <span className="text-base tabular-nums text-primary-800">
                 {remainingToPay} €
               </span>
@@ -366,7 +372,7 @@ export function AppointmentModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Nouveau Rendez-vous"
-      description="Planifier manuellement un rituel pour un client au salon ou par téléphone."
+      description={isHealth ? "Pour un patient au cabinet ou par téléphone." : "Planifier manuellement un rituel pour un client au salon ou par téléphone."}
       maxWidth="lg"
       footer={
         <div className="flex items-center justify-end gap-3 w-full">
@@ -474,12 +480,12 @@ export function AppointmentModal({
 
         {/* Choix du client avec recherche et création rapide */}
         <Select
-          label="Client"
+          label={capitalize(words.client)}
           required
           searchable
           searchPlaceholder="Rechercher par prénom, nom ou 06..."
           creatable
-          createPrompt="Créer le client express"
+          createPrompt={`Créer le ${words.client}`}
           onCreateNew={handleStartQuickClient}
           value={selectedClientId}
           onChange={(val) => setSelectedClientId(val)}
@@ -564,13 +570,13 @@ export function AppointmentModal({
           {/* Note sur l'encaissement */}
           <div className="flex flex-col justify-end pb-1 text-xs text-neutral-500">
             <span className="font-semibold text-neutral-800">
-              Règlement en salon
+              Règlement {words.atVenue}
             </span>
             <span>Paiement intégral lors de l&apos;encaissement en caisse POS</span>
           </div>
         </div>
 
-        {/* Notes complémentaires */}
+        {!isHealth && (
         <FormInput
           type="text"
           label="Notes ou consignes particulières (optionnel)"
@@ -578,6 +584,7 @@ export function AppointmentModal({
           value={customNotes}
           onChange={(e) => setCustomNotes(e.target.value)}
         />
+        )}
 
         {/* Synthèse en temps réel du rendez-vous */}
         {activeService && activeClient && activeStaff && (
@@ -612,7 +619,7 @@ export function AppointmentModal({
                 )}
               </div>
               <Badge variant="success" size="sm">
-                En salon
+                {capitalize(words.atVenue)}
               </Badge>
             </div>
           </motion.div>

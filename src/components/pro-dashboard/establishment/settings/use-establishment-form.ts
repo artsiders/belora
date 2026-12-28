@@ -11,6 +11,7 @@ export function toPayload(form: FormattedEstablishment): UpdateEstablishmentInpu
     activityId: form.activityId,
     serviceVatRateBps: form.serviceVatRateBps as UpdateEstablishmentInput["serviceVatRateBps"],
     images: form.images,
+    health: form.health ?? undefined,
     description: form.description,
     siret: form.siret,
     vatNumber: form.vatNumber,

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { CityCard } from "@/components/cards";
+import { venueWords } from "@/modules/health/health";
 import { mediaUrl } from "@/modules/media/limits";
 import { plural } from "@/modules/venues/format";
 import type { CategoryPageData } from "@/modules/venues/category-page.service";
@@ -16,11 +17,11 @@ export function CategoryCities({ activity, cities }: Pick<CategoryPageData, "act
     <section className="py-10 sm:py-14 bg-white border-y border-primary-200/80" aria-labelledby="cities-heading">
       <div className="container-belora">
         <h2 id="cities-heading" className="mb-7 sm:mb-9 text-xl sm:text-2xl lg:text-3xl font-bold text-neutral-950">
-          Trouver un salon <span className="text-primary-600">dans votre ville</span>
+          Trouver un {venueWords(activity.isHealth).venue} <span className="text-primary-600">dans votre ville</span>
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-8">
           {(showAll ? cities : cities.slice(0, SHOWN)).map((c) => (
-            <CityCard key={c.name} city={{ name: c.name, count: plural(c.venueCount, "salon"), image: c.image ? mediaUrl(c.image) : undefined }} categorySlug={activity.slug} />
+            <CityCard key={c.name} city={{ name: c.name, count: plural(c.venueCount, venueWords(activity.isHealth).venue), image: c.image ? mediaUrl(c.image) : undefined }} categorySlug={activity.slug} />
           ))}
         </div>
         {cities.length > SHOWN && (

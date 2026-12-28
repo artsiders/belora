@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstablishment } from "@/contexts/pro-establishment-context";
 import React, { useState } from "react";
 import { Modal } from "@/components/pro-dashboard/ui/modal";
 import {
@@ -90,6 +91,7 @@ function ServiceEditInnerForm({
   const [breakStart, setBreakStart] = useState(service?.breakStartMinutes?.toString() ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [priceEuros, setPriceEuros] = useState(service?.priceEuros || 50);
+  const isHealth = useEstablishment().currentEstablishment?.isHealth;
   const [depositRequired, setDepositRequired] = useState(
     service ? service.depositRequired : false
   );
@@ -215,6 +217,7 @@ function ServiceEditInnerForm({
       </div>
 
       {/* Acompte en ligne */}
+      {!isHealth && (
       <div className="p-3.5 rounded-lg border border-neutral-200 bg-neutral-50/60 space-y-3">
         <FormCheckbox
           label="Exiger un acompte à la réservation en ligne"
@@ -236,6 +239,7 @@ function ServiceEditInnerForm({
           </div>
         )}
       </div>
+      )}
 
       {/* Personnes habilitées */}
       <fieldset className="space-y-2">

@@ -1,3 +1,4 @@
+import { venueWords } from "@/modules/health/health";
 import { Suspense } from "react";
 import { shareMetadata } from "@/lib/share-metadata";
 import type { Metadata } from "next";
@@ -34,8 +35,8 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
   const cities = data.cities.slice(0, 4).map((c) => c.name).join(", ");
   return {
     title: `${data.activity.name} : réserver en ligne`,
-    description: `Comparez les salons${cities ? ` à ${cities}` : ""}, leurs prestations et leurs tarifs, puis réservez en ligne.`,
-    ...shareMetadata(categoryText(slug).heroImage),
+    description: `Comparez les ${venueWords(data.activity.isHealth).venues}${cities ? ` à ${cities}` : ""}, leurs ${venueWords(data.activity.isHealth).services} et leurs tarifs, puis réservez en ligne.`,
+    ...shareMetadata(categoryText(slug, data.activity.isHealth).heroImage),
   };
 }
 
@@ -65,7 +66,7 @@ async function CategoryContent({ params }: CategoryPageProps) {
   const { slug } = await params;
   const [data, hasProducts] = await Promise.all([loadCategory(slug), sellsProducts()]);
   if (!data) notFound();
-  const text = categoryText(slug);
+  const text = categoryText(slug, data.activity.isHealth);
   return (
     <>
       <CategorySwitcher activities={data.activities} currentSlug={slug} withProducts={hasProducts} />
@@ -74,7 +75,7 @@ async function CategoryContent({ params }: CategoryPageProps) {
       <CategoryCities activity={data.activity} cities={data.cities} />
       <CategoryEditorial text={text} data={data} />
       <CategoryGuide guide={text.guide} activity={data.activity} />
-      <CategoryProCta image={text.proImage} />
+      <CategoryProCta image={text.proImage} isHealth={data.activity.isHealth} />
     </>
   );
 }

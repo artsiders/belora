@@ -421,7 +421,7 @@ export function AccountClient() {
             </div>
           </div>
           <div>
-            <p className="text-sm font-bold text-emerald-800">Au salon</p>
+            <p className="text-sm font-bold text-emerald-800">Sur place</p>
             <p className="text-xs text-neutral-500">Sauf acompte demandé à la réservation</p>
           </div>
         </div>
@@ -612,7 +612,7 @@ export function AccountClient() {
 
                     <p className="text-sm text-neutral-700 font-medium flex items-center gap-1.5">
                       <MapPin className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                      <span>{app.venueName} &bull; avec {app.artisanName}</span>
+                      <span>{app.venueName} &bull; avec {app.artisanName}{app.patientName && `, pour ${app.patientName}`}</span>
                     </p>
 
                     <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-neutral-600 pt-1">
@@ -668,7 +668,7 @@ export function AccountClient() {
                       href={`/venue/${app.venueSlug}`}
                       className="btn btn-outline btn-xs"
                     >
-                      Fiche salon
+                      {app.isHealth ? "Fiche cabinet" : "Fiche salon"}
                     </Link>
 
                     <button
@@ -755,7 +755,8 @@ export function AccountClient() {
                         {app.venueName} &bull; {app.date}
                       </p>
                       <p className="text-xs text-neutral-500">
-                        Réalisé par {app.artisanName}
+                        {app.isHealth ? "Avec" : "Réalisé par"} {app.artisanName}
+                        {app.patientName && `, pour ${app.patientName}`}
                       </p>
                     </div>
                   </div>
@@ -766,7 +767,7 @@ export function AccountClient() {
                     </span>
 
                     <div className="flex items-center gap-2">
-                      {app.status === "completed" && !app.hasReview && (
+                      {app.status === "completed" && !app.hasReview && !app.isHealth && (
                         <button
                           type="button"
                           onClick={() => setBookingToReview(app)}
@@ -1036,7 +1037,7 @@ export function AccountClient() {
                   ? bookingToCancel.depositAmount > 0
                     ? `Les ${euros(bookingToCancel.depositCents)} payés en ligne vous seront remboursés sur la carte utilisée.`
                     : "Rien n'a été prélevé : vous n'avez rien à régler."
-                  : `Ce salon demande d'être prévenu au moins ${bookingToCancel.cancellationDelayHours}h avant. ${
+                  : `${bookingToCancel.isHealth ? "Ce cabinet" : "Ce salon"} demande d'être prévenu au moins ${bookingToCancel.cancellationDelayHours}h avant. ${
                       bookingToCancel.depositAmount > 0
                         ? `Le salon gardera les ${euros(bookingToCancel.depositCents)} payés en ligne.`
                         : "Rien n'a été prélevé, mais pensez à l'appeler."

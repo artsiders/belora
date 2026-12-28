@@ -77,6 +77,7 @@ export async function GET() {
       cancellationDelayHours: v.cancellationDelayHours,
       status: v.status,
       serviceVatRateBps: serviceVatRate(v),
+      isHealth: v.activity?.isHealth ?? false,
     }));
 
     return NextResponse.json({ venues: formattedVenues });

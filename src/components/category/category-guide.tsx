@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { venueWords } from "@/modules/health/health";
 import type { CategoryText } from "@/lib/data/categories";
 import type { CategoryPageData } from "@/modules/venues/category-page.service";
 
@@ -25,11 +26,20 @@ export function CategoryGuide({ guide, activity }: { guide: CategoryText["guide"
         </div>
         <div className="mt-9 pt-5 border-t border-neutral-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
+            {activity.isHealth ? (
+              <>
+                <h3 className="text-sm sm:text-base font-bold text-neutral-950">En cas d&apos;urgence</h3>
+                <p className="text-sm text-neutral-600">N&apos;attendez pas un rendez-vous : appelez le 15 ou le 112.</p>
+              </>
+            ) : (
+              <>
             <h3 className="text-sm sm:text-base font-bold text-neutral-950">Des avis de clients</h3>
             <p className="text-sm text-neutral-600">Un avis ne peut être laissé qu&apos;après un rendez-vous dans le salon.</p>
+              </>
+            )}
           </div>
           <Link href={`/search?category=${activity.slug}`} className="text-sm font-semibold text-primary-700 hover:underline underline-offset-4">
-            Comparer les salons
+            Comparer les {venueWords(activity.isHealth).venues}
           </Link>
         </div>
       </div>

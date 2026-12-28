@@ -24,6 +24,8 @@ interface NewClientModalProps {
   isOpen: boolean;
   onClose: () => void;
   onClientCreated: (client: ProClient) => void;
+  /** Cabinet de santé : identité et coordonnées seulement. */
+  isHealth?: boolean;
   isCreating?: boolean;
   onCreateClientAction?: (payload: {
     firstName: string;
@@ -39,6 +41,7 @@ export function NewClientModal({
   isOpen,
   onClose,
   onClientCreated,
+  isHealth = false,
   isCreating = false,
   onCreateClientAction,
 }: NewClientModalProps) {
@@ -111,8 +114,8 @@ export function NewClientModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Créer une fiche client"
-      description="Ajouter un nouveau client au fichier CRM de l'atelier."
+      title={isHealth ? "Créer une fiche patient" : "Créer une fiche client"}
+      description={isHealth ? "Identité et coordonnées, sans information médicale." : "Ajouter un nouveau client au fichier CRM de l'atelier."}
       maxWidth="md"
       footer={
         <div className="flex items-center justify-end gap-3 w-full">
@@ -128,7 +131,7 @@ export function NewClientModal({
             onClick={handleSubmit}
             className="btn btn-primary btn-sm"
           >
-            Créer la fiche client
+            Créer la fiche
           </button>
         </div>
       }
@@ -217,6 +220,8 @@ export function NewClientModal({
           />
         </div>
 
+        {!isHealth && (
+          <>
         <FormCheckbox
           label="Statut Client Privilégié / VIP"
           description="Affiche un indicateur discret sur l'agenda et la caisse."
@@ -247,6 +252,8 @@ export function NewClientModal({
             ))}
           </div>
         </div>
+          </>
+        )}
       </form>
     </Modal>
   );

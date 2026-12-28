@@ -1,3 +1,4 @@
+import { visitTypeLabel } from "@/modules/health/health";
 import { paidOnlineCents } from "@/modules/booking/online-payment";
 import { Resend } from "resend";
 import { PaymentStatus } from "@prisma/client";
@@ -91,7 +92,7 @@ async function loadBookingEmailData(bookingId: string): Promise<BookingEmailData
   const booking = await db.booking.findUnique({
     where: { id: bookingId },
     include: {
-      venue: true,
+      venue: { include: { activity: { select: { isHealth: true } } } },
       customer: true,
       items: { include: { service: true, staff: true }, orderBy: { startTime: "asc" } },
     },
@@ -127,6 +128,9 @@ async function loadBookingEmailData(bookingId: string): Promise<BookingEmailData
     paidOnlineCents: paidCents,
     remainingCents: Math.max(0, booking.totalPriceCents - paidCents),
     cancellationDelayHours: booking.venue.cancellationDelayHours,
+    isHealth: booking.venue.activity?.isHealth ?? false,
+    visitType: visitTypeLabel(booking.visitType),
+    patientName: booking.patientName,
   };
 }
 

@@ -3,6 +3,7 @@
  * Chaque gabarit fournit le contenu ; l'en-tête et le pied de page viennent de layout.ts.
  * Toutes les données saisies par les utilisateurs passent par esc().
  */
+import { venueWords } from "@/modules/health/health";
 import {
   renderEmailLayout,
   emailHeading,
@@ -43,6 +44,10 @@ export interface BookingEmailData {
   paidOnlineCents: number;
   remainingCents: number;
   cancellationDelayHours: number;
+  /** Cabinet de santé : vocabulaire adapté, première visite ou suivi, proche concerné. */
+  isHealth?: boolean;
+  visitType?: string;
+  patientName?: string | null;
 }
 
 export interface RenderedEmail {
@@ -79,6 +84,8 @@ function appointmentRows(data: BookingEmailData): string {
     { label: "Heure", value: esc(data.timeFormatted) },
   ];
   if (data.staffName) rows.push({ label: "Avec", value: esc(data.staffName) });
+  if (data.visitType) rows.push({ label: "Type", value: esc(data.visitType) });
+  if (data.patientName) rows.push({ label: "Patient", value: esc(data.patientName) });
   rows.push({ label: "Référence", value: esc(data.reference) });
   return emailRows(rows, { separated: true });
 }
@@ -118,7 +125,7 @@ export function renderBookingConfirmationEmail(data: BookingEmailData): Rendered
     ),
     venueCard(data),
     appointmentRows(data),
-    emailSectionTitle("Vos prestations"),
+    emailSectionTitle(data.isHealth ? "Votre consultation" : "Vos prestations"),
     servicesRows(data),
     paymentRows(data),
     emailButton("Gérer mon rendez-vous", appUrl("/account")),
@@ -148,12 +155,12 @@ export function renderBookingReminderEmail(data: BookingEmailData): RenderedEmai
       `Petit rappel de votre rendez-vous chez <strong>${esc(data.venueName)}</strong> le <strong>${esc(data.dateFormatted)}</strong> à <strong>${esc(data.timeFormatted)}</strong>.`
     ),
     venueCard(data),
-    emailSectionTitle("Vos prestations"),
+    emailSectionTitle(data.isHealth ? "Votre consultation" : "Vos prestations"),
     servicesRows(data),
     paymentRows(data),
     emailButton("Voir mon rendez-vous", appUrl("/account")),
     emailParagraph(
-      `Un empêchement ? Merci de prévenir le salon au plus tôt${data.venuePhone ? ` au ${esc(data.venuePhone)}` : ""}, ou d'annuler depuis votre espace.`,
+      `Un empêchement ? Merci de prévenir ${venueWords(data.isHealth).theVenue} au plus tôt${data.venuePhone ? ` au ${esc(data.venuePhone)}` : ""}, ou d'annuler depuis votre espace.`,
       { muted: true, small: true }
     ),
   ].join("");
@@ -237,7 +244,7 @@ export function renderBookingCancellationEmail(data: BookingEmailData, opts: Can
   const rebookHref = data.venueSlug ? appUrl(`/venue/${encodeURIComponent(data.venueSlug)}`) : appUrl("/search");
 
   const body = [
-    emailHeading(copy.heading),
+    emailHeading(data.isHealth && opts.cancelledBy === "venue" ? "Le cabinet a dû annuler votre rendez-vous" : copy.heading),
     emailParagraph(copy.intro(data)),
     reasonCard(opts.reason),
     appointmentRows(data),
@@ -321,10 +328,10 @@ export function renderProNewBookingEmail(data: BookingEmailData): RenderedEmail 
 
   const body = [
     emailHeading("Nouveau rendez-vous"),
-    emailParagraph(`Un client vient de réserver chez <strong>${esc(data.venueName)}</strong>. Le rendez-vous est déjà dans votre agenda.`),
+    emailParagraph(`Un ${venueWords(data.isHealth).client} vient de réserver chez <strong>${esc(data.venueName)}</strong>. Le rendez-vous est déjà dans votre agenda.`),
     emailCard(clientLines, { accent: true }),
     appointmentRows(data),
-    emailSectionTitle("Prestations"),
+    emailSectionTitle(data.isHealth ? "Consultation" : "Prestations"),
     servicesRows(data),
     paymentRows(data),
     emailButton("Ouvrir l'agenda", appUrl("/pro/agenda")),
@@ -358,11 +365,11 @@ export function renderProCancellationEmail(
 
   const body = [
     emailHeading("Rendez-vous annulé"),
-    emailParagraph(`${PRO_CANCELLATION_INTRO[opts.cancelledBy]} Le créneau est de nouveau disponible à la réservation.`),
+    emailParagraph(`${data.isHealth && opts.cancelledBy === "client" ? "Le patient a annulé son rendez-vous depuis son espace." : PRO_CANCELLATION_INTRO[opts.cancelledBy]} Le créneau est de nouveau disponible à la réservation.`),
     emailCard(clientLines, { accent: true }),
     reasonCard(opts.reason),
     appointmentRows(data),
-    emailSectionTitle("Prestations"),
+    emailSectionTitle(data.isHealth ? "Consultation" : "Prestations"),
     servicesRows(data),
     emailButton("Ouvrir l'agenda", appUrl("/pro/agenda")),
   ].join("");
