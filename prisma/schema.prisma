@@ -27,6 +27,7 @@ enum StaffPermission {
   SERVICES
   TEAM_HOURS
   SETTINGS
+  STATS
 }
 
 enum VenueStatus {

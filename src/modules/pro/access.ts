@@ -20,6 +20,7 @@ export const STAFF_PERMISSIONS: { value: StaffPermission; label: string; descrip
   { value: "SHOP", label: "Boutique", description: "Commandes, produits, stock et réglages de la boutique." },
   { value: "SERVICES", label: "Prestations et prix", description: "Prestations, tarifs, cabines et postes." },
   { value: "TEAM_HOURS", label: "Horaires de l'équipe", description: "Plannings et pointage de tous." },
+  { value: "STATS", label: "Statistiques", description: "Chiffre d'affaires, ventes, clients et remplissage de l'équipe." },
   { value: "SETTINGS", label: "Réglages de l'établissement", description: "Fiche publique, horaires, caisse et messages aux clients." },
 ];
 
@@ -39,6 +40,7 @@ const PAGES: { path: string; need: AccessNeed }[] = [
   { path: "/pro/checkout", need: "CHECKOUT" },
   { path: "/pro/orders", need: "SHOP" },
   { path: "/pro/clients", need: "CLIENTS" },
+  { path: "/pro/stats", need: "STATS" },
   { path: "/pro/settings/services", need: "SERVICES" },
   { path: "/pro/settings/establishment", need: "SETTINGS" },
   { path: "/pro/settings/team", need: "TEAM_HOURS" },

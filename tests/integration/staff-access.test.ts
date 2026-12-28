@@ -12,6 +12,7 @@ import { GET as listClients } from "@/app/api/pro/clients/route";
 import { GET as readNotifications } from "@/app/api/pro/notifications/route";
 import { GET as listStaff } from "@/app/api/pro/staff/route";
 import { POST as clockIn } from "@/app/api/pro/staff/clock-in/route";
+import { GET as readStats } from "@/app/api/pro/stats/route";
 import { GET as readSubscription } from "@/app/api/pro/subscription/route";
 import { PUT as putAccess } from "@/app/api/pro/settings/team/[staffId]/access/route";
 import { GET as listVenues } from "@/app/api/pro/venues/route";
@@ -79,7 +80,7 @@ describe("Accès d'un collaborateur", () => {
     const { appointments } = await (await listAppointments(req())).json();
     expect(appointments.map((a: { id: string }) => a.id)).toEqual([anaApt]);
     expect((await (await listStaff(req())).json()).staff.map((s: { id: string }) => s.id)).toEqual([ana]);
-    for (const route of [dailySummary, listClients, readSubscription]) expect((await route(req())).status).toBe(403);
+    for (const route of [dailySummary, listClients, readSubscription, readStats]) expect((await route(req())).status).toBe(403);
     expect((await clockIn(req("POST", { staffId: ana }))).status).toBe(200);
     expect((await clockIn(req("POST", { staffId: ben }))).status).toBe(403);
     const { items } = await (await readNotifications(req())).json();
@@ -110,7 +111,7 @@ describe("Accès d'un collaborateur", () => {
     await grant("SETTINGS", "TEAM_HOURS");
     expect((await putAccess(req("PUT", { permissions: ["CLIENTS"] }), at("staffId", ana))).status).toBe(403);
     session.userId = ownerId;
-    for (const route of [dailySummary, listClients, readSubscription]) expect((await route(req())).status).toBe(200);
+    for (const route of [dailySummary, listClients, readSubscription, readStats]) expect((await route(req())).status).toBe(200);
     expect((await putAccess(req("PUT", body), at("staffId", ana))).status).toBe(200);
     expect((await putAccess(req("PUT", { permissions: ["TOUT"] }), at("staffId", ana))).status).toBe(400);
   });

@@ -265,7 +265,7 @@ export function PlanFormModal({ isOpen, onClose, plan, nextOrder }: PlanFormModa
               onChange={(e) => set("includesSmsReminders", e.target.checked)}
             />
             <FormCheckbox
-              label="Statistiques de chiffre d'affaires (à venir, sans effet)"
+              label="Statistiques (sans effet : ouvertes à tous les forfaits)"
               checked={form.includesAnalytics}
               onChange={(e) => set("includesAnalytics", e.target.checked)}
             />
